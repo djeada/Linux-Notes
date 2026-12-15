@@ -1,0 +1,154 @@
+\PassOptionsToPackage{hidelinks}{hyperref}
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{orcidlink}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+
+\setlist{nosep,leftmargin=1.5em}
+\setlength{\bibsep}{1pt}
+\renewcommand{\bibfont}{\small}
+
+\title{A Student-Led, Computation-First K--6 Model for the Age of AI:\\
+A Proposal, Its Evidence Base, and a Pilot Design}
+\author{Brent Hartshorn \orcidlink{0009-0004-2853-655X}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Generative AI is entering classrooms faster than the evidence on its effects, and early results suggest that how it is used matters more than whether it is used. This paper proposes a student-led, computation-first model for kindergarten through grade six. Children learn arithmetic quickly and then program, simulate, and do research in a Linux environment; the oldest students teach the youngest and help set curriculum and AI-use rules, within protected play and a civic curriculum set by adults; and progression is by mastery with support in place of grade retention. We review the evidence for each component, noting where support is strong (cross-age tutoring, supervised AI tutoring, constructionist learning) and where it is absent (student-led instruction in programming and physics). We argue that the model is a bridge to a future in which AI may outperform people in research: it builds skills that stay valuable, it can shift toward the arts and civic life if human research becomes unnecessary, and it prepares a technically literate public to oversee the goals given to powerful AI systems.
+\end{abstract}
+
+\section{Introduction}
+
+Generative AI has entered classrooms faster than schools or researchers can evaluate it. The World Economic Forum describes adoption as bottom-up, driven by students and educators, without matching updates to curricula, assessments, or governance \citep{wef2026learning}. The evidence points to a sharp distinction in use. A November 2026 review of 52 causal studies found that AI helps more when students use it to understand material than to produce work, and that producing work with it can reduce later performance once it is removed \citep{walker2026scale}. In a field experiment with nearly a thousand high school math students, an unrestricted GPT-4 tutor improved practice performance but harmed later unassisted performance, while a version with learning safeguards largely avoided the harm \citep{bastani2025harm}. The OECD likewise notes that completing a task with generative AI does not automatically produce learning \citep{oecd2026outlook}. The Institute of Education Sciences favors teacher-mediated, supervised AI and urges protecting productive struggle and human relationships \citep{young2026ies}, and teacher interviews warn that automating diagnosis and sequencing can erode professional judgment \citep{rind2026aimediated}.
+
+This paper proposes a concrete design for kindergarten through grade six with three commitments. It is \emph{computation-first}: children learn arithmetic quickly, then program, simulate, and research, in the constructionist tradition \citep{papert1980mindstorms}. It is \emph{student-led}: the oldest students teach the youngest and set curriculum and AI-use rules, drawing on research on cross-age tutoring and student voice \citep{chang2025crossage,brasof2015voice}. It is \emph{human-governed}: AI runs in a sandbox, never controls a student's computer, and the goals given to AI remain a human and ultimately democratic decision. We present it as a proposal with a testable core, not finished policy.
+
+\section{What Current Evidence Supports and Blind Spots}
+\label{sec:background}
+
+AI and learning. The causal evidence is growing but thin, with limited K--12 evidence, little on long-term outcomes, and equity effects largely unknown \citep{walker2026scale,young2026ies}. Three results recur. Design matters: Socratic-style tools that prompt students with questions outperformed hint-based chatbots, which matched traditional study \citep{young2026ies}. Supervision matters: human-supervised AI tutoring matched or beat human tutors in UK secondary schools \citep{learnlm2025eedi}, and a well-designed AI tutor produced more learning in less time than active learning in a Harvard physics course \citep{kestin2025tutoring}. Offloading harms: outsourcing demanding work to a general-purpose assistant can lower engagement and retention \citep{bastani2025harm,kosmyna2025brain}, though the latter is a small preprint. Bloom's two-sigma result made one-to-one tutoring the benchmark \citep{bloom1984two}; later work revised the effect downward but still found tutoring effective \citep{vanlehn2011relative}. The constraint has been cost, which AI may relieve.
+
+Cross-age tutoring and student voice. A 2025 meta-analysis of 32 studies found small to moderate gains for both groups, with an overall effect of 0.34 (tutees 0.33, tutors 0.39) \citep{chang2025crossage}. The studies focus mainly on reading, and an earlier review of elementary tutoring found small reading effects but no significant effect for mathematics \citep{shenderovich2016crossage}; the extension to programming and physics is untested. Student-voice research reports benefits for school change and democratic attitudes \citep{brasof2015voice,rinnooykan2023voice}, but councils usually decide only low-stakes matters, so a council with curricular authority would be a stronger test than is typical.
+
+Play and physical activity. Pediatric research treats play as central, supporting planning, emotion regulation, and social skill \citep{yogman2018play}. A systematic review found that most studies support cognitive benefits of fitness and activity, but rated the evidence for academic achievement as limited \citep{donnelly2016physical}.
+
+\section{The Proposed Model}\label{sec:model}
+
+Principles. (1)~Computation first: arithmetic is taught quickly, then time goes to programming, simulation, and research. (2)~Build, do not just consume: each stage ends in something the student made. (3)~Mastery gates: students advance by demonstrating skills such as Linux terminal use and basic Python. (4)~Older students lead. (5)~AI is a sandboxed tool for understanding, used through a browser, never as an agent controlling the machine. (6)~Humans set AI's goals.
+
+Sequence. Table~\ref{tab:sequence} summarizes the proposed grades; timings are proposals to be tested. Kindergarten covers the four arithmetic operations in the first months. In first grade, students implement long division in Python without the division operator.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.56\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}@{}}
+\toprule
+\textbf{Grade} & \textbf{Core content} & \textbf{Capstone output} \\
+\midrule
+K & Arithmetic ($+,-,\times,\div$) with a calculator; computers & Fluent typing and arithmetic \\
+1 & Long division implemented in Python without the division operator & Working Python programs \\
+2 & Building video games in Python & A playable game \\
+3 & Physics simulations in Python; introduction to Linux & A simulation; terminal fluency \\
+4 & Physics research; Greek letters and \LaTeX{} & A short typeset report \\
+5 & Physics research (teams optional); introduction to Lean & A paper or preprint draft \\
+6 & Capstone research; teaching and curriculum leadership & Capstone project \\
+\bottomrule
+\end{tabular}
+\caption{Proposed K--6 sequence.}
+\label{tab:sequence}
+\end{table}
+
+Student-led governance. A council of top sixth graders decides what and how lower grades are taught, including whether AI is used. Adults keep responsibility for safety, standards, and accountability, and a protected minimum curriculum (civics, history, ethics, the arts, physical education) is set outside the council so it cannot be voted away.
+
+Play and enrichment. Play and movement are protected, and the program adds field trips and science camps \citep{yogman2018play,donnelly2016physical}.
+
+Computing environment. Students use open-source operating systems of their choice, such as Linux or a BSD. They keep machines free of malware, install from trusted package managers, avoid heavy game platforms, never install agentic AI tools or give AI control of the mouse or terminal, and use AI only through a browser where it runs in its own virtual machine.
+
+\section{Student-Led Instruction}\label{sec:studentled}
+
+The most distinctive feature of the model is that the oldest students teach the youngest and decide how and what is taught.
+
+\subsection{Empirical and Theoretical Foundations}
+
+Tutors learn too. Tutors benefit at least as much as tutees (0.39 versus 0.33) \citep{chang2025crossage}, and the oldest students are also the most advanced researchers, so teaching consolidates their own knowledge. Cost and access. Cross-age tutoring is inexpensive relative to adult instruction, which matters for a model meant to scale across thousands of ordinary schools. Ownership. Student leadership improves school change processes and democratic attitudes \citep{brasof2015voice,rinnooykan2023voice}, and gives the lower grades near-peer models of what they can become.
+
+A further argument is specific to AI. The evidence says outcomes depend on how AI use is structured and supervised \citep{walker2026scale,young2026ies}. Here the council makes those structural decisions, for example that a lesson must be attempted without AI first, or that AI is used only to explain. It supplies the human mediation the evidence calls for, at the level of rules and norms instead of individual tutoring turns.
+
+\subsection{Limits of the Existing Literature}
+
+First, cross-age tutoring evidence is concentrated in reading, and the review of elementary tutoring found no significant effect for mathematics \citep{shenderovich2016crossage}; whether benefits extend to programming and physics is unknown. Second, student-voice studies mostly concern secondary schools and low-stakes decisions \citep{rinnooykan2023voice}, so a council with curricular authority over younger children has little precedent. Third, no reviewed study tests 11- and 12-year-olds as the main source of instruction for several grades. That claim is an empirical question for the pilot.
+
+\subsection{Risks and safeguards}
+
+\begin{itemize}
+  \item Pressure and burden. Eleven- and twelve-year-olds carry real responsibility; the remedy is bounded, rotating roles and adult mentors.
+  \item Quality. Student teachers can pass on misconceptions; the remedy is shared lesson materials, mastery-gate checks, and adult review.
+  \item Accountability. A council cannot be solely responsible for safety or outcomes; adults must remain accountable, and the council shapes the program within standards adults enforce.
+  \item Narrowing. A council might drop subjects it finds boring; the protected minimum curriculum is set outside the council for this reason.
+\end{itemize}
+
+
+\section{A Bridge to the Future: Adapting as AI Improves}\label{sec:future}
+
+The model's larger value is as a \emph{bridge}: a design that stays useful, and can change course, as AI improves. This section is speculative and marks its assumptions.
+
+Skills that keep their value. Nobody knows which skills will matter in twenty years, so the model emphasizes ones useful across many futures: reading and writing code, working in an open computing environment, checking claims against evidence, and specifying clearly what a system should do. These sustain the distinction between using AI to understand and using it to produce work \citep{walker2026scale,oecd2026outlook}. The WEF cites an analysis in which no human-centric skill had returned to pre-2019 levels by 2025 \citep{wef2026learning}; keeping children building and verifying is a direct response.
+
+If AI overtakes human research. The model assumes that guiding AI in research is, for now, a place where people contribute. If a complete theory of physics emerges and its predictions are confirmed, human physics research could end, and AI might eventually do all research better than people. The model adapts: because a council sets the curriculum within a protected minimum that already includes the arts, civics, history, and physical activity, shifting emphasis does not require rebuilding the institution. Early grades could move toward art, music, dance, and theater, secondary school could broaden again, and play and social life could take more of the day. The central skills would become living well with others and deciding together how to use great capability, the civic and ethical competencies the protected curriculum preserves \citep{unesco2023guidance}.
+
+Humans still set the goals. We assume people will not give an AI that runs important functions a blank check; they will want a say in its master prompt, and in a democracy the natural mechanism is a vote. The model's contribution is public technical literacy. Children who grew up writing Python and using Linux can understand that a system's goals might live in a public repository, that a build can be bootstrapped from a small script, and that hashes show whether what runs matches what was published. The limits are clear: verifying a published prompt or build does not verify the behavior of a learned model, no scheme is perfectly secure, and governments and security organizations would still protect the hardware and enforce rules. The claim is modest: technical literacy makes meaningful oversight more feasible than it would otherwise be.
+
+Meaning and purpose. If AI and robots did most work, people would first need to learn to get along, then pursue shared priorities such as space exploration, ending hunger, and protection from threats like comets, and then enjoy travel, food, art, and play. This is a hopeful assumption, not a result; many people might find a world without necessary work less satisfying than expected. Whatever the answer, schools that teach people to make things, cooperate, and deliberate are better placed to help than schools built around a labor market that no longer exists.
+
+
+
+
+\section{Conclusion}
+
+Generative AI is changing education faster than evidence can follow, and the evidence so far says that how AI is used matters more than whether it is used. We proposed a student-led, computation-first K--6 model combining early programming, mastery-based progression, protected play and civic education, and older students who teach and help govern. Parts have support (cross-age tutoring, constructionist learning, supervised AI tutoring); others, notably children as the main source of instruction in programming and physics, are untested. The model is best read as a testable bridge: it builds skills that remain valuable as AI improves and can shift emphasis if the work people do changes. A pilot across charter, after-school, and camp settings is the next step.
+
+\appendix
+\footnotesize
+
+\section{Mastery Gates and Grade Retention}\label{sec:mastery}
+
+The model advances students by demonstrated mastery, not age. A student leaving elementary school should be able to work in a Linux terminal, understand the file system, and write basic Python programs, in contrast to a system in which nearly all students are promoted regardless of performance.
+The usual way to enforce mastery, holding a student back, has a poor evidence record. Retention research is inconsistent but mostly negative \citep{jimerson2001retention}; a later multilevel meta-analysis found the negative effects shrank or vanished in better-designed studies, but concluded the results offer little support for retention \citep{allen2009retention}. Retention is not shown to harm achievement in the best studies, nor to help.
+We therefore propose mastery gates \emph{without} exclusion. A student who has not met the standard continues on a support track with extra time, targeted instruction, and re-assessment, instead of repeating a year of the same instruction, and the pilot (Section~\ref{sec:pilot}) can compare this with retention. How many reapplications to allow is a policy choice that depends on pilot data and on circumstances such as illness or disruption at home. Because physics research may be the least universally enjoyed part of the curriculum, Linux and Python are the common gate, and physics research is a pathway for top students.
+
+\section{After Grade 6 and the Future of College}\label{sec:after}
+
+This section is speculative; the core claims do not depend on it. Students continue to some form of secondary schooling, building on their programming and research skills through projects, apprenticeships, electives, and a narrower claim is defensible: a teenager who can build a game, tool, or website has a path to creative work and income that requires no particular credential. College as a research community. A longer-term scenario shifts college from courses and exams toward research labs building real systems such as chips and supercomputers, with clubs for students not pursuing research and open talks. Professors would lead larger teams of better-prepared students. This is a scenario, not a prediction; it raises credentialing, accountability, and equity questions we do not resolve, and the K--6 design can be adopted within existing secondary and post-secondary structures.
+
+\section{Pilot Design and Evaluation Plan}\label{sec:pilot}
+
+The model can be tested in three settings that differ in cost and risk, and they can be used together. A voluntary \emph{charter school} tests the full sequence over several years. An \emph{after-school program} tests single modules, such as grade~1 programming or grade~3 simulations, alongside conventional schooling. A \emph{summer camp} is the cheapest test, suited to cross-age tutoring and the early grades. Evaluation should include:
+Unassisted skill tests, since harms appear when AI is removed \citep{bastani2025harm}.
+Comparison groups, including conventional instruction and a support-track alternative to retention.
+Tutor and tutee outcomes, in the cross-age component \citep{chang2025crossage}.
+Wellbeing and social development, including effects of the council role on older students.
+Equity, by prior achievement, access, and background.
+Pre-registration, ethics review, and informed consent from families.
+
+\section{Limitations}
+
+Removing play would conflict with the pediatric evidence \citep{yogman2018play}, so the model protects it. Whether the time given to technical work is too much is a pilot question. AI without adult mediation. The strongest evidence favors supervised AI \citep{young2026ies,learnlm2025eedi}. The council plus adult oversight is meant to supply supervision, but this arrangement is unproven. Ethics of children's research. Children's output should not be a revenue source, and claims about publishable work need strict authorship and integrity standards. Research here is a way to teach inquiry, not to earn grant money. Equity. Access to computers, connectivity, and skilled mentors varies, and equity effects of AI in education are largely unknown \citep{walker2026scale}; the pilot must measure them. Civics and history, stay in the protected minimum. Physics as the last human domain is an assumption, not a finding; the model's adaptability is the response. Generalizability. Supporting evidence comes largely from other ages, subjects, and settings, and teacher agency and local context shape outcomes \citep{rind2026aimediated}.
+
+\bibliographystyle{plainnat}
+\footnotesize
+\bibliography{references}
+
+\end{document}
