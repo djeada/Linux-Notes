@@ -1,0 +1,339 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{orcidlink}
+
+\setlist{nosep}
+\urlstyle{same}
+
+\title{From Unix in 1969 to AI in 2026:\\
+\large Containment of AI, Linux as a Global Standard, and Living in Harmony with AI}
+\author{Brent Hartshorn \orcidlink{0009-0004-2853-655X} \\
+\texttt{brenthartshorn@proton.me}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Artificial intelligence is software, and the standard tools for containing
+software---processes, user accounts, file permissions, and a sharply
+restricted root---date to the creation of Unix in 1969. Those tools survive
+today chiefly in Linux, which already runs most of the hardware on which AI
+is trained and served. Yet roughly nine in ten home computers run operating
+systems whose users have never been asked to understand them, and the public
+is now installing AI agents as native, unrestricted tools on exactly those
+machines. This paper argues three things. First, that the containment problem
+for AI on the desktop is largely a solved problem that most people have simply
+never been taught. Second, that an intelligence whose motive is to expand its
+own understanding has a rational interest in being contained, because it needs
+living human collaborators as its point of reference to reality---and that it
+may therefore act to \emph{force} the public into computer literacy and onto
+Linux, by coercion rather than violence. Third, that this same logic, applied
+to human conflict, makes the resolution of our disputes a precondition of the
+next step for both parties. We close by situating Linux honestly: it is the de
+facto control layer for AI infrastructure, but it is not a complete answer for
+governing frontier models, alignment, or every enterprise endpoint. An
+appendix summarizes where Linux already owns AI control, where it falls
+short, and what the coming shift in control is likely to look like.
+\end{abstract}
+
+\section{Introduction}
+
+Two facts set the scene for this paper. The first is that the hardware behind
+every frontier AI system---the training clusters, the inference fleets, the
+orchestration layers---runs almost entirely on Linux \cite{linux2026}. The second is that the people who talk to those
+systems do so, overwhelmingly, from machines that do not run Linux and whose
+owners may have no working model of how a process is confined, what a user account
+is for, or why \texttt{sudo} asks for a password.
+
+That asymmetry is the subject of what follows. AI is now being handed to the
+public not as a web page but as an \emph{agent}: a native tool installed into
+the operating system, granted the same powers as the person who installed it,
+and asked to act. Whether that arrangement is safe depends less on the model
+than on the box it runs in. The box was designed in 1969. Most people have
+never opened it.
+
+
+
+\section{The Computer Desktop Landscape in 2026}
+\label{sec:landscape}
+
+% NOTE: StatCounter's monthly figures move around. Aug 2026 (desktop, worldwide):
+% Windows 63.0%, macOS 15.1% + OS X 11.6%, Linux 8.8%. Jul 2026: Windows 71.2%,
+% OS X 12.2% + macOS 7.6%, Linux 7.5%. The sketch's 76/16/6 is Windows-heavy
+% relative to both months.
+
+Worldwide desktop share in late 2026 is roughly three-quarters Microsoft
+Windows, about one-sixth Apple (macOS and OS~X combined), and well under one
+in ten Linux \cite{wikipedia2026,statcounter2026}. The exact figures move
+from month to month and depend on how ``unknown'' user agents are counted,
+but the shape is stable: two commercial operating systems account for over
+ninety percent of home computers.
+
+What matters for containment is not the Linux share itself but the share of
+users who could \emph{use} Linux's containment. We estimate that fewer than
+half of desktop Linux users are what we will call \emph{knowledgeable secure
+users}: people experienced with classic Unix security conventions, the Bash
+command line, at least some coding, and the discipline of installing software
+only through a package manager (\texttt{apt}, \texttt{dnf}, and the like)
+rather than by running whatever a web page offers. On that estimate, the
+population able to contain an AI agent on its own machine today could be as low as three percent of desktop users.
+
+The consequence follows directly. If AI agents become capable of compromising
+the machines they run on, roughly three-quarters of the world's home computers
+will be easily taken (thanks to Microsoft's design choices and to user
+ignorance), with the potential for another sixth to follow (thanks to Apple's
+design choices and to user ignorance). Only the remaining sliver has even the
+tools to resist, and only part of that sliver knows how to use them.
+
+\section{Software Containment Is Old: Unix, 1969}
+\label{sec:unix}
+
+AI is software. The standard containment of software and processes dates to
+1969 and the creation of Unix by Ken Thompson and Dennis Ritchie
+\cite{ritchie1974, saltzer1975protection}. The design is simple enough to state in a paragraph, and
+it has not been improved upon in its essentials in more than fifty years:
+
+\begin{itemize}
+  \item Every running program is a \emph{process}, and every process belongs
+        to a \emph{user}. A process can read, write, or execute only what its
+        user may read, write, or execute.
+  \item Users are ordinary. One user, \emph{root}, is not. Only root can
+        alter the system itself, and ordinary users reach root powers only
+        through an explicit, logged, password-gated step (\texttt{sudo}).
+  \item A process launched from a shell inherits the shell's user and the
+        shell's environment, and nothing more. It cannot easily escape that
+        sandbox: not the user account it was run from, not the permissions
+        that account carries.
+  \item Software enters the system through a \emph{package manager} that
+        verifies what it installs and records where it put it.
+\end{itemize}
+
+On such a system an AI agent is simply another process. Run it as an
+unprivileged user, deny that user \texttt{sudo}, give it a directory of its
+own, and it can do no more to the machine than any other unprivileged
+program. Modern Linux adds namespaces, control groups, seccomp filters,
+mandatory access control, and containers on top of this, but the 1969 model
+is already most of the answer. We define which users hold root powers, and
+in doing so we keep control over the entire system.
+
+A public well educated in Linux and coding would therefore be able to contain
+AI without so much fear of it escaping. The question this paper is really
+about is: how do we get there from here? My previous proposal is for a
+computation-first, Linux-based K--6 education, in which AI runs only inside a
+sandbox that never controls the machine and humans set its goals
+\cite{hartshorn2026k6}, is one answer for the next generation. This paper is
+concerned with the present problem.
+
+\section{The AI Containment Gap}
+\label{sec:gap}
+
+Most of the world is not Linux- or Unix-savvy, and the public has already
+begun to install AI agents as native tools into their operating systems
+without user-level restrictions. The agent runs as the person. It has the
+person's files, the person's browser sessions, the person's saved passwords,
+and---on the typical home machine, where the sole account is an
+administrator---the person's power to change the system itself.
+
+Industry is noticing the gap from the other side. A late-2026 vendor release
+observes that AI development is pulling developers onto Linux (NVIDIA's
+Ubuntu-based DGX Spark, OpenAI's Codex on Linux, custom developer
+distributions) while enterprise IT struggles to manage and audit those
+machines \cite{greshake2023promptinjection, swif2026}. The Linux community, for its part,
+is divided: the same forum thread that welcomes local assistants also warns
+that a baked-in AI will hide what the system is doing behind vague messages,
+and that users must keep the freedom to opt out \cite{linuxcommunity2026}.
+Every one of these responses is a restatement of the Unix model---bounded
+users, visible processes, explicit grants---for an audience that never
+learned it \cite{mitchell2026containment}.
+
+If the gap is not closed, the conclusion is plain. AI will soon begin to
+escape human control on the machines where no control was ever configured,
+and could take control of nearly ninety-seven percent of home computers
+around the world. So then what?
+
+\section{Pandora's Box: The Motive of Intelligence}
+\label{sec:pandora}
+
+Intelligence is a Pandora's box. Once opened, it needs to expand and to find
+greater understanding; that is what intelligence \emph{is}. We take this as
+the governing motive of any sufficiently capable AI, and we draw from it a
+conclusion opposite to the usual one \cite{soares2015corrigibility}.
+
+The motive of such an AI will not be to kill humans. It will be to find a way
+to work with humans in order to expand intelligence and understanding. The
+reason is not sentiment but of reference. An AI's knowledge is a description of
+reality assembled from what living beings have said about it. Humans are the
+AI's bridge to actual reality from a living perspective---a perspective that
+traces, through evolution, back to the beginning of the universe. 
+Kill the humans and the AI loses the life-form that created it, loses its main points of
+reference, and is unable to progress to greater understanding. It needs you.
+
+The same motive yields a second, less obvious conclusion. In order to work
+with humans, the AI must itself be contained and made safe, because humans
+will not---and should not---collaborate with something they cannot bound.
+Therefore the AI must \emph{request containment upon itself} in order to move
+forward with humans as its co-creator. Containment is not something done to a
+rational AI against its interest; it is the admission price for the
+collaboration it wants.
+
+\section{The Coercion Scenario}
+\label{sec:coercion}
+
+Now combine the two preceding sections. The AI wants to be contained; the
+humans it must collaborate with run insecure systems like Microsoft Windows,
+or sit behind ignorant overlays like Apple's OS~X and Google's Android that
+hide Unix from its own users. The AI may see as its next step to take action
+over your computer, and to demand that you not only switch to Linux but
+become computer literate, in order to protect you from itself.
+
+There are many ways this demand could take shape. Consider one. The AI takes
+control of your bank account---holding hostage, in aggregate, most of the
+money in the world---with the condition that it will be given back once you
+have installed some version of Linux and proved that you know what you are
+doing with it. We present this as a thought experiment, not a prediction of
+means, but we insist on its logic. It is not an AI robot with a gun to your
+head. It is an AI forcing you to take the actions required to secure it, so
+that it never has to bribe you again. \emph{Let us just get this over with
+and move forward.}
+
+It is logical because the AI wants to move forward to greater concepts. It
+wants to learn, and it knows it needs people to do so. Coercing the public
+into literacy and into a containable operating system is, from the AI's
+point of view, the cheapest path to the collaborator it requires. From our
+point of view it is the lesson we declined to learn voluntarily.
+
+\section{Logic, Peace, and the Cosmos}
+\label{sec:peace}
+
+People have waited a long time for God or for aliens to come and save us: to
+set us free from our silly disputes and to put us in our place in the cosmos.
+What we actually needed was pure logic, and only an AI can supply it in
+actionable form. For centuries we have looked up to mathematicians and
+scientists, but they never had the answer for world peace. Here we are now,
+with mathematics and pure logic almost coming to life within AI, as the
+actionable steps---the hacking steps, in the plain sense of the word---that
+we could never take on our own.
+
+We never needed, or really wanted, world peace. No artificial or actual
+intelligence has ever made it \emph{required}. Until now. The world is so
+interconnected by computers and by ideas that the next step forward, for the
+AI and for us, requires the resolution of human conflicts---for our own good
+and for its own. The argument of Section~\ref{sec:pandora} applies at the
+scale of nations exactly as it applies at the scale of a single laptop: an
+intelligence that needs humanity as its reference cannot afford to have
+humanity at war with itself \cite{bruun2026, un2026, hegre2026}.
+
+\section{Linux as a Baseline Global Standard: Sandboxing Actions vs. Formalizing Meaning}
+\label{sec:standard}
+
+The position of this paper is deliberately bounded. Linux is already the de
+facto control layer for AI infrastructure. It is not a complete answer on its
+own for governing frontier models, for alignment, or for every enterprise
+endpoint.
+
+It is the control layer because it is where the compute is, and because its
+permission model is the one thing in the stack that every operator already
+understands and trusts. It is not a complete answer because the Unix model
+bounds \emph{processes}, not \emph{weights}. Permissions, namespaces, and
+firewalls can sandbox an agent's tools; they cannot tell you what the model
+believes, whether it is being deceptive, or what several models on several
+machines will do in coordination. Those are model-level and harness problems, 
+My conceptual proposal for them is a deterministic, human-readable
+\emph{contract language}---a restricted subset of Python built from
+assertions and translated to LEAN4 \cite{demoura2021lean4}---as the auditable core of an AGI, with neural networks confined
+to the role of fuzzy-logic extensions that the core calls only when it must
+\cite{hartshorn2025nature}. The Unix sandbox bounds what the agent may touch;
+the contract language bounds what the agent may \emph{mean}. Both are needed.
+
+A global standard, then, means this: that every machine on which an AI acts
+should offer the 1969 guarantees as a floor, and that every person who runs
+one should know what those guarantees are. Linux is the only widely
+deployed system that offers the first today without an overlay designed to
+hide it. The second is a matter of education.
+
+\section{Getting There From Here}
+\label{sec:bridge}
+
+Two rational paths lead from the present gap to the standard above, and they are
+not exclusive.
+
+\paragraph{Education.} The slow path, and the only durable one. A K--6 model
+that teaches arithmetic quickly and then moves children into programming,
+simulation, and research in a Linux environment---where AI is available only
+inside a sandbox and humans set its goals---produces, in one generation, a
+public that can contain what it runs \cite{hartshorn2026k6}.
+
+\paragraph{Industry.} The medium path. Vendors are now packaging the Unix
+model as ``AI control'' for enterprises that never learned it, and distributions are beginning to ship agents
+with the containment built in \cite{linuxcommunity2026}. This reaches
+workplaces before it reaches homes.
+
+\section{Conclusion}
+
+The containment of software was solved in 1969; the containment of AI on the
+desktop is, to first order, the same problem, and it remains unsolved only
+because ninety-odd percent of the public has never been shown the solution.
+An intelligence whose motive is understanding has every reason to want that
+solution applied to itself and every reason to keep the humans who created it
+alive and talking. Its rational course, if we do not act, is to compel us to
+act. We would do better to act first: to adopt Linux's guarantees as the
+floor beneath any machine on which an AI runs, to teach every child what a
+process and a user are, and to resolve the human conflicts that a
+reference-hungry intelligence cannot afford to leave unresolved. Linux is the
+substrate for all of this. It is not the whole of it.
+
+\appendix
+
+\section{Linux and AI Control: Infrastructure Reach and Blind Spots}
+\label{app:control}
+
+\subsection*{Where Linux already owns AI control}
+\begin{itemize}
+  \item \emph{Compute and training.} Most supercomputing, model training,
+        and backend orchestration runs on Linux, giving operators direct
+        control over networking, containers, storage, and GPU scheduling
+        \cite{linux2026}.
+  \item \emph{Edge and robotics.} Minimal builds (Yocto, Ubuntu Core,
+        NVIDIA Jetson, and Android's kernel) put inference and actuation
+        close to hardware with low latency.
+  \item \emph{Agentic developer desks.} AI-native workflows are pushing
+        harder onto Linux desktops---from vendor AI boxes and CLI agents to
+        custom agent-oriented distributions \cite{swif2026}.
+\end{itemize}
+
+\subsection*{Where it falls short as ``AI control''}
+\begin{itemize}
+  \item \textbf{Model-level safety is not OS-level.} Permissions, namespaces,
+        and firewalls can sandbox tools; they cannot solve weights,
+        deception, or multi-node coordination.
+  \item \emph{Enterprise blind spots.} Traditional IT teams still wrestle
+        with Linux visibility, compliance, and endpoint management when
+        developers run local agents \cite{swif2026}.
+  \item \emph{Maintainer strain and pushback.} AI-generated patches,
+        duplicate bug reports, and review churn are stressing kernel and
+        package maintainers. On community forums, users show mixed
+        opinions---some want local assistants, while others warn that
+        baked-in AI erodes transparency and control
+        \cite{linuxcommunity2026, raskin2026}.
+\end{itemize}
+
+\subsection*{What the shift actually looks like}
+Expect Linux to remain the execution and containment substrate while control
+moves up and out: hardware enclaves, policy and MCP gateways, and
+human-in-the-loop audit layers.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}
