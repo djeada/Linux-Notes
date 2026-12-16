@@ -1,0 +1,1014 @@
+%% build_book.py source-hash: d090a629d5d576f9
+% Generated from notes/shells_and_bash_configuration.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Shells and Terminals}\label{sec:shells-shells-and-terminals}\label{ch:shells_and_bash_configuration}
+\bookintro{The shell is the program that runs the student's programs, and rule~3 of
+\cref{sec:containment_1969-rules} is a fact about it: whatever the shell can do, the programs it starts
+can do. The parts a grade-3 student needs are the first few sections and the one on aliases; the
+configuration-file material is for the tutor, who will want a \texttt{\textasciitilde/.bashrc} that
+activates the class virtual environment (\cref{sec:game-install}). The safety note about changing
+shells at the end is worth reading before anything else in the chapter is tried.}
+
+A Unix shell is a command-line program that lets a user communicate with the operating system. Instead of using buttons and menus, the user types commands, and the shell interprets those commands.
+
+For example, when you type:
+
+\begin{lstlisting}[language=bash]
+ls
+\end{lstlisting}
+
+the shell understands that you want to list files in the current directory. It then asks the operating system to run the appropriate program and displays the result back to you.
+
+The shell is useful because it gives direct control over the system. You can use it to manage files, run programs, install software, configure your environment, automate repetitive work, and write scripts.
+
+\section{The Basic Interaction Model}\label{sec:shells-the-basic-interaction-model}
+
+The shell sits between the user and the operating system.
+
+\begin{lstlisting}[style=plain]
++-------------------+       +----------------+       +--------------------+
+|                   |       |                |       |                    |
+|    User Input     |<----->|     Shell      |<----->|  Operating System  |
+| (Keyboard/Screen) |       | (e.g., Bash)   |       |    (Kernel/HW)     |
+|                   |       |                |       |                    |
++-------------------+       +----------------+       +--------------------+
+\end{lstlisting}
+
+The user enters a command through the keyboard. The shell reads the command, interprets it, and passes the request to the operating system. The operating system then interacts with hardware and system resources to complete the task.
+
+A simple example is:
+
+\begin{lstlisting}[language=bash]
+mkdir projects
+\end{lstlisting}
+
+This command asks the system to create a directory named \passthrough{\lstinline!projects!}.
+
+The shell does not usually do all the work itself. Instead, it starts programs, passes arguments to them, manages input and output, and gives the user a way to control the system.
+
+\section{Terminal vs Shell}\label{sec:shells-terminal-vs-shell}
+
+A terminal and a shell are closely related, but they are not the same thing.
+
+\begin{lstlisting}[style=plain]
++-----------------------------+
+| Terminal Emulator           |
+|                             |
+|  +-----------------------+  |
+|  | Shell                 |  |
+|  | e.g., bash or zsh     |  |
+|  +-----------------------+  |
+|                             |
++-----------------------------+
+\end{lstlisting}
+
+The terminal is the window or application where you type commands.
+
+The shell is the program running inside that terminal that understands and executes those commands.
+
+A simple way to remember the difference is:
+
+\begin{lstlisting}[style=plain]
+Terminal = where you type
+Shell    = what understands what you type
+\end{lstlisting}
+
+Examples of terminal emulators include GNOME Terminal, Konsole, xterm, Terminator, iTerm2, and Windows Terminal.
+
+Examples of shells include Bash, Zsh, Sh, Ksh, and Tcsh.
+
+\section{Common Shells}\label{sec:shells-common-shells}
+
+There are several shells available on Unix-like systems. Each one has its own strengths.
+
+\subsection{Bash}\label{sec:shells-bash}
+
+Bash stands for Bourne-Again SHell. It is one of the most common shells on Linux systems.
+
+Bash is widely used because it is reliable, well documented, and available on most Linux distributions. Many tutorials and scripts assume Bash or a Bash-compatible shell.
+
+A common Bash path is:
+
+\begin{lstlisting}[language=bash]
+/bin/bash
+\end{lstlisting}
+
+Bash is a good shell for beginners because it is common, practical, and supported almost everywhere.
+
+\subsection{Zsh}\label{sec:shells-zsh}
+
+Zsh, or Z Shell, is popular for interactive terminal use. It includes helpful features such as improved tab completion, spelling correction, themes, and plugins.
+
+A common Zsh path is:
+
+\begin{lstlisting}[language=bash]
+/bin/zsh
+\end{lstlisting}
+
+Many users like Zsh because it can be customized heavily. Tools such as Oh My Zsh make it easier to manage themes and plugins.
+
+\subsection{Sh}\label{sec:shells-sh}
+
+Sh, or the Bourne shell, is one of the original Unix shells. It is simple and portable.
+
+On many modern systems, \passthrough{\lstinline!/bin/sh!} may actually point to another shell, such as Dash or Bash in compatibility mode.
+
+Sh is often used when writing portable scripts that should run on many Unix-like systems.
+
+\subsection{Ksh}\label{sec:shells-ksh}
+
+Ksh, or Korn shell, combines features from the Bourne shell and the C shell. It is powerful for scripting and has been used in many enterprise Unix environments.
+
+It is less common today than Bash or Zsh, but it is still important on some systems.
+
+\subsection{Tcsh}\label{sec:shells-tcsh}
+
+Tcsh is an improved version of the C shell. It provides command-line editing and programmable completion.
+
+It is less common than Bash or Zsh, but it may still appear on older systems or in specific Unix environments.
+
+\section{Checking Which Shells Are Installed}\label{sec:shells-checking-which-shells-are-installed}
+
+Linux and Unix-like systems usually store valid login shells in this file:
+
+\begin{lstlisting}[language=bash]
+/etc/shells
+\end{lstlisting}
+
+To view the available shells, run:
+
+\begin{lstlisting}[language=bash]
+cat /etc/shells
+\end{lstlisting}
+
+Example output:
+
+\begin{lstlisting}[style=plain]
+/bin/sh
+/bin/bash
+/bin/dash
+/bin/zsh
+/usr/bin/zsh
+\end{lstlisting}
+
+This file matters because commands such as \passthrough{\lstinline!chsh!}, which changes your default shell, usually require the new shell to be listed in \passthrough{\lstinline!/etc/shells!}.
+
+If a shell is not listed there, the system may refuse to use it as a login shell.
+
+\subsection{Finding Your Current Shell}\label{sec:shells-finding-your-current-shell}
+
+There are several ways to check which shell you are using. The methods are similar, but they do not always show exactly the same thing.
+
+\subsection{\texorpdfstring{Method 1: Check \texttt{\$SHELL}}{Method 1: Check \$SHELL}}\label{sec:shells-method-1-check-shell}
+
+\begin{lstlisting}[language=bash]
+echo "$SHELL"
+\end{lstlisting}
+
+This usually shows your default login shell.
+
+Example:
+
+\begin{lstlisting}[style=plain]
+/bin/bash
+\end{lstlisting}
+
+However, this does not always show the shell you are currently using. For example, your default shell may be Bash, but you might have started Zsh manually.
+
+\subsection{Method 2: Check the Current Process}\label{sec:shells-method-2-check-the-current-process}
+
+\begin{lstlisting}[language=bash]
+ps -p "$$" -o comm=
+\end{lstlisting}
+
+This is usually a better way to check the shell currently running.
+
+Here:
+
+\begin{lstlisting}[style=plain]
+$$
+\end{lstlisting}
+
+means ``the process ID of the current shell.''
+
+The command asks the system to show the command name for that process.
+
+Example output:
+
+\begin{lstlisting}[style=plain]
+bash
+\end{lstlisting}
+
+or:
+
+\begin{lstlisting}[style=plain]
+zsh
+\end{lstlisting}
+
+\subsection{\texorpdfstring{Method 3: Check \texttt{\$0}}{Method 3: Check \$0}}\label{sec:shells-method-3-check-0}
+
+\begin{lstlisting}[language=bash]
+echo "$0"
+\end{lstlisting}
+
+This prints the name of the current shell or script.
+
+Example:
+
+\begin{lstlisting}[style=plain]
+-bash
+\end{lstlisting}
+
+A leading dash, such as \passthrough{\lstinline!-bash!}, usually means the shell was started as a login shell.
+
+\section{Switching Shells}\label{sec:shells-switching-shells}
+
+You can switch shells temporarily or permanently.
+
+\subsection{Temporarily Switching Shells}\label{sec:shells-temporarily-switching-shells}
+
+To start another shell, type its name:
+
+\begin{lstlisting}[language=bash]
+zsh
+\end{lstlisting}
+
+or:
+
+\begin{lstlisting}[language=bash]
+bash
+\end{lstlisting}
+
+This starts a new shell session inside the current terminal.
+
+To leave the temporary shell and return to the previous one, run:
+
+\begin{lstlisting}[language=bash]
+exit
+\end{lstlisting}
+
+You can also press:
+
+\begin{lstlisting}[style=plain]
+Ctrl + D
+\end{lstlisting}
+
+Temporary switching is useful when you want to test another shell without changing your account settings.
+
+\subsection{Permanently Changing Your Default Shell}\label{sec:shells-permanently-changing-your-default-shell}
+
+To change your default login shell, use \passthrough{\lstinline!chsh!}.
+
+For example, to make Zsh your default shell:
+
+\begin{lstlisting}[language=bash]
+chsh -s /bin/zsh
+\end{lstlisting}
+
+You may be asked for your password.
+
+The change usually takes effect the next time you log out and log back in.
+
+Before changing your shell, check that the shell appears in \passthrough{\lstinline!/etc/shells!}:
+
+\begin{lstlisting}[language=bash]
+cat /etc/shells
+\end{lstlisting}
+
+\section{Bash Configuration Files}\label{sec:shells-bash-configuration-files}
+
+Bash reads startup files when it starts. These files allow you to customize the shell.
+
+You can use them to define aliases, environment variables, shell functions, prompt settings, history behavior, and other preferences.
+
+Which files Bash reads depends on how the shell was started.
+
+There are two important categories:
+
+\begin{lstlisting}[style=plain]
++-----------------------------+
+| Login Shell                 |
+| Example: SSH login          |
+| Reads login startup files   |
++-----------------------------+
+
++-----------------------------+
+| Interactive Non-Login Shell |
+| Example: new terminal tab   |
+| Usually reads ~/.bashrc     |
++-----------------------------+
+\end{lstlisting}
+
+\section{Login Shells}\label{sec:shells-login-shells}
+
+A login shell is started when you log into a system. This can happen through a console login, an SSH session, or sometimes a terminal configured to start as a login shell.
+
+When Bash starts as a login shell, it first reads:
+
+\begin{lstlisting}[language=bash]
+/etc/profile
+\end{lstlisting}
+
+This is a global configuration file that can affect all users.
+
+Then Bash looks for these user-specific files:
+
+\begin{lstlisting}[language=bash]
+~/.bash_profile
+~/.bash_login
+~/.profile
+\end{lstlisting}
+
+Bash reads only the first one it finds.
+
+The order is:
+
+\begin{lstlisting}[style=plain]
+1. ~/.bash_profile
+2. ~/.bash_login
+3. ~/.profile
+\end{lstlisting}
+
+The startup flow looks like this:
+
+\begin{lstlisting}[style=plain]
+Login Bash starts
+       |
+       v
+Reads /etc/profile
+       |
+       v
+Looks for user startup files
+       |
+       +--> ~/.bash_profile  if found, read this and stop
+       |
+       +--> ~/.bash_login    if found, read this and stop
+       |
+       +--> ~/.profile       if found, read this
+\end{lstlisting}
+
+\section{Interactive Non-Login Shells}\label{sec:shells-interactive-non-login-shells}
+
+An interactive non-login shell is usually what you get when you open a new terminal window or tab after already logging into a desktop environment.
+
+For this type of shell, Bash usually reads:
+
+\begin{lstlisting}[language=bash]
+~/.bashrc
+\end{lstlisting}
+
+Some systems also read a system-wide Bash configuration file first, such as:
+
+\begin{lstlisting}[language=bash]
+/etc/bash.bashrc
+\end{lstlisting}
+
+or:
+
+\begin{lstlisting}[language=bash]
+/etc/bashrc
+\end{lstlisting}
+
+The flow usually looks like this:
+
+\begin{lstlisting}[style=plain]
+New terminal window opens
+       |
+       v
+Interactive non-login Bash starts
+       |
+       v
+Reads system bashrc file if present
+       |
+       v
+Reads ~/.bashrc
+\end{lstlisting}
+
+The \passthrough{\lstinline!\~/.bashrc!} file is especially important because it is commonly used for everyday interactive settings.
+
+\section{\texorpdfstring{Why \texttt{\textasciitilde{}/.bashrc} Is Often Loaded from \texttt{\textasciitilde{}/.bash\_profile}}{Why \textasciitilde/.bashrc Is Often Loaded from \textasciitilde/.bash\_profile}}\label{sec:shells-why-bashrc-is-often-loaded-from-bash_profile}
+
+A common issue is that login shells and non-login shells read different files.
+
+For example, settings in \passthrough{\lstinline!\~/.bashrc!} may not load in a login shell. Settings in \passthrough{\lstinline!\~/.bash\_profile!} may not load when opening a normal terminal window.
+
+To make the shell behave consistently, users often source \passthrough{\lstinline!\~/.bashrc!} from \passthrough{\lstinline!\~/.bash\_profile!}.
+
+A typical \passthrough{\lstinline!\~/.bash\_profile!} contains:
+
+\begin{lstlisting}[language=bash]
+# ~/.bash_profile
+
+if [ -f ~/.bashrc ]; then
+    . ~/.bashrc
+fi
+\end{lstlisting}
+
+This means:
+
+\begin{lstlisting}[style=plain]
+If ~/.bashrc exists, load it.
+\end{lstlisting}
+
+The dot command:
+
+\begin{lstlisting}[language=bash]
+. ~/.bashrc
+\end{lstlisting}
+
+means the same thing as:
+
+\begin{lstlisting}[language=bash]
+source ~/.bashrc
+\end{lstlisting}
+
+Both commands run the contents of the file in the current shell.
+
+\section{\texorpdfstring{Common Things Stored in \texttt{\textasciitilde{}/.bashrc}}{Common Things Stored in \textasciitilde/.bashrc}}\label{sec:shells-common-things-stored-in-bashrc}
+
+The \passthrough{\lstinline!\~/.bashrc!} file is commonly used for settings that improve daily terminal use.
+
+Typical contents include:
+
+\begin{lstlisting}[style=plain]
+aliases
+environment variables
+shell functions
+prompt settings
+history settings
+program shortcuts
+\end{lstlisting}
+
+A small example:
+
+\begin{lstlisting}[language=bash]
+# ~/.bashrc
+
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+
+export EDITOR='nano'
+export HISTSIZE=1000
+export HISTFILESIZE=2000
+
+PS1='\u@\h:\w\$ '
+\end{lstlisting}
+
+\section{Aliases}\label{sec:shells-aliases}
+
+An alias is a shortcut for a command.
+
+For example:
+
+\begin{lstlisting}[language=bash]
+alias ll='ls -alF'
+\end{lstlisting}
+
+After defining this alias, typing:
+
+\begin{lstlisting}[language=bash]
+ll
+\end{lstlisting}
+
+runs:
+
+\begin{lstlisting}[language=bash]
+ls -alF
+\end{lstlisting}
+
+Aliases are useful for commands you type often.
+
+Common examples:
+
+\begin{lstlisting}[language=bash]
+alias ll='ls -la'
+alias cls='clear'
+alias grep='grep --color=auto'
+alias ..='cd ..'
+\end{lstlisting}
+
+To view all aliases currently defined:
+
+\begin{lstlisting}[language=bash]
+alias
+\end{lstlisting}
+
+To check whether a specific alias exists:
+
+\begin{lstlisting}[language=bash]
+alias cat
+\end{lstlisting}
+
+To remove an alias temporarily:
+
+\begin{lstlisting}[language=bash]
+unalias ll
+\end{lstlisting}
+
+This only removes the alias from the current shell session. To remove it permanently, delete or comment out the alias line in \passthrough{\lstinline!\~/.bashrc!}.
+
+\section{Environment Variables}\label{sec:shells-environment-variables}
+
+Environment variables are named values used by the shell and by programs started from the shell.
+
+For example:
+
+\begin{lstlisting}[language=bash]
+export EDITOR='nano'
+\end{lstlisting}
+
+This tells programs that need a text editor to use \passthrough{\lstinline!nano!} by default.
+
+Another example:
+
+\begin{lstlisting}[language=bash]
+export PATH="$HOME/bin:$PATH"
+\end{lstlisting}
+
+This adds the user's \passthrough{\lstinline!bin!} directory to the command search path.
+
+The \passthrough{\lstinline!PATH!} variable is especially important because it tells the shell where to look for programs when you type a command.
+
+To view a variable:
+
+\begin{lstlisting}[language=bash]
+echo "$PATH"
+\end{lstlisting}
+
+or:
+
+\begin{lstlisting}[language=bash]
+echo "$EDITOR"
+\end{lstlisting}
+
+The \passthrough{\lstinline!export!} command makes a variable available to programs started from the shell.
+
+Without \passthrough{\lstinline!export!}, the variable may only exist inside the current shell.
+
+\section{Command History}\label{sec:shells-command-history}
+
+Bash remembers commands you have typed.
+
+Two common history variables are:
+
+\begin{lstlisting}[language=bash]
+HISTSIZE=1000
+HISTFILESIZE=2000
+\end{lstlisting}
+
+\passthrough{\lstinline!HISTSIZE!} controls how many commands are kept in memory during the current session.
+
+\passthrough{\lstinline!HISTFILESIZE!} controls how many lines are kept in the history file, usually:
+
+\begin{lstlisting}[language=bash]
+~/.bash_history
+\end{lstlisting}
+
+To view your recent commands:
+
+\begin{lstlisting}[language=bash]
+history
+\end{lstlisting}
+
+Command history is useful because you can reuse previous commands with the up and down arrow keys.
+
+\section{Prompt Customization}\label{sec:shells-prompt-customization}
+
+The shell prompt is the text shown before you type a command.
+
+A prompt might look like this:
+
+\begin{lstlisting}[style=plain]
+adam@linux:~/notes$
+\end{lstlisting}
+
+In Bash, the prompt is controlled by the \passthrough{\lstinline!PS1!} variable.
+
+Example:
+
+\begin{lstlisting}[language=bash]
+PS1='\u@\h:\w\$ '
+\end{lstlisting}
+
+This means:
+
+\begin{lstlisting}[style=plain]
+\u  current username
+\h  hostname
+\w  current working directory
+\$  $ for normal users, # for root
+\end{lstlisting}
+
+The prompt flow is:
+
+\begin{lstlisting}[style=plain]
+PS1 value
+   |
+   v
+Bash expands symbols like \u, \h, and \w
+   |
+   v
+Prompt appears before each command
+\end{lstlisting}
+
+Prompt customization is useful because it can show helpful information such as the current directory, username, hostname, or Git branch.
+
+\section{Shell Functions}\label{sec:shells-shell-functions}
+
+A shell function is a reusable group of commands.
+
+Functions are more powerful than aliases because they can accept arguments and contain multiple steps.
+
+Example:
+
+\begin{lstlisting}[language=bash]
+mkcd() {
+    mkdir -p "$1"
+    cd "$1"
+}
+\end{lstlisting}
+
+After adding this to \passthrough{\lstinline!\~/.bashrc!} and reloading the file, you can run:
+
+\begin{lstlisting}[language=bash]
+mkcd projects
+\end{lstlisting}
+
+This creates a directory named \passthrough{\lstinline!projects!} and immediately moves into it.
+
+Here:
+
+\begin{lstlisting}[language=bash]
+"$1"
+\end{lstlisting}
+
+means the first argument given to the function.
+
+So in this command:
+
+\begin{lstlisting}[language=bash]
+mkcd projects
+\end{lstlisting}
+
+\passthrough{\lstinline!projects!} becomes \passthrough{\lstinline!$1!}.
+
+\section{Alias vs Function}\label{sec:shells-alias-vs-function}
+
+Aliases are best for simple shortcuts.
+
+Example:
+
+\begin{lstlisting}[language=bash]
+alias ll='ls -la'
+\end{lstlisting}
+
+Functions are better when you need arguments, conditions, or multiple commands.
+
+Example:
+
+\begin{lstlisting}[language=bash]
+backup() {
+    cp "$1" "$1.bak"
+}
+\end{lstlisting}
+
+If you run:
+
+\begin{lstlisting}[language=bash]
+backup notes.txt
+\end{lstlisting}
+
+the function creates:
+
+\begin{lstlisting}[style=plain]
+notes.txt.bak
+\end{lstlisting}
+
+A good rule is:
+
+\begin{lstlisting}[style=plain]
+Use an alias for a simple shortcut.
+Use a function for reusable logic.
+\end{lstlisting}
+
+\section{Reloading Bash Configuration}\label{sec:shells-reloading-bash-configuration}
+
+After editing \passthrough{\lstinline!\~/.bashrc!}, you do not always need to close and reopen the terminal.
+
+You can reload it with:
+
+\begin{lstlisting}[language=bash]
+source ~/.bashrc
+\end{lstlisting}
+
+or:
+
+\begin{lstlisting}[language=bash]
+. ~/.bashrc
+\end{lstlisting}
+
+This applies changes to the current shell session.
+
+For example, if you add:
+
+\begin{lstlisting}[language=bash]
+alias ll='ls -la'
+\end{lstlisting}
+
+to \passthrough{\lstinline!\~/.bashrc!}, then run:
+
+\begin{lstlisting}[language=bash]
+source ~/.bashrc
+\end{lstlisting}
+
+the alias becomes available immediately.
+
+\section{\texorpdfstring{Example \texttt{\textasciitilde{}/.bashrc}}{Example \textasciitilde/.bashrc}}\label{sec:shells-example-bashrc}
+
+Here is a practical example of a \passthrough{\lstinline!\~/.bashrc!} file:
+
+\begin{lstlisting}[language=bash]
+# ~/.bashrc
+
+# Load system-wide Bash settings if they exist
+if [ -f /etc/bashrc ]; then
+    . /etc/bashrc
+fi
+
+# Useful aliases
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+alias cls='clear'
+
+# Environment variables
+export EDITOR='nano'
+export HISTSIZE=1000
+export HISTFILESIZE=2000
+
+# Prompt customization
+PS1='\u@\h:\w\$ '
+
+# Create a directory and move into it
+mkcd() {
+    mkdir -p "$1"
+    cd "$1"
+}
+
+# Extract different archive types
+extract() {
+    if [ -f "$1" ]; then
+        case "$1" in
+            *.tar.bz2)   tar xjf "$1"   ;;
+            *.tar.gz)    tar xzf "$1"   ;;
+            *.bz2)       bunzip2 "$1"   ;;
+            *.rar)       unrar x "$1"   ;;
+            *.gz)        gunzip "$1"    ;;
+            *.tar)       tar xf "$1"    ;;
+            *.tbz2)      tar xjf "$1"   ;;
+            *.tgz)       tar xzf "$1"   ;;
+            *.zip)       unzip "$1"     ;;
+            *.Z)         uncompress "$1";;
+            *.7z)        7z x "$1"      ;;
+            *)           echo "Do not know how to extract '$1'" ;;
+        esac
+    else
+        echo "'$1' is not a valid file"
+    fi
+}
+\end{lstlisting}
+
+The \passthrough{\lstinline!extract!} function checks the file extension and chooses the correct extraction command.
+
+For example:
+
+\begin{lstlisting}[language=bash]
+extract archive.zip
+\end{lstlisting}
+
+runs:
+
+\begin{lstlisting}[language=bash]
+unzip archive.zip
+\end{lstlisting}
+
+This is useful because the user only needs to remember one command instead of many different archive commands.
+
+\section{Terminal Emulators}\label{sec:shells-terminal-emulators}
+
+A terminal emulator is a program that gives you access to a shell.
+
+In the past, users interacted with Unix systems through physical terminals. Today, most users use graphical terminal emulator programs.
+
+The relationship looks like this:
+
+\begin{lstlisting}[style=plain]
++------------------------------------------------+
+| Terminal Emulator                              |
+|                                                |
+|  Displays text output                          |
+|  Accepts keyboard input                        |
+|  Handles tabs, panes, fonts, colors, shortcuts |
+|                                                |
+|  Inside it runs a shell such as Bash or Zsh    |
++------------------------------------------------+
+\end{lstlisting}
+
+\section{Common Terminal Emulator Features}\label{sec:shells-common-terminal-emulator-features}
+
+\begin{itemize}
+\tightlist
+\item
+  Modern terminal emulators often include features that make command-line work easier.
+\item
+  Tabs allow multiple shell sessions in one window.
+\item
+  Split panes divide the terminal window into sections, with each section running its own shell session.
+\item
+  Custom colors and themes improve readability and comfort.
+\item
+  Font settings allow users to change font type and size.
+\item
+  Scrollback lets users scroll up and review previous output.
+\item
+  Keyboard shortcuts make it faster to open tabs, close tabs, copy text, paste text, search output, and move between panes.
+\item
+  Copy and paste support is important because terminal work often involves moving commands, paths, logs, and error messages between programs.
+\end{itemize}
+
+\section{Common Terminal Emulators}\label{sec:shells-common-terminal-emulators}
+
+\begin{itemize}
+\tightlist
+\item
+  GNOME Terminal is commonly used on Linux systems running the GNOME desktop environment. It is simple, stable, and easy to use.
+\item
+  Konsole is the default terminal emulator for KDE Plasma. It is highly configurable and integrates well with KDE.
+\item
+  xterm is a lightweight and traditional terminal emulator for the X Window System. It is portable but does not include many modern convenience features by default.
+\item
+  Terminator is useful for arranging many terminal sessions in a grid layout. It is helpful when monitoring logs, running servers, or working on several tasks at once.
+\item
+  iTerm2 is a popular terminal emulator for macOS. It supports split panes, profiles, search, hotkeys, and advanced customization.
+\item
+  Windows Terminal is a modern terminal application for Windows. It can run PowerShell, Command Prompt, WSL shells, and other command-line environments.
+\end{itemize}
+
+\section{Opening a Terminal}\label{sec:shells-opening-a-terminal}
+
+On many Linux desktop environments, a terminal can be opened with:
+
+\begin{lstlisting}[style=plain]
+Ctrl + Alt + T
+\end{lstlisting}
+
+This shortcut may vary depending on the desktop environment or system settings.
+
+You can also open a terminal from the application menu by searching for:
+
+\begin{lstlisting}[style=plain]
+Terminal
+\end{lstlisting}
+
+or by selecting the installed terminal emulator.
+
+Visual example:
+
+
+
+This screenshot is a helpful reminder that the terminal can usually be launched either with a keyboard shortcut or from the application menu.
+
+\section{Useful Commands for Exploring Shells}\label{sec:shells-useful-commands-for-exploring-shells}
+
+To list installed login shells:
+
+\begin{lstlisting}[language=bash]
+cat /etc/shells
+\end{lstlisting}
+
+To show your default login shell:
+
+\begin{lstlisting}[language=bash]
+echo "$SHELL"
+\end{lstlisting}
+
+To show the current shell process:
+
+\begin{lstlisting}[language=bash]
+ps -p "$$" -o comm=
+\end{lstlisting}
+
+To show all aliases:
+
+\begin{lstlisting}[language=bash]
+alias
+\end{lstlisting}
+
+To check a specific alias:
+
+\begin{lstlisting}[language=bash]
+alias cat
+\end{lstlisting}
+
+To reload Bash settings:
+
+\begin{lstlisting}[language=bash]
+source ~/.bashrc
+\end{lstlisting}
+
+To temporarily start Zsh:
+
+\begin{lstlisting}[language=bash]
+zsh
+\end{lstlisting}
+
+To exit the current shell:
+
+\begin{lstlisting}[language=bash]
+exit
+\end{lstlisting}
+
+To change the default shell:
+
+\begin{lstlisting}[language=bash]
+chsh -s /bin/zsh
+\end{lstlisting}
+
+\section{Searching for Profile Files}\label{sec:shells-searching-for-profile-files}
+
+You can use the \passthrough{\lstinline!find!} command to search for files with \passthrough{\lstinline!profile!} in their name.
+
+A basic command is:
+
+\begin{lstlisting}[language=bash]
+find / -name '*profile*'
+\end{lstlisting}
+
+This searches from the root directory \passthrough{\lstinline!/!}.
+
+However, searching the whole system may produce many permission errors. To hide permission errors, use:
+
+\begin{lstlisting}[language=bash]
+find / -name '*profile*' 2>/dev/null
+\end{lstlisting}
+
+The part:
+
+\begin{lstlisting}[language=bash]
+2>/dev/null
+\end{lstlisting}
+
+redirects error messages away from the terminal.
+
+A safer and faster search in your home directory is:
+
+\begin{lstlisting}[language=bash]
+find "$HOME" -name '*profile*'
+\end{lstlisting}
+
+\section{Important Safety Note About Changing Shells}\label{sec:shells-important-safety-note-about-changing-shells}
+
+Changing your default shell is usually safe if you choose a normal shell such as Bash or Zsh.
+
+However, setting a user's shell to a non-shell program can cause problems.
+
+For example:
+
+\begin{lstlisting}[language=bash]
+useradd -s /bin/tar username
+\end{lstlisting}
+
+This creates a user whose login shell is \passthrough{\lstinline!/bin/tar!}.
+
+That is unusual and can prevent the user from having a normal interactive login session. It may be useful only in controlled experiments or restricted environments.
+
+Do not test this on an important system unless you understand the consequences. It is better to use a virtual machine, container, or lab system.
+
+\section{Exercises}\label{sec:shells-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Find if there are any existing aliases for a command, like \passthrough{\lstinline!cat!}. Use \passthrough{\lstinline!alias cat!} to see the aliases for \passthrough{\lstinline!cat!}.
+\item
+  Display all aliases currently defined in your shell. Simply execute \passthrough{\lstinline!alias!} without any arguments.
+\item
+  Open \passthrough{\lstinline!\~/.bashrc!} in a text editor, add a new alias like \passthrough{\lstinline!alias ll='ls -la'!}. Save the file, reopen your terminal, and verify the new alias. To remove it, delete or comment out the line in \passthrough{\lstinline!\~/.bashrc!}, then save and restart your terminal.
+\item
+  Use the \passthrough{\lstinline!find!} command to search your system for files containing \textquotesingle profile\textquotesingle{} in their name. Try \passthrough{\lstinline!find / -name '*profile*'!}.
+\item
+  Create a new user whose default shell is a non-standard program. For example, \passthrough{\lstinline!useradd -s /bin/tar username!} creates a user with \passthrough{\lstinline!/bin/tar!} as their shell. Be aware of the implications this may have on user interaction with the system.
+\item
+  Change your default shell using \passthrough{\lstinline!chsh -s /path/to/shell!}, then open a new terminal session and explore the new environment. Experiment with commands like \passthrough{\lstinline!alias!}, \passthrough{\lstinline!set!}, and \passthrough{\lstinline!declare -f!} to inspect custom variables, aliases, and functions.
+\item
+  Write a custom shell function in your \passthrough{\lstinline!\~/.bashrc!} file that automates a repetitive task (for example, a function that creates a directory and immediately changes into it). Reload your configuration and test the function. Explain the difference between an alias and a shell function.
+\item
+  Compare two different shells (for example, Bash and Zsh) by installing both on your system. Note the differences in tab completion, prompt customization, plugin support, and scripting syntax. Document which features you prefer in each shell.
+\item
+  Explore the startup file loading order by adding unique \passthrough{\lstinline!echo!} statements to \passthrough{\lstinline!\~/.profile!}, \passthrough{\lstinline!\~/.bash\_profile!}, \passthrough{\lstinline!\~/.bashrc!}, and \passthrough{\lstinline!/etc/profile!}. Open both login and non-login shells and observe which files are sourced in each case. Summarize the loading sequence for each shell type.
+\item
+  Customize your shell prompt by modifying the \passthrough{\lstinline!PS1!} variable in your \passthrough{\lstinline!\~/.bashrc!} to display useful information such as the current user, hostname, working directory, and git branch (if applicable). Experiment with adding colors using ANSI escape codes and explain how each prompt component is defined.
+\end{enumerate}

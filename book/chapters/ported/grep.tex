@@ -1,0 +1,1057 @@
+%% build_book.py source-hash: eedf2493e18ea30b
+% Generated from notes/grep.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Grep and Regular Expressions}\label{sec:grep-grep-and-regular-expressions}\label{ch:grep}
+\bookintro{Searching text is in the mastery gate (\cref{sec:mastery-linux}) at the level of
+\texttt{grep word file}. The regular-expression half of this chapter is beyond that level and is
+here for the older student: a regular expression is a small formal language with exact rules, and a
+grade-5 student who has met Lean (\cref{ch:lean_intro}) will recognise the feeling of writing
+something that is either exactly right or rejected. It is also the tool for reading an agent's logs
+(\cref{sec:agent_user-watch}).}
+
+\section{Grep}\label{sec:grep-grep}
+
+The \passthrough{\lstinline!grep!} command is one of the most powerful and versatile tools in the Unix and Unix-like operating systems, including Linux and macOS. Its name stands for \textbf{global regular expression print}, and it is primarily used for searching plain-text data sets for lines that match a regular expression or a fixed string. \passthrough{\lstinline!grep!} is an essential utility for system administrators, developers, and anyone who works with text processing on the command line.
+
+\passthrough{\lstinline!grep!} was originally developed in the early 1970s by Ken Thompson, one of the creators of Unix. It was inspired by the \passthrough{\lstinline!ed!} editor\textquotesingle s search command, which used regular expressions to search for patterns in text files. The name "grep" comes from the \passthrough{\lstinline!ed!} command \passthrough{\lstinline!g/re/p!}, which stands for "global search for regular expression and print matching lines."
+
+\passthrough{\lstinline!grep!} is invaluable for a variety of tasks, including:
+
+\begin{itemize}
+\tightlist
+\item
+  Filtering log files to find relevant entries.
+\item
+  Searching configuration files for specific settings.
+\item
+  Extracting specific information from large datasets.
+\item
+  Integrating with scripts to automate system administration tasks.
+\item
+  Identifying patterns or errors in code and output.
+\end{itemize}
+
+\subsection{Syntax}\label{sec:grep-syntax}
+
+At its core, \passthrough{\lstinline!grep!} searches input files for lines that match a given pattern and outputs the matching lines. The basic syntax is:
+
+\begin{lstlisting}[language=bash]
+grep [OPTIONS] PATTERN [FILE...]
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{OPTIONS} are optional flags that adjust the behavior of \passthrough{\lstinline!grep!}, allowing customization such as case insensitivity or recursive searching.
+\item
+  The \textbf{PATTERN} is the string or regular expression that \passthrough{\lstinline!grep!} searches for within the input, defining what text to match.
+\item
+  The \textbf{FILE} refers to one or more files where \passthrough{\lstinline!grep!} will perform the search; if no file is specified, \passthrough{\lstinline!grep!} reads from standard input, allowing for flexible input sources.
+\end{itemize}
+
+\subsection{How It Works Internally}\label{sec:grep-how-it-works-internally}
+
+\begin{lstlisting}[style=plain]
+User
+ |
+ | Provides 'grep' with a pattern and file(s)
+ v
++-------------------------------+
+| grep Command                  |
+|  - Reads input file(s)        |
+|  - Scans each line            |
+|  - Compares lines to pattern  |
+|  - Collects matching lines    |
++-------------------------------+
+ |
+ | Outputs matching lines
+ v
+Terminal/Shell
+\end{lstlisting}
+
+\passthrough{\lstinline!grep!} reads the specified file(s) line by line, applies the search pattern to each line, and outputs lines that match the pattern.
+
+\subsection{Example: Searching for a Word in a File}\label{sec:grep-example-searching-for-a-word-in-a-file}
+
+To search for the word "key" in a file named \passthrough{\lstinline!file\_name.txt!}, use:
+
+\begin{lstlisting}[language=bash]
+grep -n 'key' file_name.txt
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+10: This is a sample line with the word key.
+35: Another line that contains the key term.
+57: Yet another example where key appears.
+\end{lstlisting}
+
+In the output above, each line contains two main elements: the line number and the content where the term "key" is found.
+
+The line numbers come from \passthrough{\lstinline!-n!}; plain \passthrough{\lstinline!grep 'key' file\_name.txt!} prints only the matching lines. This pattern also matches substrings such as \passthrough{\lstinline!keyboard!}. Use \passthrough{\lstinline!grep -nw 'key' file\_name.txt!} when you want grep\textquotesingle s whole-word matching rule.
+
+\subsection{Common Options}\label{sec:grep-common-options}
+
+\passthrough{\lstinline!grep!} offers a plethora of options to refine and control the search behavior. Understanding these options can greatly enhance the effectiveness of your searches.
+
+Frequently Used Flags:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.902}}@{}}
+\toprule\noalign{}
+Flag & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-c!} & \textbf{Count}: Prints only a count of matching lines per input file. \\
+\passthrough{\lstinline!-i!} & \textbf{Ignore Case}: Makes the search case-insensitive. \\
+\passthrough{\lstinline!-r!} & \textbf{Recursive}: Recursively searches through directories and subdirectories. \\
+\passthrough{\lstinline!-v!} & \textbf{Invert Match}: Inverts the search, displaying lines that do \emph{not} match the pattern. \\
+\passthrough{\lstinline!-n!} & \textbf{Line Number}: Displays the line numbers of matching lines. \\
+\passthrough{\lstinline!-e!} & \textbf{Pattern}: Allows the specification of multiple patterns to search for. \\
+\passthrough{\lstinline!-E!} & \textbf{Extended Regex}: Enables extended regular expressions, allowing the use of advanced regex operators without escaping them. \\
+\passthrough{\lstinline!-l!} & \textbf{Files with Matches}: Lists the names of files that contain at least one matching line. \\
+\passthrough{\lstinline!--color!} & \textbf{Highlight}: Highlights the matching strings within the output for better visibility. \\
+\passthrough{\lstinline!-w!} & \textbf{Word Match}: Matches whole words only, not substrings. \\
+\passthrough{\lstinline!-x!} & \textbf{Line Match}: Matches only those lines that exactly match the entire pattern. \\
+\passthrough{\lstinline!-A NUM!} & \textbf{After Context}: Prints NUM lines of trailing context after matching lines. \\
+\passthrough{\lstinline!-B NUM!} & \textbf{Before Context}: Prints NUM lines of leading context before matching lines. \\
+\passthrough{\lstinline!-C NUM!} & \textbf{Context}: Prints NUM lines of output context, both before and after matching lines. \\
+\passthrough{\lstinline!--exclude!} & \textbf{Exclude Files}: Skips files whose base name matches the given GLOB pattern. \\
+\passthrough{\lstinline!--include!} & \textbf{Include Files}: Searches only files whose base name matches the given GLOB pattern. \\
+\end{longtable}
+
+\subsubsection{\texorpdfstring{Using the \texttt{-e} Flag for Multiple Patterns}{Using the -e Flag for Multiple Patterns}}\label{sec:grep-using-the--e-flag-for-multiple-patterns}
+
+The \passthrough{\lstinline!-e!} option allows you to specify multiple patterns in a single \passthrough{\lstinline!grep!} command.
+
+\begin{lstlisting}[language=bash]
+grep -e 'abc' -e 'def' file_name.txt
+\end{lstlisting}
+
+Suppose \passthrough{\lstinline!file\_name.txt!} contains:
+
+\begin{lstlisting}[style=plain]
+This is a line containing abc.
+This is another line with def.
+This line does not contain either pattern.
+This line contains both abc and def.
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+This is a line containing abc.
+This is another line with def.
+This line contains both abc and def.
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The command searches for lines containing either \textquotesingle abc\textquotesingle{} or \textquotesingle def\textquotesingle.
+\item
+  Lines that contain either pattern are displayed.
+\item
+  The last line contains both patterns and is also displayed.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{Using Extended Regular Expressions with \texttt{-E}}{Using Extended Regular Expressions with -E}}\label{sec:grep-using-extended-regular-expressions-with--e}
+
+The \passthrough{\lstinline!-E!} flag enables extended regular expressions, which provide more powerful pattern matching capabilities.
+
+To find lines containing either \textquotesingle abc\textquotesingle{} or \textquotesingle def\textquotesingle:
+
+\begin{lstlisting}[language=bash]
+grep -E 'abc|def' file_name.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!file\_name.txt!}):}
+
+\begin{lstlisting}[style=plain]
+This is a line containing abc.
+This is another line with def.
+This line contains both abc and def.
+Nothing relevant here.
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+This is a line containing abc.
+This is another line with def.
+This line contains both abc and def.
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!|!} operator functions as a logical OR between \textquotesingle abc\textquotesingle{} and \textquotesingle def\textquotesingle, matching lines with either term.
+\item
+  You can group patterns using parentheses, e.g., \passthrough{\lstinline!grep -E '(abc|def)' file\_name.txt!}.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{Recursive Search with \texttt{-r}}{Recursive Search with -r}}\label{sec:grep-recursive-search-with--r}
+
+The \passthrough{\lstinline!-r!} option allows you to search through all files in a directory and its subdirectories.
+
+Find where does the following ip address \passthrough{\lstinline!192.45.92.0!} appear:
+
+\begin{lstlisting}[language=bash]
+grep -r '192.45.92.0' /var/log/
+\end{lstlisting}
+
+\textbf{Sample Directory Structure:}
+
+\begin{lstlisting}[style=plain]
+/var/log/syslog
+/var/log/auth.log
+\end{lstlisting}
+
+\textbf{Sample Content (\passthrough{\lstinline!/var/log/syslog!}):}
+
+\begin{lstlisting}[style=plain]
+Connecting to server at 192.45.92.0
+Service started successfully.
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+/var/log/syslog:Connecting to server at 192.45.92.0
+/var/log/auth.log:Failed login attempt from 192.45.92.0
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Starts searching from the \passthrough{\lstinline!/var/log/!} directory, traversing through all subdirectories.
+\item
+  Outputs matching lines along with the file paths where they're found.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{Using the \texttt{-l} Flag to List Filenames}{Using the -l Flag to List Filenames}}\label{sec:grep-using-the--l-flag-to-list-filenames}
+
+The \passthrough{\lstinline!-l!} option lists only the names of files containing matches, not the matching lines themselves.
+
+Find all files containing the word \textquotesingle nginx\textquotesingle{} in the \passthrough{\lstinline!/var/log/!} directory:
+
+\begin{lstlisting}[language=bash]
+grep -rl 'nginx' /var/log/
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+/var/log/nginx/error.log
+/var/log/nginx/access.log
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Only the filenames are displayed, not the matched lines.
+\item
+  Useful when you need to identify which files contain a certain term.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{Excluding Patterns with the \texttt{-v} Flag}{Excluding Patterns with the -v Flag}}\label{sec:grep-excluding-patterns-with-the--v-flag}
+
+The \passthrough{\lstinline!-v!} option inverts the match, displaying lines that do \textbf{not} match the specified pattern.
+
+Exclude comment and empty lines from the SSH configuration file:
+
+\begin{lstlisting}[language=bash]
+grep -v '^#' /etc/ssh/sshd_config | grep -v '^$'
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/etc/ssh/sshd\_config!}):}
+
+\begin{lstlisting}[style=plain]
+# This is a comment
+Port 22
+
+# Another comment
+PermitRootLogin no
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+Port 22
+PermitRootLogin no
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!\^\#!} matches lines starting with \passthrough{\lstinline!\#!} (comments).
+\item
+  \passthrough{\lstinline!\^$!} matches empty lines.
+\item
+  The command filters out both comments and empty lines to display active configuration settings only.
+\end{itemize}
+
+\subsubsection{Combining Exclusions with Extended Regex}\label{sec:grep-combining-exclusions-with-extended-regex}
+
+You can achieve the same result as above more efficiently using extended regular expressions:
+
+\begin{lstlisting}[language=bash]
+grep -Ev '^(#|$)' /etc/ssh/sshd_config
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!-E!} enables extended regex, and \passthrough{\lstinline!-v!} inverts the match.
+\item
+  \passthrough{\lstinline!\^(\#|$)!} matches lines that either start with \passthrough{\lstinline!\#!} or are empty, excluding them from the output.
+\end{itemize}
+
+\subsubsection{Case-Insensitive Recursive Search with Error Suppression}\label{sec:grep-case-insensitive-recursive-search-with-error-suppression}
+
+To perform a case-insensitive search and suppress error messages:
+
+\begin{lstlisting}[language=bash]
+grep -ri '10.0.0.1' /var/log/ 2>/dev/null
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!-r!} searches recursively, while \passthrough{\lstinline!-i!} makes it case-insensitive.
+\item
+  \passthrough{\lstinline!2>/dev/null!} discards error messages (like permission errors), making the output cleaner.
+\end{itemize}
+
+\subsubsection{Searching for Patterns in System Files}\label{sec:grep-searching-for-patterns-in-system-files}
+
+To find group names in \passthrough{\lstinline!/etc/group!} containing \textquotesingle rw.\textquotesingle:
+
+\begin{lstlisting}[language=bash]
+grep 'rw.' /etc/group
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/etc/group!}):}
+
+\begin{lstlisting}[style=plain]
+rwuser:x:1001:
+rwgroup:x:1002:
+reader:x:1003:
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+rwuser:x:1001:
+rwgroup:x:1002:
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Searches for \textquotesingle rw\textquotesingle{} followed by any character.
+\item
+  Useful for identifying group names with specific permissions.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{Highlighting Matches with \texttt{-\/-color}}{Highlighting Matches with -\/-color}}\label{sec:grep-highlighting-matches-with---color}
+
+To highlight matching patterns in the output:
+
+\begin{lstlisting}[language=bash]
+grep --color ':[0-9]*:' /etc/group
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/etc/group!}):}
+
+\begin{lstlisting}[style=plain]
+user:x:1001:1002:user
+admin:x:1000:
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+user:x:1001:1002:user
+admin:x:1000:
+\end{lstlisting}
+
+In this example, \passthrough{\lstinline!:[0-9]*:!} matches a colon, followed by zero or more digits, followed by another colon. The \passthrough{\lstinline!--color!} flag highlights the matching part in color.
+
+\section{Understanding Regular Expressions (RegEx)}\label{sec:grep-understanding-regular-expressions-regex}
+
+Regular expressions are patterns used to match character combinations in strings. In \passthrough{\lstinline!grep!}, regular expressions allow for complex pattern matching, providing flexibility and precision.
+
+\subsection{Basic RegEx Symbols}\label{sec:grep-basic-regex-symbols}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.902}}@{}}
+\toprule\noalign{}
+Symbol & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!.!} & Matches any single character except a newline. \\
+\passthrough{\lstinline!\^!} & Matches the start of a line. \\
+\passthrough{\lstinline!$!} & Matches the end of a line. \\
+\passthrough{\lstinline!*!} & Matches zero or more occurrences of the preceding element. \\
+\passthrough{\lstinline!+!} & Matches one or more occurrences of the preceding element (when using \passthrough{\lstinline!-E!} for extended regex). \\
+\passthrough{\lstinline!?!} & Matches zero or one occurrence of the preceding element. \\
+\passthrough{\lstinline![]!} & Denotes a character class. Matches any one character within the brackets. \\
+\passthrough{\lstinline![\^]!} & Negated character class. Matches any character \emph{not} in the brackets. \\
+\passthrough{\lstinline!()!} & Groups multiple tokens together and remembers the matched text (capturing group). \\
+` & ` \\
+\passthrough{\lstinline!\\!} & Escapes the following character, removing its special meaning. \\
+\end{longtable}
+
+\subsection{Practical Examples of RegEx Symbols}\label{sec:grep-practical-examples-of-regex-symbols}
+
+\subsubsection{\texorpdfstring{Using \texttt{\^{}} to Match Start of Line}{Using \^{} to Match Start of Line}}\label{sec:grep-using--to-match-start-of-line}
+
+Find all lines that begin with \passthrough{\lstinline!\#!} (commonly used for comments):
+
+\begin{lstlisting}[language=bash]
+grep '^#' /opt/test.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/opt/test.txt!}):}
+
+\begin{lstlisting}[style=plain]
+# This is a comment
+echo "Hello, World!"
+# Another comment line
+echo "Goodbye!"
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+# This is a comment
+# Another comment line
+\end{lstlisting}
+
+In this example, the \passthrough{\lstinline!\^\#!} expression matches any line where \passthrough{\lstinline!\#!} is the first character. This is useful for extracting comments or lines with specific starting characters.
+
+\subsubsection{\texorpdfstring{Using \texttt{\$} to Match End of Line}{Using \$ to Match End of Line}}\label{sec:grep-using--to-match-end-of-line}
+
+Search for lines that end with \passthrough{\lstinline!;!} (commonly used in code):
+
+\begin{lstlisting}[language=bash]
+grep ';$' script.sh
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!script.sh!}):}
+
+\begin{lstlisting}[style=plain]
+echo "Hello, World!";
+echo "This line has no semicolon"
+echo "Goodbye!";
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+echo "Hello, World!";
+echo "Goodbye!";
+\end{lstlisting}
+
+Here, \passthrough{\lstinline!;$!} matches lines that end with a semicolon, which helps identify complete statements in code files.
+
+\subsubsection{\texorpdfstring{Using \texttt{.} to Match Any Character}{Using . to Match Any Character}}\label{sec:grep-using--to-match-any-character}
+
+Find lines containing "a" followed by any character and then "c":
+
+\begin{lstlisting}[language=bash]
+grep 'a.c' /opt/test.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/opt/test.txt!}):}
+
+\begin{lstlisting}[style=plain]
+abc
+a-c
+a3c
+ac
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+abc
+a-c
+a3c
+\end{lstlisting}
+
+The \passthrough{\lstinline!.!} matches any single character except a newline, so it finds sequences like "abc", "a-c", or "a3c" but skips "ac."
+
+\subsubsection{\texorpdfstring{Using \texttt{\textbackslash{}} to Escape Special Characters}{Using \textbackslash{} to Escape Special Characters}}\label{sec:grep-using--to-escape-special-characters}
+
+To search for a literal period \passthrough{\lstinline!.!}:
+
+\begin{lstlisting}[language=bash]
+grep '\.' /opt/test.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/opt/test.txt!}):}
+
+\begin{lstlisting}[style=plain]
+example.com
+another_example
+this.line
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+example.com
+this.line
+\end{lstlisting}
+
+Here, \passthrough{\lstinline!\\.!} treats the dot as a regular character, matching lines containing a period.
+
+\subsubsection{\texorpdfstring{Using \texttt{()} for Grouping}{Using () for Grouping}}\label{sec:grep-using--for-grouping}
+
+Search for lines containing repeated sequences:
+
+\begin{lstlisting}[language=bash]
+grep -E '(abc){2}' /opt/test.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/opt/test.txt!}):}
+
+\begin{lstlisting}[style=plain]
+abcabc
+abc
+xyzabcabcxyz
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+abcabc
+xyzabcabcxyz
+\end{lstlisting}
+
+The \passthrough{\lstinline!(abc)\{2\}!} pattern matches two consecutive occurrences of "abc." This requires the \passthrough{\lstinline!-E!} flag for extended regex.
+
+\subsubsection{\texorpdfstring{Using \texttt{?} for Optional Elements}{Using ? for Optional Elements}}\label{sec:grep-using--for-optional-elements}
+
+Find lines containing "color" or "colour":
+
+\begin{lstlisting}[language=bash]
+grep -Ew 'colou?r' /opt/test.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!/opt/test.txt!}):}
+
+\begin{lstlisting}[style=plain]
+color
+colour
+colored
+colourful
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+color
+colour
+\end{lstlisting}
+
+The \passthrough{\lstinline!u?!} makes the character \passthrough{\lstinline!u!} optional, so it matches both "color" and "colour." In basic regex (no \passthrough{\lstinline!-E!}) a plain \passthrough{\lstinline!?!} is literal, and without \passthrough{\lstinline!-w!} the pattern would also match "colored" and "colourful".
+
+\subsubsection{\texorpdfstring{Using Character Classes \texttt{{[}{]}}}{Using Character Classes {[}{]}}}\label{sec:grep-using-character-classes-}
+
+Search for lines containing "grey" or "gray":
+
+\begin{lstlisting}[language=bash]
+grep 'gr[ae]y' colors.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!colors.txt!}):}
+
+\begin{lstlisting}[style=plain]
+grey
+gray
+grEy
+grAy
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+grey
+gray
+\end{lstlisting}
+
+The \passthrough{\lstinline![ae]!} matches either \passthrough{\lstinline!a!} or \passthrough{\lstinline!e!}, allowing the command to find both "grey" and "gray."
+
+\subsubsection{\texorpdfstring{Negated Character Classes \texttt{{[}\^{}{]}}}{Negated Character Classes {[}\^{}{]}}}\label{sec:grep-negated-character-classes-}
+
+Find lines that contain any character except digits:
+
+\begin{lstlisting}[language=bash]
+grep '[^0-9]' file.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!file.txt!}):}
+
+\begin{lstlisting}[style=plain]
+12345
+hello123
+no_digits_here
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+hello123
+no_digits_here
+\end{lstlisting}
+
+The \passthrough{\lstinline![\^0-9]!} matches any character that is not a digit, filtering out purely numerical lines.
+
+\subsection{Advanced RegEx Quantifiers}\label{sec:grep-advanced-regex-quantifiers}
+
+Quantifiers specify the number of times an element must occur for a match.
+
+Common Quantifiers:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.132}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.868}}@{}}
+\toprule\noalign{}
+Quantifier & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!*!} & Matches zero or more occurrences of the preceding element. \\
+\passthrough{\lstinline!+!} & Matches one or more occurrences of the preceding element. \\
+\passthrough{\lstinline!?!} & Matches zero or one occurrence of the preceding element. \\
+\passthrough{\lstinline!\{n\}!} & Matches exactly \passthrough{\lstinline!n!} occurrences of the preceding element. \\
+\passthrough{\lstinline!\{n,\}!} & Matches \passthrough{\lstinline!n!} or more occurrences of the preceding element. \\
+\passthrough{\lstinline!\{,m\}!} & Matches zero to \passthrough{\lstinline!m!} occurrences of the preceding element. \\
+\passthrough{\lstinline!\{n,m\}!} & Matches between \passthrough{\lstinline!n!} and \passthrough{\lstinline!m!} occurrences of the preceding element. \\
+\end{longtable}
+
+\subsubsection{\texorpdfstring{Using \texttt{*} (Zero or More)}{Using * (Zero or More)}}\label{sec:grep-using--zero-or-more}
+
+Find lines with zero or more \passthrough{\lstinline!o!} characters following \passthrough{\lstinline!hell!}:
+
+\begin{lstlisting}[language=bash]
+grep -E 'hello*' greetings.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!greetings.txt!}):}
+
+\begin{lstlisting}[style=plain]
+hell
+hello
+hellooooo
+hi there
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+hell
+hello
+hellooooo
+\end{lstlisting}
+
+The \passthrough{\lstinline!o*!} pattern matches zero or more occurrences of the letter \passthrough{\lstinline!o!} after \passthrough{\lstinline!hell!}, so it will match "hell", "hello", and any variant with additional \passthrough{\lstinline!o!}s.
+
+\subsubsection{\texorpdfstring{Using \texttt{+} (One or More)}{Using + (One or More)}}\label{sec:grep-using--one-or-more}
+
+Search for lines containing one or more digits:
+
+\begin{lstlisting}[language=bash]
+grep -E '[0-9]+' data.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!data.txt!}):}
+
+\begin{lstlisting}[style=plain]
+User ID: 123
+Order number: 4567
+Reference code: AB12
+No numbers here.
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+User ID: 123
+Order number: 4567
+\end{lstlisting}
+
+The \passthrough{\lstinline![0-9]+!} pattern matches sequences of one or more digits, finding "123" and "4567".
+
+\subsubsection{\texorpdfstring{Using \texttt{\{n\}} (Exactly n Occurrences)}{Using \{n\} (Exactly n Occurrences)}}\label{sec:grep-using-n-exactly-n-occurrences}
+
+Find lines with exactly four-letter words:
+
+\begin{lstlisting}[language=bash]
+grep -E '\b\w{4}\b' words.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!words.txt!}):}
+
+\begin{lstlisting}[style=plain]
+This is a test.
+Several elephants appeared.
+Time flies.
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+This is a test.
+Time flies.
+\end{lstlisting}
+
+The \passthrough{\lstinline!\\w\{4\}!} pattern matches words of exactly four characters. \passthrough{\lstinline!\\b!} denotes word boundaries, ensuring only whole four-letter words are matched.
+
+\subsubsection{\texorpdfstring{Using \texttt{\{n,\}} (At Least n Occurrences)}{Using \{n,\} (At Least n Occurrences)}}\label{sec:grep-using-n-at-least-n-occurrences}
+
+Search for lines with words containing at least 8 characters:
+
+\begin{lstlisting}[language=bash]
+grep -E '\b\w{8,}\b' large_words.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!large\_words.txt!}):}
+
+\begin{lstlisting}[style=plain]
+supercalifragilisticexpialidocious
+complexity
+simple
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+supercalifragilisticexpialidocious
+complexity
+\end{lstlisting}
+
+The \passthrough{\lstinline!\\w\{8,\}!} pattern matches words with at least eight characters.
+
+\subsubsection{\texorpdfstring{Using \texttt{\{,m\}} (Up to m Occurrences)}{Using \{,m\} (Up to m Occurrences)}}\label{sec:grep-using-m-up-to-m-occurrences}
+
+Print each word of up to 5 characters (\passthrough{\lstinline!-o!} prints only the matched parts):
+
+\begin{lstlisting}[language=bash]
+grep -oE '\b\w{,5}\b' words.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!words.txt!}):}
+
+\begin{lstlisting}[style=plain]
+tiny big vast enormous small huge
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+tiny
+big
+vast
+small
+huge
+\end{lstlisting}
+
+The \passthrough{\lstinline!\\w\{,5\}!} pattern matches words with up to five characters, so only "enormous" is left out. Without \passthrough{\lstinline!-o!}, grep would print the whole matching line.
+
+\subsubsection{\texorpdfstring{Using \texttt{\{n,m\}} (Between n and m Occurrences)}{Using \{n,m\} (Between n and m Occurrences)}}\label{sec:grep-using-nm-between-n-and-m-occurrences}
+
+Extract lines with words containing between 3 and 6 characters:
+
+\begin{lstlisting}[language=bash]
+grep -E '\b\w{3,6}\b' words.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!words.txt!}):}
+
+\begin{lstlisting}[style=plain]
+sunlight
+blue sky
+green
+horizon
+earth
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+blue sky
+green
+earth
+\end{lstlisting}
+
+The \passthrough{\lstinline!\\w\{3,6\}!} pattern matches words with lengths from three to six characters, identifying "blue", "sky", "green", and "earth".
+
+\subsection{\texorpdfstring{Contextual Searches with \texttt{grep}}{Contextual Searches with grep}}\label{sec:grep-contextual-searches-with-grep}
+
+Sometimes, you may need more context around the matching lines. \passthrough{\lstinline!grep!} provides options to display lines before and after a match.
+
+Options for Contextual Searches:
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Option & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-A n!} & Displays \passthrough{\lstinline!n!} lines \textbf{After} the matching line. \\
+\passthrough{\lstinline!-B n!} & Displays \passthrough{\lstinline!n!} lines \textbf{Before} the matching line. \\
+\passthrough{\lstinline!-C n!} & Displays \passthrough{\lstinline!n!} lines of context \textbf{(Before and After)} the match. \\
+\end{longtable}
+
+\subsubsection{Displaying Lines After a Match}\label{sec:grep-displaying-lines-after-a-match}
+
+\begin{lstlisting}[language=bash]
+grep -A 2 'ERROR' logfile.txt
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!logfile.txt!}):}
+
+\begin{lstlisting}[style=plain]
+INFO: Process started
+INFO: Connection established
+ERROR: Unable to retrieve data
+WARNING: Retry attempt 1
+INFO: Data retrieval successful
+INFO: Process completed
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+ERROR: Unable to retrieve data
+WARNING: Retry attempt 1
+INFO: Data retrieval successful
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-A 2!} option displays the matching line with \textquotesingle ERROR\textquotesingle{} and the two lines that follow it.
+\item
+  This is useful for understanding the sequence of events that occur immediately after an error.
+\end{itemize}
+
+\subsubsection{Displaying Lines Before a Match}\label{sec:grep-displaying-lines-before-a-match}
+
+\begin{lstlisting}[language=bash]
+grep -B 3 'failed' auth.log
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!auth.log!}):}
+
+\begin{lstlisting}[style=plain]
+INFO: User login attempt
+INFO: Password entered
+WARNING: Account locked
+ERROR: Login failed
+INFO: User logout
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+INFO: User login attempt
+INFO: Password entered
+WARNING: Account locked
+ERROR: Login failed
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-B 3!} option displays the matching line containing \textquotesingle failed\textquotesingle{} and the three lines that precede it.
+\item
+  This helps provide context on what led up to the failure.
+\end{itemize}
+
+\subsubsection{Displaying Lines Before and After a Match}\label{sec:grep-displaying-lines-before-and-after-a-match}
+
+\begin{lstlisting}[language=bash]
+grep -C 1 'timeout' server.log
+\end{lstlisting}
+
+\textbf{Sample Input (\passthrough{\lstinline!server.log!}):}
+
+\begin{lstlisting}[style=plain]
+INFO: Request received
+INFO: Processing request
+ERROR: Connection timeout
+INFO: Retrying connection
+INFO: Connection successful
+\end{lstlisting}
+
+\textbf{Example Output:}
+
+\begin{lstlisting}[style=plain]
+INFO: Processing request
+ERROR: Connection timeout
+INFO: Retrying connection
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-C 1!} option displays the matching line containing \textquotesingle timeout\textquotesingle{} and one line before and after it.
+\item
+  This option provides a broader view of the situation surrounding the match, showing the context on both sides.
+\end{itemize}
+
+\subsection{Excluding and Including Files in Searches}\label{sec:grep-excluding-and-including-files-in-searches}
+
+When performing recursive searches, you might want to include or exclude certain files or file types.
+
+\subsubsection{Excluding Files}\label{sec:grep-excluding-files}
+
+\textbf{Example:}
+
+Exclude all \passthrough{\lstinline!.log!} files from the search:
+
+\begin{lstlisting}[language=bash]
+grep -r --exclude='*.log' 'pattern' /path/to/search/
+\end{lstlisting}
+
+\passthrough{\lstinline!--exclude='*.log'!} tells \passthrough{\lstinline!grep!} to skip files ending with \passthrough{\lstinline!.log!}.
+
+\subsubsection{Including Only Specific Files}\label{sec:grep-including-only-specific-files}
+
+Search only within \passthrough{\lstinline!.txt!} files:
+
+\begin{lstlisting}[language=bash]
+grep -r --include='*.txt' 'pattern' /path/to/search/
+\end{lstlisting}
+
+\passthrough{\lstinline!--include='*.txt'!} restricts the search to files ending with \passthrough{\lstinline!.txt!}.
+
+\subsection{Combining Multiple Options}\label{sec:grep-combining-multiple-options}
+
+You can combine multiple options to tailor the \passthrough{\lstinline!grep!} command for specific needs. This example demonstrates searching for the case-insensitive pattern \textquotesingle error\textquotesingle{} in all \passthrough{\lstinline!.log!} files under \passthrough{\lstinline!/var/log/!}, excluding files larger than 1MB, and displaying line numbers with context:
+
+\begin{lstlisting}[language=bash]
+find /var/log/ -type f -name '*.log' -size -1024k -exec grep -inC 2 'error' {} +
+\end{lstlisting}
+
+Breaking down the command:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.176}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.824}}@{}}
+\toprule\noalign{}
+\textbf{Command/Option} & \textbf{Description} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!find!} & Locates files that match specified criteria. \\
+\passthrough{\lstinline!/var/log/!} & Specifies the directory to search within. \\
+\passthrough{\lstinline!-type f!} & Limits the search to files only, excluding directories. \\
+\passthrough{\lstinline!-name '*.log'!} & Searches for files with the \passthrough{\lstinline!.log!} extension. \\
+\passthrough{\lstinline!-size -1024k!} & Includes files smaller than 1 MiB. (\passthrough{\lstinline!-size -1M!} would match only empty files, because \passthrough{\lstinline!find!} rounds sizes up to whole units.) \\
+\passthrough{\lstinline!-exec grep -inC 2 'error'!} & Executes \passthrough{\lstinline!grep!} on each found file with specified options. \\
+\passthrough{\lstinline!grep -i!} & Performs a case-insensitive search for the term \textquotesingle error\textquotesingle. \\
+\passthrough{\lstinline!grep -n!} & Displays line numbers alongside matched lines. \\
+\passthrough{\lstinline!grep -C 2!} & Shows two lines of context before and after each match. \\
+\passthrough{\lstinline!\{\}!} & Placeholder for each file found by \passthrough{\lstinline!find!}, passed to \passthrough{\lstinline!grep!}. \\
+\passthrough{\lstinline!+!} & Appends all found files to a single \passthrough{\lstinline!grep!} command, optimizing performance. \\
+\end{longtable}
+
+Suppose you have the following \passthrough{\lstinline!.log!} files within \passthrough{\lstinline!/var/log/!}:
+
+\textbf{\passthrough{\lstinline!/var/log/syslog.log!}}:
+
+\begin{lstlisting}[style=plain]
+INFO: System started.
+WARNING: Low memory detected.
+ERROR: Disk not found.
+INFO: Process halted.
+INFO: Restarting services.
+ERROR: Network failure.
+\end{lstlisting}
+
+\textbf{\passthrough{\lstinline!/var/log/server.log!}}:
+
+\begin{lstlisting}[style=plain]
+INFO: Server initialized.
+ERROR: Connection timed out.
+WARNING: High CPU usage.
+INFO: Server shutdown.
+\end{lstlisting}
+
+Example Output:
+
+\begin{lstlisting}[style=plain]
+/var/log/syslog.log-1-INFO: System started.
+/var/log/syslog.log-2-WARNING: Low memory detected.
+/var/log/syslog.log:3:ERROR: Disk not found.
+/var/log/syslog.log-4-INFO: Process halted.
+/var/log/syslog.log-5-INFO: Restarting services.
+/var/log/syslog.log:6:ERROR: Network failure.
+--
+/var/log/server.log-1-INFO: Server initialized.
+/var/log/server.log:2:ERROR: Connection timed out.
+/var/log/server.log-3-WARNING: High CPU usage.
+/var/log/server.log-4-INFO: Server shutdown.
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  For each matching line, two lines above and below the match are displayed to provide context. Matching lines use \passthrough{\lstinline!:!} after the file name and line number, context lines use \passthrough{\lstinline!-!}, and \passthrough{\lstinline!--!} separates groups that are not adjacent.
+\item
+  The \passthrough{\lstinline!-n!} option displays the line number for each match.
+\item
+  The \passthrough{\lstinline!-i!} option ensures that any occurrence of \textquotesingle error\textquotesingle{} is matched, regardless of case (e.g., \textquotesingle Error\textquotesingle{} or \textquotesingle ERROR\textquotesingle).
+\end{itemize}
+
+\subsection{Tips and Best Practices}\label{sec:grep-tips-and-best-practices}
+
+\begin{itemize}
+\tightlist
+\item
+  Always enclose patterns in single quotes to prevent the shell from interpreting any special characters.
+\item
+  Use \passthrough{\lstinline!grep!} on a small sample file to test complex patterns before running on large datasets.
+\item
+  Familiarize yourself with regular expressions to leverage the full power of \passthrough{\lstinline!grep!}.
+\item
+  Combine \passthrough{\lstinline!grep!} with other commands like \passthrough{\lstinline!find!}, \passthrough{\lstinline!awk!}, and \passthrough{\lstinline!sed!} for advanced text processing.
+\item
+  For very large files, consider using \passthrough{\lstinline!grep -F!}, which treats the pattern as a fixed string, improving performance. The old \passthrough{\lstinline!fgrep!} command is obsolescent, so use \passthrough{\lstinline!grep -F!} in new scripts.
+\end{itemize}
+
+\subsection{Challenges}\label{sec:grep-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  List all visible files and directories within the current working directory, excluding any that contain the word "test" in their names. Explain the use of \passthrough{\lstinline!grep!} for pattern matching and how to use it in combination with other commands like \passthrough{\lstinline!ls!} to filter results.
+\item
+  Search through the command history for all commands containing the word "clone" that were executed within the past week. Discuss how different shells (like Bash or Zsh) handle history files and how \passthrough{\lstinline!grep!} can be used to narrow down specific timeframes and patterns.
+\item
+  Check if a user named "adam" exists on the system by searching the \passthrough{\lstinline!/etc/passwd!} file. If found, display their home directory and default shell information. Discuss how user information is stored in \passthrough{\lstinline!/etc/passwd!} and the role of \passthrough{\lstinline!grep!} in filtering out relevant lines.
+\item
+  In a file named \passthrough{\lstinline!file.txt!}, count the number of lines that contain the word "apple." Explain the use of \passthrough{\lstinline!grep -c!} for counting occurrences and discuss how regular expressions can make searching more precise.
+\item
+  Using \passthrough{\lstinline!file.txt!}, locate all lines containing a pattern of three consecutive uppercase letters (e.g., \passthrough{\lstinline![A-Z]\{3\}!}). Then, convert these matched lines to uppercase using \passthrough{\lstinline!tr!} or another suitable tool. Explore how \passthrough{\lstinline!grep!} can be paired with text transformation commands for more complex tasks.
+\item
+  Search through the system log files (e.g., \passthrough{\lstinline!/var/log/syslog!}) for lines containing the word "error" and save the results to a new file named \passthrough{\lstinline!errors.log!}. Discuss how \passthrough{\lstinline!grep!} can aid in monitoring and troubleshooting by filtering logs for relevant keywords.
+\item
+  In a directory containing multiple text files, find and list all files that contain the exact phrase "network connection failed." Explain how \passthrough{\lstinline!grep -l!} helps locate files based on specific content without showing the matched lines themselves.
+\item
+  Use \passthrough{\lstinline!grep!} to locate lines in a script file that contain comments (\passthrough{\lstinline!\#!}), then count the number of commented lines. Discuss the usefulness of \passthrough{\lstinline!grep!} for analyzing code and configuration files, particularly for identifying specific patterns like comments or TODOs.
+\item
+  Search a file named \passthrough{\lstinline!data.csv!} for rows where the third column contains the value "pending." Discuss how \passthrough{\lstinline!grep!} can be combined with \passthrough{\lstinline!awk!} or \passthrough{\lstinline!cut!} to target specific columns in structured files, making it easier to filter data by fields.
+\item
+  Find all occurrences of IP addresses in a file named \passthrough{\lstinline!access.log!} using a regular expression pattern that matches IPv4 addresses. Save the matched IPs to a new file called \passthrough{\lstinline!ip\_addresses.txt!}. Discuss how \passthrough{\lstinline!grep!} with regular expressions enables pattern-specific searches, useful for tasks like log analysis.
+\end{enumerate}

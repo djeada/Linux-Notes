@@ -1,0 +1,428 @@
+%% build_book.py source-hash: db6c211c12936852
+% Generated from notes/package_managers.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Package Managers}\label{sec:packages-package-managers}\label{ch:package_managers}
+\bookintro{Rule~4 of \cref{sec:containment_1969-rules}: software enters the system through a package
+manager. The student meets the idea in \cref{sec:game-install} with \texttt{pip} inside a virtual
+environment, and in \cref{sec:lean_intro-install} with \texttt{elan}; this chapter is the system-wide
+version, \texttt{apt} and \texttt{dnf}, and the reasons signed repositories are safer than a download.
+The habit the chapter should leave is the one \paperlinuxai{} uses to define a knowledgeable secure
+user: if a web page says \texttt{curl \textbar{} sudo bash}, read the script, or find the package.}
+
+\section{Package Managers}\label{sec:packages-package-managers-1}
+
+Debian and Ubuntu are popular Linux distributions for home users. These distributions and their derivatives use the Advanced Package Tool (\passthrough{\lstinline!APT!}). Other distributions use alternative package managers, like \passthrough{\lstinline!DNF!}, \passthrough{\lstinline!YUM!}, \passthrough{\lstinline!Pacman!}, which have unique functionalities and syntax.
+
+Be cautious with package managers as they install software and dependencies and may affect your system\textquotesingle s configuration.
+
+Run installation, removal, and repository changes as root or with \passthrough{\lstinline!sudo!}. Read-only searches and queries usually need no elevation. Package and service names differ by distribution: Apache is commonly \passthrough{\lstinline!apache2!} on Debian/Ubuntu and \passthrough{\lstinline!httpd!} on Fedora/RHEL.
+
+\begin{lstlisting}[style=plain]
+User
+  |
+  | uses
+  V
+Package Manager (e.g., APT, DNF, YUM, Pacman)
+  |
+  | fetches metadata and package lists from
+  V
+Package Repository
+  |
+  | downloads
+  V
+Package files (.deb, .rpm, .tar.xz, etc.)
+  |
+  | unpacks/installs to
+  V
+System directories (/usr/bin, /usr/lib, etc.)
+\end{lstlisting}
+
+\section{Installing and Updating Software Packages}\label{sec:packages-installing-and-updating-software-packages}
+
+\subsection{APT}\label{sec:packages-apt}
+
+APT (Advanced Package Tool) is the package-management system used by Debian-based distributions. The \passthrough{\lstinline!apt!} command provides an interactive interface; \passthrough{\lstinline!apt-get!} and \passthrough{\lstinline!apt-cache!} remain appropriate for scripts because their interfaces emphasize compatibility. \passthrough{\lstinline!aptitude!} is a separate frontend, not simply a superseded version of \passthrough{\lstinline!apt!}.
+
+I. Updating Repository Information
+
+Before installing or upgrading packages, update the list of available packages and their versions:
+
+\begin{lstlisting}[language=bash]
+apt update
+\end{lstlisting}
+
+II. Upgrading Installed Packages
+
+To upgrade all installed packages to their latest available versions:
+
+\begin{lstlisting}[language=bash]
+apt upgrade
+\end{lstlisting}
+
+III. Installing New Packages
+
+To install a new package from the repositories, such as Apache on Debian/Ubuntu:
+
+\begin{lstlisting}[language=bash]
+apt install apache2
+\end{lstlisting}
+
+IV. Installing Local .deb Files
+
+If you have a \passthrough{\lstinline!.deb!} package file downloaded locally, install it using:
+
+\begin{lstlisting}[language=bash]
+apt install /path/to/package/name.deb
+\end{lstlisting}
+
+V. Verifying Installation
+
+To inspect repository metadata for the package:
+
+\begin{lstlisting}[language=bash]
+apt show apache2
+\end{lstlisting}
+
+\passthrough{\lstinline!apt show!} can describe a package that is not installed. Check local installation status separately with \passthrough{\lstinline!dpkg-query -W -f='$\{Status\}\\n' apache2!}; an installed package reports \passthrough{\lstinline!install ok installed!}.
+
+\subsection{YUM}\label{sec:packages-yum}
+
+YUM (Yellowdog Updater, Modified) is associated with older Red Hat-based distributions. Current Fedora/RHEL-family systems commonly use DNF, and \passthrough{\lstinline!yum!} may be a compatibility command. YUM/DNF refresh expired repository metadata automatically; this differs from the usual explicit \passthrough{\lstinline!apt update!} step, but does not mean they operate without a metadata cache.
+
+For DNF, the corresponding common commands are \passthrough{\lstinline!dnf check-update!}, \passthrough{\lstinline!dnf upgrade!}, \passthrough{\lstinline!dnf install httpd!}, and \passthrough{\lstinline!dnf remove httpd!}. A \passthrough{\lstinline!check-update!} exit status of 100 means updates are available, not that the query failed. The YUM examples below remain useful for older systems.
+
+I. Checking for Updates
+
+To check available updates for installed packages:
+
+\begin{lstlisting}[language=bash]
+yum check-update
+\end{lstlisting}
+
+II. Updating All Packages
+
+To update all packages to their latest versions:
+
+\begin{lstlisting}[language=bash]
+yum update
+\end{lstlisting}
+
+III. Updating Specific Packages
+
+To update a particular package, such as \passthrough{\lstinline!httpd!}:
+
+\begin{lstlisting}[language=bash]
+yum update httpd
+\end{lstlisting}
+
+IV. Searching for Packages
+
+To search for a package by name. For example, searching for \passthrough{\lstinline!apache!}:
+
+\begin{lstlisting}[language=bash]
+yum search apache
+\end{lstlisting}
+
+V. Installing Packages
+
+To install a specific package, like \passthrough{\lstinline!httpd!}:
+
+\begin{lstlisting}[language=bash]
+yum install httpd
+\end{lstlisting}
+
+VI. Displaying Package Information
+
+To display detailed information about a package:
+
+\begin{lstlisting}[language=bash]
+yum info httpd
+\end{lstlisting}
+
+VII. Listing Installed Packages
+
+To display a list of all installed packages:
+
+\begin{lstlisting}[language=bash]
+yum list installed
+\end{lstlisting}
+
+VIII. Removing Packages
+
+To remove an installed package, such as \passthrough{\lstinline!httpd!}:
+
+\begin{lstlisting}[language=bash]
+yum remove httpd
+\end{lstlisting}
+
+IX. Cleaning Cache
+
+To clean the YUM cache, which includes removing downloaded packages and metadata:
+
+\begin{lstlisting}[language=bash]
+yum clean all
+\end{lstlisting}
+
+\subsection{Tarballs}\label{sec:packages-tarballs}
+
+Installing software from tarballs is an alternative to using package managers on Linux. This manual method is broken down into three primary steps:
+
+I. Extract
+
+First, navigate to the directory containing the tarball. Use the following command to extract its contents:
+
+\begin{lstlisting}[style=plain]
+tar -zxvf path_to_tar.tar.gz
+cd path_to_tar
+\end{lstlisting}
+
+II. Compile
+
+The process might vary depending on the software, but generally, you would run:
+
+\begin{lstlisting}[style=plain]
+make
+\end{lstlisting}
+
+If there is a configuration file (\passthrough{\lstinline!configure!} script) present, especially one listing dependencies, run it before executing \passthrough{\lstinline!make!}.
+
+III. Install
+
+Installation is often done through \passthrough{\lstinline!make install!}, which should place the executable in the correct directory:
+
+\begin{lstlisting}[style=plain]
+make install
+\end{lstlisting}
+
+Alternatively, for some software, you may need to manually copy the compiled executable to a directory like \passthrough{\lstinline!/usr/local/bin!}.
+
+\textbf{Caution}: Remember that software installed via tarballs does not benefit from automatic updates typically provided by package managers. This means manually tracking and updating software for security patches and new features.
+
+\subsection{RPM}\label{sec:packages-rpm}
+
+RPM (Red Hat Package Manager) is a low-level package manager used in Red Hat-based Linux distributions. It allows direct management of software packages but requires a bit more manual intervention compared to higher-level tools like YUM.
+
+I. Downloading RPM Packages
+
+To download an RPM package from a website:
+
+\begin{lstlisting}[language=bash]
+wget http://some_website/sample_file.rpm
+\end{lstlisting}
+
+II. Installing Packages with RPM
+
+To install a downloaded RPM package:
+
+\begin{lstlisting}[language=bash]
+rpm -ivh sample_file.rpm
+\end{lstlisting}
+
+\passthrough{\lstinline!i!} stands for install, \passthrough{\lstinline!v!} for verbose (showing detailed output), and \passthrough{\lstinline!h!} for hash (displaying progress as hash marks).
+
+III. Listing All Installed Packages
+
+To list all installed packages:
+
+\begin{lstlisting}[language=bash]
+rpm -qa
+\end{lstlisting}
+
+IV. Listing a Specific Package
+
+To check if a specific package, like \passthrough{\lstinline!nano!}, is installed:
+
+\begin{lstlisting}[language=bash]
+rpm -q nano
+\end{lstlisting}
+
+V. Displaying Package Documentation
+
+To display documentation files of a specific package:
+
+\begin{lstlisting}[language=bash]
+rpm -qd nano
+\end{lstlisting}
+
+VI. Removing Packages with RPM
+
+To remove an installed package:
+
+\begin{lstlisting}[language=bash]
+rpm -e nano
+\end{lstlisting}
+
+\passthrough{\lstinline!e!} stands for erase, which removes the package.
+
+\textbf{Note}: While RPM provides a granular control over package management, it doesn\textquotesingle t resolve dependencies automatically. It\textquotesingle s important to ensure that dependencies are managed manually or through a higher-level tool like YUM or DNF.
+
+\section{Software Package Repositories}\label{sec:packages-software-package-repositories}
+
+A software package repository in the context of Linux and other Unix-like operating systems is a centralized storage location containing various software packages. These repositories are essential components in the package management system, utilized by package managers to download and install software and updates.
+
+\subsection{Key Components of a Repository}\label{sec:packages-key-components-of-a-repository}
+
+The CentOS 7 URLs below illustrate historical repository syntax. CentOS Linux 7 is end of life; use your supported distribution\textquotesingle s current repository configuration rather than copying these endpoints. Repository labels and package contents vary by vendor and release.
+
+\begin{itemize}
+\tightlist
+\item
+  The \textbf{label} might be something like \passthrough{\lstinline!base!}, \passthrough{\lstinline!updates!}, or \passthrough{\lstinline!extras!}, which uniquely identifies each repository in configuration files. For example, in a YUM repository configuration, the label \passthrough{\lstinline![base]!} identifies the base repository.
+\item
+  The \textbf{name} could be descriptive, such as "CentOS Base Repository" or "Fedora Updates", giving a clear indication of the content or purpose. For instance, "CentOS Base" suggests this repository contains the core CentOS packages.
+\item
+  A \textbf{mirrorlist} example could look like \passthrough{\lstinline!http://mirrorlist.centos.org/?release=7\&arch=x86\_64\&repo=os!}. This URL directs the system to a list of available mirrors that host the repository, ensuring a fast and reliable download experience.
+\item
+  The \textbf{base URL} might be specified as \passthrough{\lstinline!http://mirror.centos.org/centos/7/os/x86\_64/!}, indicating the primary location where the RPM packages for CentOS 7 are stored. Users download packages directly from this URL if the mirrorlist is not used.
+\item
+  The \textbf{GPG Check} setting in a repository configuration might look like \passthrough{\lstinline!gpgcheck=1!}, where the value \passthrough{\lstinline!1!} indicates that GPG signature verification is enabled. This ensures that the packages are authentic and have not been tampered with.
+\end{itemize}
+
+\subsection{Common Repository Labels}\label{sec:packages-common-repository-labels}
+
+\begin{itemize}
+\tightlist
+\item
+  The \textbf{Base} repository, for instance, could include packages like \passthrough{\lstinline!glibc!}, \passthrough{\lstinline!bash!}, and \passthrough{\lstinline!kernel!}, which are essential components of the operating system. These packages are crucial for the system\textquotesingle s basic operation and are well-tested.
+\item
+  The \textbf{Updates} repository may provide updated versions of core packages, such as \passthrough{\lstinline!httpd!} (Apache HTTP Server) or \passthrough{\lstinline!openssl!}, containing security fixes and performance improvements. For example, a critical security patch for \passthrough{\lstinline!openssl!} would appear in the Updates repository.
+\item
+  An \textbf{Optional} repository might include packages like \passthrough{\lstinline!nginx!}, \passthrough{\lstinline!mysql-community-server!}, or other open-source software that, while useful, is not officially supported by the distribution\textquotesingle s core team. These packages provide additional capabilities but may have less thorough testing.
+\item
+  The \textbf{Supplemental} repository could offer proprietary software such as \passthrough{\lstinline!Oracle Java!} or commercial fonts. These are not open-source and are often provided with restrictions on usage, but they expand the range of software available on the system.
+\item
+  The \textbf{Extras} repository might contain newer or experimental software, such as a beta version of \passthrough{\lstinline!gcc!} or \passthrough{\lstinline!Python!}, which is not yet included in the Base repository. This repository allows users to access the latest features and test them before they become part of the standard offering.
+\end{itemize}
+
+\subsection{Managing APT Repositories}\label{sec:packages-managing-apt-repositories}
+
+APT repositories are defined in \passthrough{\lstinline!/etc/apt/sources.list!} and in the \passthrough{\lstinline!/etc/apt/sources.list.d/!} directory.
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!add-apt-repository!} command is used to add or remove APT repositories.
+\item
+  It modifies the \passthrough{\lstinline!/etc/apt/sources.list!} file or creates new files in \passthrough{\lstinline!/etc/apt/sources.list.d/!}.
+\item
+  Install this utility with the following commands:
+\end{itemize}
+
+\begin{lstlisting}[language=bash]
+apt update
+apt install software-properties-common
+\end{lstlisting}
+
+\subsubsection{Example: Installing Wine}\label{sec:packages-example-installing-wine}
+
+To demonstrate managing APT repositories, here\textquotesingle s how you can install Wine on a Debian-based system:
+
+This example targets the historical Ubuntu 20.04 (\passthrough{\lstinline!focal!}) repository, not arbitrary Debian/Ubuntu releases. Before using it, follow \href{https://gitlab.winehq.org/wine/wine/-/wikis/Debian-Ubuntu}{WineHQ\textquotesingle s current distribution-specific instructions}, including supported release, architecture, and key verification. A repository signing key should be scoped to that repository with \passthrough{\lstinline!signed-by!}, rather than trusted globally.
+
+I. Get and Install the Repository Key
+
+Download and install the GPG key for the Wine repository:
+
+\begin{lstlisting}[language=bash]
+wget -nc https://dl.winehq.org/wine-builds/winehq.key
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo gpg -o /etc/apt/keyrings/winehq.gpg --dearmor winehq.key
+\end{lstlisting}
+
+II. Add the Wine Repository
+
+Add the Wine repository to your system\textquotesingle s sources:
+
+\begin{lstlisting}[language=bash]
+sudo add-apt-repository 'deb [signed-by=/etc/apt/keyrings/winehq.gpg] https://dl.winehq.org/wine-builds/ubuntu/ focal main'
+\end{lstlisting}
+
+III. Update the Package Database
+
+Update APT\textquotesingle s package database to recognize the new repository:
+
+\begin{lstlisting}[language=bash]
+apt update
+\end{lstlisting}
+
+IV. Install Wine
+
+Install the stable version of Wine with:
+
+\begin{lstlisting}[language=bash]
+sudo apt install --install-recommends winehq-stable
+\end{lstlisting}
+
+V. Verify the Installation
+
+Confirm that Wine is correctly installed:
+
+\begin{lstlisting}[language=bash]
+wine --version
+\end{lstlisting}
+
+\textbf{Note}: It\textquotesingle s important to ensure that repositories and their keys are obtained from trusted sources to avoid security risks. Incorrect or malicious repositories can compromise the system\textquotesingle s integrity and security.
+
+\subsection{Managing YUM Repositories}\label{sec:packages-managing-yum-repositories}
+
+The configuration files for YUM repositories are located in the \passthrough{\lstinline!/etc/yum.repos.d!} directory.
+
+I. Display Repositories
+
+To display a list of all enabled and available repositories, use:
+
+\begin{lstlisting}[language=bash]
+yum repolist all
+\end{lstlisting}
+
+II. Add a New Repository
+
+To add a new repository by specifying its URL, use the \passthrough{\lstinline!yum-config-manager!} tool:
+
+\begin{lstlisting}[language=bash]
+yum-config-manager --add-repo=[URL]
+\end{lstlisting}
+
+III. Enable a Repository
+
+If a repository is disabled and you want to enable it, use the following command. Replace \passthrough{\lstinline![repo\_id]!} with the actual repository ID:
+
+\begin{lstlisting}[language=bash]
+yum-config-manager --enable [repo_id]
+\end{lstlisting}
+
+IV. Disable a Repository
+
+To disable a repository (for example, to prevent updates from that repository), use the command below. The change is saved as \passthrough{\lstinline!enabled=0!} and persists until you re-enable it; for a single command, use \passthrough{\lstinline!--disablerepo=[repo\_id]!} instead:
+
+\begin{lstlisting}[language=bash]
+yum-config-manager --disable [repo_id]
+\end{lstlisting}
+
+\subsection{Challenges}\label{sec:packages-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Configure a Linux system to use both official and third-party repositories while preventing package conflicts.
+\item
+  Safely upgrade a major software package (like Python or MySQL) ensuring all system dependencies are maintained.
+\item
+  Script a solution to automatically switch to a backup repository when the primary YUM or APT repository fails.
+\item
+  Create a script or use existing tools to automate security updates on a Linux system without breaking package dependencies.
+\item
+  Download and compile a piece of software from a tarball, resolving all dependencies manually.
+\item
+  Use the \passthrough{\lstinline!alien!} tool or similar to convert an RPM package to a DEB package and ensure it installs correctly on a Debian-based system.
+\item
+  Is it possible for apt to remove an already installed package when you install a new one? If so, under what circumstances can this occur?
+\item
+  Set up and configure a custom YUM repository on a CentOS system.
+\item
+  Install a Linux software package on a system without direct internet access using offline methods.
+\item
+  Write a script to automate the cleanup of old or unused packages and maintenance tasks like cache clearing in a Linux environment.
+\end{enumerate}

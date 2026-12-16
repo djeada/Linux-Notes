@@ -1,0 +1,41 @@
+%% build_book.py source-hash: b04c523f59bf6923
+% Generated from notes/file_system.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Files and Filesystems}\label{sec:filesystem-files-and-filesystems}\label{ch:file_system}
+\bookintro{This chapter goes below the level the mastery gate needs: file types, inodes, blocks, the
+directory hierarchy, and what a filesystem is. It is here for the tutor and for the adult reader of
+\cref{part:ai}, because \cref{ch:agent_user} relies on the hierarchy (\texttt{/home}, \texttt{/etc},
+\texttt{/srv}) and on the fact that permissions are a property of the filesystem. The section on
+creating and formatting filesystems is omitted; it belongs on a disposable machine, not a student's.}
+
+In Unix, files and filesystems are important components of the operating system\textquotesingle s structure. A file is a collection of data stored on disk, which can include anything from text documents and images to executable programs. Files are organized within directories in a hierarchical structure, allowing for efficient data management and retrieval.
+
+A filesystem, on the other hand, is a method and data structure that the operating system uses to manage files on a disk or partition. It provides a way to store, retrieve, and organize files, supporting features like file permissions, links, and metadata. Common Unix filesystems include \passthrough{\lstinline!ext4!}, \passthrough{\lstinline!XFS!}, and \passthrough{\lstinline!Btrfs!}, each offering different capabilities and optimizations.
+
+\section{Exercises}\label{sec:filesystem-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Can you explain what the root directory is in Linux? How is it different from the root user\textquotesingle s home directory?
+\item
+  In the context of the \passthrough{\lstinline!echo!} command in Linux, what is the relationship between \passthrough{\lstinline!/bin/echo!} and typing \passthrough{\lstinline!echo!} at the shell prompt?
+\item
+  Using \passthrough{\lstinline!/dev/random!} or \passthrough{\lstinline!/dev/urandom!}, how would you create a file filled with 100 lines of random characters? Can you write a shell command to do this?
+\item
+  What is the purpose of the \passthrough{\lstinline!/bin!} and \passthrough{\lstinline!/sbin!} directories in a Linux system? Can you list some of the files you would typically find in these directories and briefly describe what they do?
+\item
+  In a Linux system, what is the purpose of \passthrough{\lstinline!/usr/bin!}? What kind of files are typically stored in this directory and why?
+\item
+  Can you explain the difference between character and block device drivers in UNIX? Can the \passthrough{\lstinline!ls!} command be used to determine whether a device file represents a character device or a block device? If so, how?
+\item
+  How do the directories \passthrough{\lstinline!/etc!}, \passthrough{\lstinline!/usr/bin!}, \passthrough{\lstinline!/var/log!}, and \passthrough{\lstinline!/opt!} differ, and why is it important to understand their distinct roles?
+\item
+  By looking at the contents of \passthrough{\lstinline!/proc/cpuinfo!}, can you determine the model of your CPU? What command would you use to display this file\textquotesingle s contents?
+\item
+  What hidden files might you expect to find in the \passthrough{\lstinline!/root!} directory? Why might these files be hidden?
+\item
+  What command can you use to create a new file system in Linux? What options does this command typically have, and how are they used? Additionally, explain how you would check disk information and partitions on a device, and describe the steps and commands needed to mount the newly created file system.
+\end{enumerate}
