@@ -1,4 +1,4 @@
-%% build_book.py source-hash: d090a629d5d576f9
+%% build_book.py source-hash: b3db0c532929c371
 % Generated from notes/shells_and_bash_configuration.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -879,94 +879,6 @@ Visual example:
 
 
 This screenshot is a helpful reminder that the terminal can usually be launched either with a keyboard shortcut or from the application menu.
-
-\section{Useful Commands for Exploring Shells}\label{sec:shells-useful-commands-for-exploring-shells}
-
-To list installed login shells:
-
-\begin{lstlisting}[language=bash]
-cat /etc/shells
-\end{lstlisting}
-
-To show your default login shell:
-
-\begin{lstlisting}[language=bash]
-echo "$SHELL"
-\end{lstlisting}
-
-To show the current shell process:
-
-\begin{lstlisting}[language=bash]
-ps -p "$$" -o comm=
-\end{lstlisting}
-
-To show all aliases:
-
-\begin{lstlisting}[language=bash]
-alias
-\end{lstlisting}
-
-To check a specific alias:
-
-\begin{lstlisting}[language=bash]
-alias cat
-\end{lstlisting}
-
-To reload Bash settings:
-
-\begin{lstlisting}[language=bash]
-source ~/.bashrc
-\end{lstlisting}
-
-To temporarily start Zsh:
-
-\begin{lstlisting}[language=bash]
-zsh
-\end{lstlisting}
-
-To exit the current shell:
-
-\begin{lstlisting}[language=bash]
-exit
-\end{lstlisting}
-
-To change the default shell:
-
-\begin{lstlisting}[language=bash]
-chsh -s /bin/zsh
-\end{lstlisting}
-
-\section{Searching for Profile Files}\label{sec:shells-searching-for-profile-files}
-
-You can use the \passthrough{\lstinline!find!} command to search for files with \passthrough{\lstinline!profile!} in their name.
-
-A basic command is:
-
-\begin{lstlisting}[language=bash]
-find / -name '*profile*'
-\end{lstlisting}
-
-This searches from the root directory \passthrough{\lstinline!/!}.
-
-However, searching the whole system may produce many permission errors. To hide permission errors, use:
-
-\begin{lstlisting}[language=bash]
-find / -name '*profile*' 2>/dev/null
-\end{lstlisting}
-
-The part:
-
-\begin{lstlisting}[language=bash]
-2>/dev/null
-\end{lstlisting}
-
-redirects error messages away from the terminal.
-
-A safer and faster search in your home directory is:
-
-\begin{lstlisting}[language=bash]
-find "$HOME" -name '*profile*'
-\end{lstlisting}
 
 \section{Important Safety Note About Changing Shells}\label{sec:shells-important-safety-note-about-changing-shells}
 

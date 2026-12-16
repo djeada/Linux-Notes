@@ -1,4 +1,4 @@
-%% build_book.py source-hash: b04c523f59bf6923
+%% build_book.py source-hash: a3d6b84287137012
 % Generated from notes/file_system.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -12,6 +12,572 @@ creating and formatting filesystems is omitted; it belongs on a disposable machi
 In Unix, files and filesystems are important components of the operating system\textquotesingle s structure. A file is a collection of data stored on disk, which can include anything from text documents and images to executable programs. Files are organized within directories in a hierarchical structure, allowing for efficient data management and retrieval.
 
 A filesystem, on the other hand, is a method and data structure that the operating system uses to manage files on a disk or partition. It provides a way to store, retrieve, and organize files, supporting features like file permissions, links, and metadata. Common Unix filesystems include \passthrough{\lstinline!ext4!}, \passthrough{\lstinline!XFS!}, and \passthrough{\lstinline!Btrfs!}, each offering different capabilities and optimizations.
+
+\section{Types of Files in a UNIX Filesystem}\label{sec:filesystem-types-of-files-in-a-unix-filesystem}
+
+Unix and Unix-like systems, including Linux, organize files in a hierarchical structure called a filesystem. Files can be classified based on their purpose, storage method, and visibility.
+
+\subsection{Classification Based on Purpose}\label{sec:filesystem-classification-based-on-purpose}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Ordinary files} are the most common type, containing text, data, or program code. They cannot contain other files or directories.
+\item
+  \textbf{Directory files} function as folders to organize other files, with the root directory (\passthrough{\lstinline!/!}) being the top-level directory of the entire filesystem. Users\textquotesingle{} files are usually stored in their respective home directories, such as \passthrough{\lstinline!/home/adam/!}.
+\item
+  \textbf{Device files} represent hardware devices as if they were files. Block-oriented devices, like hard drives, transfer data in large blocks, whereas character-oriented devices, such as keyboards or modems, handle data one byte at a time.
+\item
+  \textbf{Link files} serve as references to other files. Hard links are additional names for the same file (the same inode) and behave identically, while soft links (or symbolic links) act as indirect pointers to a file or directory, similar to shortcuts in Windows.
+\end{enumerate}
+
+The \passthrough{\lstinline!file!} command in Linux is a powerful tool that helps identify and classify these file types by analyzing their content and structure. Below are insights on how the \passthrough{\lstinline!file!} command interprets and reports on these various classifications:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.095}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.095}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.362}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.449}}@{}}
+\toprule\noalign{}
+\textbf{Classification} & \textbf{file Command Example} & \textbf{file Command Output Example} & \textbf{Explanation} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Text Files} & \passthrough{\lstinline!file document.txt!} & \passthrough{\lstinline!document.txt: ASCII text!} & The \passthrough{\lstinline!file!} command detects text encoding (e.g., ASCII, UTF-8) or identifies binary format for executables. \\
+\textbf{Binary Files} & \passthrough{\lstinline!file program!} & \passthrough{\lstinline!program: ELF 64-bit LSB executable, x86-64, dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2!} & Provides detailed information about binary files, including architecture and format. \\
+\textbf{Directory Files} & \passthrough{\lstinline!file /home/user!} & \passthrough{\lstinline!/home/user: directory!} & Identified as a "directory". Contains pointers to other files and directories. \\
+\textbf{Block Devices} & \passthrough{\lstinline!file /dev/sda!} & \passthrough{\lstinline!/dev/sda: block special!} & The \passthrough{\lstinline!file!} command distinguishes between block devices (e.g., "block special") and character devices (e.g., "character special"). \\
+\textbf{Character Devices} & \passthrough{\lstinline!file /dev/tty!} & \passthrough{\lstinline!/dev/tty: character special!} & Useful for identifying the type of device a file represents. \\
+\textbf{Symbolic Links} & \passthrough{\lstinline!file /usr/bin/python!} & \passthrough{\lstinline!/usr/bin/python: symbolic link to /usr/bin/python3.8!} & Symbolic links are reported with their target file or directory. \\
+\textbf{Hard Links} & \passthrough{\lstinline!file hardlinkfile!} & (Output identical to the original file) & Hard links are identical to the original file in the \passthrough{\lstinline!file!} command output. \\
+\end{longtable}
+
+\subsection{Classification Based on Storage}\label{sec:filesystem-classification-based-on-storage}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Regular files} contain text, data, or program code and are stored directly in the file system.
+\item
+  \textbf{Virtual files} provide an interface to other programs or the kernel. They do not contain traditional data but rather information about processes and system parameters, typically found in directories like \passthrough{\lstinline!/proc!} and \passthrough{\lstinline!/sys!}.
+\item
+  \textbf{Remote files} are stored on a remote Network File System (NFS) server. They can be accessed and manipulated as if they were stored locally.
+\end{enumerate}
+
+The table below provides the most effective commands for identifying each type of file based on their specific attributes and locations:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.095}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.427}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.380}}@{}}
+\toprule\noalign{}
+\textbf{Classification} & \textbf{Command Example} & \textbf{Command Output Example} & \textbf{Explanation} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Regular Files} & \passthrough{\lstinline!file document.txt!} & \passthrough{\lstinline!document.txt: ASCII text!} & The \passthrough{\lstinline!file!} command detects the type of content in regular files, such as text, binary, or executable. \\
+\textbf{Virtual Files} & \passthrough{\lstinline!stat /proc/cpuinfo!} & \passthrough{\lstinline!File: /proc/cpuinfo\\nSize: 0\\tBlocks: 0\\tIO Block: 4096   regular file\\nDevice: 0,5\\tInode: 4026532255!} & The \passthrough{\lstinline!stat!} command shows a typical file size of 0, located in \passthrough{\lstinline!/proc!} or \passthrough{\lstinline!/sys!}, indicating it\textquotesingle s a virtual file. \\
+\textbf{Remote Files} & \passthrough{\lstinline!df -T /mnt/nfs/remote\_file!} & \passthrough{\lstinline!Filesystem     Type 1K-blocks     Used Available Use\% Mounted on\\nnfsserver:/export  nfs    1024000   102400    924000   10\% /mnt/nfs!} & The \passthrough{\lstinline!df -T!} command displays the filesystem type as \passthrough{\lstinline!nfs!}, identifying it as a remote file on an NFS server. \\
+\end{longtable}
+
+\subsection{Classification Based on Visibility}\label{sec:filesystem-classification-based-on-visibility}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Visible files} are displayed when you list the contents of a directory using commands like \passthrough{\lstinline!ls!}.
+\item
+  \textbf{Hidden files} are not displayed in a standard directory listing. They start with a period (\passthrough{\lstinline!.!}) and typically store configuration data or system files. They can be revealed using the \passthrough{\lstinline!ls -a!} command.
+\end{enumerate}
+
+\begin{quote}
+Filenames are case-sensitive. This means the operating system treats "Test," "TEST," and "test" as different files. Also, most file types in Linux are determined by file content and not by the file extension, unlike systems like Windows.
+\end{quote}
+
+\subsection{Special Directory Names}\label{sec:filesystem-special-directory-names}
+
+In a filesystem, certain directory names have special meanings that simplify navigation and file management:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  The \passthrough{\lstinline!./!} notation refers to the current directory, meaning the directory where you are presently located. It is commonly used when executing a script or a program located in the current directory. For instance, if you have a script named \passthrough{\lstinline!script.sh!} in the current directory, you can run it using \passthrough{\lstinline!./script.sh!}. This tells the system to look for \passthrough{\lstinline!script.sh!} in the current directory.
+\item
+  The \passthrough{\lstinline!../!} notation refers to the parent directory, which is the directory one level up from the current directory in the filesystem hierarchy. It is useful for navigating upwards in the directory structure. For example, if you are in \passthrough{\lstinline!/home/user/Documents!} and you use \passthrough{\lstinline!cd ../!}, you will move up to \passthrough{\lstinline!/home/user!}.
+\item
+  The \passthrough{\lstinline!\~/!} notation is a shorthand for the current user\textquotesingle s home directory. The home directory is a personal space allocated to a user where personal files and settings are stored. For example, \passthrough{\lstinline!\~/Documents!} would refer to the \passthrough{\lstinline!Documents!} directory within the home directory of the current user. This is especially useful for referencing files and directories in a user\textquotesingle s home space without needing to specify the full path.
+\end{enumerate}
+
+\section{Blocks, Superblocks \& Pages}\label{sec:filesystem-blocks-superblocks--pages}
+
+Blocks, pages, and the superblock are concepts in storage and memory management. A \textbf{block} is the smallest unit of data on disk used by file systems, while a \textbf{page} is the smallest unit of memory used in RAM by the operating system. The \textbf{superblock} holds metadata about the file system, such as its size and structure. While blocks manage how files are stored, pages manage how memory is accessed, and the superblock helps the system organize everything.
+
+\subsection{Block --- the Filesystem Allocation Unit}\label{sec:filesystem-block--the-filesystem-allocation-unit}
+
+The ext4 layout below is one concrete example, not the on-disk design of every filesystem. A filesystem block, a device sector, and a virtual-memory page are different units. A 4 KiB filesystem block is not automatically an atomic hardware write: crash guarantees also depend on the device and storage stack.
+
+\begin{lstlisting}[style=plain]
+Entire Disk (logical view divided into 4 KiB blocks)
+┌────────────────────────────────────────────────────────────────────────┐
+│ Block 0 │ Block 1 │ … │ Block 41 │ Block 42 │ Block 43 │ … │ Block N-1 │
+└────────────────────────────────────────────────────────────────────────┘
+                   ↑
+                   │
+            Single 4 KiB Block
+Offset 0     ┌───────────────────────────────────┐  Offset 4095
+             │          DISK BLOCK #42           │
+             └───────────────────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Fixed size} chosen at \passthrough{\lstinline!mkfs!} (e.g. ext4 default = 4 KiB).
+\item
+  All filesystem metadata/data (bitmaps, inodes, journals) is laid out in whole blocks.
+\item
+  The block device layer (\passthrough{\lstinline!bio!}) can aggregate multiple blocks into one I/O.
+\end{itemize}
+
+\subsection{Superblock → Group Descriptor Table → Block Groups}\label{sec:filesystem-superblock--group-descriptor-table--block-groups}
+
+\begin{lstlisting}[style=plain]
+Filesystem Layout (ext4, 4 KiB blocks)
+Byte 0         Byte 1024              Block 1
+┌──────────────┬──────────────────────┬──────────────────────────┐
+│ Boot area /  │ Primary Superblock   │ Group Descriptor Table   │
+│ padding      │ (1024 bytes, block 0)│ (blocks 1…GDT size)      │
+└──────────────┴──────────────────────┴──────────────────────────┘
+                                  │
+                                  ▼
+              ┌───────────────────────────────────────────┐
+              │ GDT Entry #2 (for Block Group #2)         │
+              │  • start_block = 17,000                   │
+              │  • free_blocks, free_inodes, flags…       │
+              └───────────────────────────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Superblock} (at byte offset 1024, inside block 0 when blocks are 4 KiB; backups sit in later block groups, e.g. block 32768) holds global FS metadata plus a pointer (offset) to the start of the Group Descriptor Table (GDT).
+\item
+  \textbf{GDT} is an array of one descriptor per block group; each descriptor records where that group begins, how many free blocks/inodes remain, etc.
+\item
+  When the kernel needs to read a block group's metadata, it indexes into the GDT to find its on-disk location.
+\end{itemize}
+
+\subsection{Block Group Layout (≈128 MiB @ 4 KiB blocks)}\label{sec:filesystem-block-group-layout-128-mib--4-kib-blocks}
+
+\begin{lstlisting}[style=plain]
+Descriptor #2
+    ↓
+Block Group #2 Start
+┌───────────────────────────────────────────────────────────────────┐
+│ Block Bitmap    [1 block]                                         │
+├───────────────────────────────────────────────────────────────────┤
+│ Inode Bitmap    [1 block]                                         │
+├───────────────────────────────────────────────────────────────────┤
+│ Inode Table     [ (InodesPerGroup×InodeSize)/BlockSize blocks ]   │
+├───────────────────────────────────────────────────────────────────┤
+│ Data Blocks     [remaining blocks: actual file data]              │
+└───────────────────────────────────────────────────────────────────┘
+                         ↑
+                         │
+                    Block #42  ← lives here, inside this group’s Data Blocks
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Inode \& Block Bitmaps}: track which inodes/blocks are free or in use.
+\item
+  \textbf{Inode Table}: fixed number of inodes allocated per group.
+\item
+  \textbf{Data Blocks}: the lion's share of the group, holding file contents and directory structures.
+\item
+  When you ask to read or write block 42, the filesystem:
+
+  \begin{enumerate}
+  \def\labelenumi{\arabic{enumi}.}
+  \tightlist
+  \item
+    Looks up block group via \passthrough{\lstinline!42 / blocks\_per\_group!} → group index.
+  \item
+    Indexes into the GDT to get that group's starting block.
+  \item
+    Computes the offset within the group to reach block 42.
+  \end{enumerate}
+\end{itemize}
+
+\subsection{Inode \& Extent Trees}\label{sec:filesystem-inode--extent-trees}
+
+Every file is represented by an inode, which points to extents---contiguous block runs---that efficiently map file data on disk.
+
+\begin{lstlisting}[style=plain]
+                    INODE #132 (regular file)
+┌──────────────────────────────────────────────────────────────┐
+│ mode, uid, size, mtime, …  |  EXTENT ROOT → depth = 1        │
+└──────────────────────────────────────────────────────────────┘
+                               │
+                 ┌─────────────┴─────────────┐
+                 ▼                           ▼
+        EXTENT (logical 0-255)       EXTENT (logical 256-511)
+     ┌───────────────────────┐     ┌───────────────────────┐
+     │ start = 8200, len=256 │ ... │ start = 8456, len=256 │
+     └───────────────────────┘     └───────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  1 inode ↔ 1 file/dir.
+\item
+  Extents record \textbf{contiguous} physical block runs ⇒ bitmap compression, faster I/O submit, no indirect block b-tree lookup for large files.
+\item
+  Up to 4 extents fit in the inode; additional extents use index blocks. Tree depth alone does not set the maximum file size: ext4\textquotesingle s extent format uses 32-bit logical block numbers, giving a 16 TiB file limit with 4 KiB blocks. Larger filesystem-volume limits are a separate question.
+\end{itemize}
+
+\subsection{Directory Entries (dentry blocks)}\label{sec:filesystem-directory-entries-dentry-blocks}
+
+Directories are special files containing entries that map names to inode numbers. ext4 accelerates lookups with a hash-tree index for large directories.
+
+\begin{lstlisting}[style=plain]
+DIR DATA BLOCK
+┌── inode=2048 │ "config" │ rec_len  │ file_type ──┐
+│   ...        │ "lib"    │          │             │
+└── inode=2050 │ "logs"   │          │ END …       ┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Directory contents encode names, inode numbers, and entry metadata, but applications should use directory APIs such as \passthrough{\lstinline!readdir()!} and system calls such as \passthrough{\lstinline!mkdir()!}/\passthrough{\lstinline!unlink()!}. Linux does not let applications edit directory data with ordinary \passthrough{\lstinline!write()!} calls.
+\item
+  \passthrough{\lstinline!htree!} index (ext4 dir\_index) upgrades large dirs to O(log n) lookup.
+\end{itemize}
+
+\subsection{Journal (Ordered Mode)}\label{sec:filesystem-journal-ordered-mode}
+
+The journal provides write-ahead logging for metadata (and optionally data) to ensure filesystem consistency across crashes.
+
+\begin{lstlisting}[style=plain]
+RESERVED JOURNAL AREA
+┌────────────────────────────────────────────────────┐
+│  Descriptor → [block #42, block #99, …]            │
+│  Data payloads (shadow copies)                     │
+│  Commit block (checksum + tid)                     │
+└────────────────────────────────────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Write-ahead log capturing \textbf{metadata} (and optionally data) before main-area overwrite.
+\item
+  Ext3/4 default \textbf{ordered} mode: data blocks reach media before the metadata that references them is committed → after a crash, files do not point at blocks holding stale data.
+\item
+  Replayed by \passthrough{\lstinline!jbd2!} on mount after unclean shutdown.
+\end{itemize}
+
+\subsection{End-to-End Walk-Through}\label{sec:filesystem-end-to-end-walk-through}
+
+Here's a high-level sequence tracing a read from the superblock through the block group into actual file data.
+
+\begin{lstlisting}[style=plain]
+[ Superblock ] → [ Group #0 bitmaps ] → [ Inode #132 ] → [ Extent 8200..8455 ] → [ File Data ]
+\end{lstlisting}
+
+\subsection{From Disk Blocks → RAM Pages (Unified Page Cache)}\label{sec:filesystem-from-disk-blocks--ram-pages-unified-page-cache}
+
+Once blocks are read from disk, they enter the unified page cache, serving both file I/O and memory mappings seamlessly.
+
+\begin{lstlisting}[style=plain]
++----------------------------------+
+|  FILE -> mapping (address_space) |
++----------------------------------+
+            │
+read(2)/mmap    │        writeback
+            ▼
+RAM phys addr 0x3f7e_0000
+┌──────────────────────────────┐ 4 KiB PAGE
+│  page->mapping  -> inode132  │───┐  state: Clean / Dirty
+│  index = 2 (→ block #8202)   │   │
+└──────────────────────────────┘   │
+                           │ DMA/PIO
+                       ┌───────────┴───────────────────┐
+                   │        DISK BLOCK #8202       │
+                   └───────────────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Fault-on-first-touch}: VFS sees a cache miss, allocates a free page, submits \passthrough{\lstinline!bio!} to read the 4 KiB block.
+\item
+  Subsequent I/O hits the in-RAM page; mmap'd code/data benefit identically --- the cache is unified across read(), mmap(), readdir, etc.
+\item
+  Indexing: \passthrough{\lstinline!page->index!} is the file offset in page units (equal to the logical block number when blocks are 4 KiB), which allows constant-time lookup in radix-tree/xarray.
+\end{itemize}
+
+\subsection{Dirty Pages → Write-back Pipeline}\label{sec:filesystem-dirty-pages--write-back-pipeline}
+
+Modifications to pages become "dirty" and are eventually written back to disk in optimized batches by the kernel's write-back machinery.
+
+\begin{lstlisting}[style=plain]
+USER SPACE write(2) / memcpy to mmap
+            │                     flusher thread / sync(2)
+            ▼                                   │
+   page->flags |= DIRTY                         │
+            │                                   ▼
+ ┌──────────┴────────────────┐       bio / blk-mq layer
+ │  ext4_writepages() merges │  ─────────────────────────►  Media
+ └───────────────────────────┘
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Dirty clustering (\passthrough{\lstinline!writepages()!}): adjacent dirty pages coalesced into single bio up to the device \passthrough{\lstinline!queue\_max\_hw\_sectors!}.
+\item
+  Per-device (\textbf{bdi}) flusher workers, which replaced \passthrough{\lstinline!pdflush!} in Linux 2.6.32, start background writeback when dirty data exceeds \passthrough{\lstinline!vm.dirty\_background\_ratio!} or is older than \passthrough{\lstinline!vm.dirty\_expire\_centisecs!}; at \passthrough{\lstinline!vm.dirty\_ratio!} writing processes are throttled.
+\item
+  \passthrough{\lstinline!sync!}, \passthrough{\lstinline!fsync!}, \passthrough{\lstinline!O\_SYNC!}, and journal commit barriers guarantee persistence semantics demanded by databases and userspace logs.
+\end{itemize}
+
+\section{Directory Hierarchy}\label{sec:filesystem-directory-hierarchy}
+
+Linux follows the \textbf{Filesystem Hierarchy Standard (FHS)}: everything, including devices and running processes, lives somewhere under a single root directory \passthrough{\lstinline!/!}. This predictability lets administrators and software know exactly where to look for binaries, configuration files, logs, and users' data.
+
+\begin{lstlisting}[style=plain]
+/
+├── bin/          → Core user commands (ls, cp)
+├── boot/         → Kernel, initramfs, bootloader
+├── dev/          → Device nodes (sda, tty0, random)
+├── etc/          → System-wide configuration
+│   ├── network/  → Networking configs
+│   └── ssh/      → OpenSSH server & client settings
+├── home/
+│   └── <user>/   → Personal files & dotfiles
+│       ├── Desktop/  ─┐
+│       ├── Documents/ ├─ XDG-defined user dirs
+│       └── …          ┘
+├── lib/          → Shared libs for /bin & /sbin
+├── media/        → Auto-mount points (USB, DVD)
+├── mnt/          → Temporary/manual mounts
+├── opt/          → Optional add-on software
+├── proc/         → Kernel & process pseudo-FS
+├── root/         → Superuser’s home (not “/”!)
+├── run/          → Volatile runtime data (PID files)
+├── sbin/         → Core system binaries (fsck, ip)
+├── srv/          → Data served by daemons (HTTP, FTP)
+├── sys/          → Kernel objects (sysfs pseudo-FS)
+├── tmp/          → World-writable temp space, cleared on reboot
+├── usr/
+│   ├── bin/      → Non-essential user programs
+│   ├── lib/      → Libraries for /usr/bin
+│   ├── sbin/     → System binaries not needed for early boot
+│   └── local/    → Admin-installed software (keeps pkg-mgr clean)
+└── var/
+    ├── cache/    → Application caches (dnf, apt)
+    ├── log/      → System & service logs
+    ├── mail/     → Local mail spools
+    └── tmp/      → Persistent temp data between reboots
+\end{lstlisting}
+
+Quick-Reference Table:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.128}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.316}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.556}}@{}}
+\toprule\noalign{}
+Directory & Typical Contents & Why It Matters \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!/!} & The root of everything & Removing this directory---or mounting the wrong thing over it---renders the OS unusable. \\
+\passthrough{\lstinline!/bin!}, \passthrough{\lstinline!/sbin!} & Crucial commands and their companions (shell, cp, mount, fsck) & Must be available \textbf{early in boot} and in \textbf{single-user/emergency} mode. \\
+\passthrough{\lstinline!/usr/\{bin, sbin, lib\}!} & The bulk of user-space packages & Can be mounted read-only or even on a separate partition; not needed until the kernel hands control to init. \\
+\passthrough{\lstinline!/lib!} & Loader (\passthrough{\lstinline!ld-linux!}) and libc-style libraries & Without it, nothing in \passthrough{\lstinline!/bin!} or \passthrough{\lstinline!/sbin!} executes. \\
+\passthrough{\lstinline!/etc!} & Human-readable config files & Convention: one file per service (e.g., \passthrough{\lstinline!ssh/sshd\_config!}). Avoid binaries or large data here. \\
+\passthrough{\lstinline!/var!} & Changing data: logs, queues, databases & Grows over time---monitor disk usage here first. \\
+\passthrough{\lstinline!/home!} & Users' personal space & Keep on its own partition to let OS upgrades/re-installs leave user data untouched. \\
+\passthrough{\lstinline!/proc!}, \passthrough{\lstinline!/sys!}, \passthrough{\lstinline!/run!} & Kernel-generated pseudo filesystems & Expose live system state; no actual data on disk. \\
+\passthrough{\lstinline!/opt!}, \passthrough{\lstinline!/usr/local!} & Third-party or locally built apps & Keeps them separate from distro-managed packages---ideal for self-compiled software. \\
+\passthrough{\lstinline!/media!}, \passthrough{\lstinline!/mnt!} & Mount points & \passthrough{\lstinline!/media!} is auto-managed by udev/udisks; \passthrough{\lstinline!/mnt!} is for you to mount test filesystems quickly. \\
+\passthrough{\lstinline!/root!} & The \emph{root} user's home & Allows root to function in rescue mode when \passthrough{\lstinline!/home!} might not be available. \\
+\passthrough{\lstinline!/boot!} & Kernel(s), GRUB, EFI stubs & Often on its own small, unencrypted partition so the firmware can read it. \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  Placing \passthrough{\lstinline!/home!}, \passthrough{\lstinline!/var!}, and \passthrough{\lstinline!/usr!} on separate partitions can improve security and recovery options.
+\item
+  Directories like \passthrough{\lstinline!/proc!}, \passthrough{\lstinline!/sys!}, and \passthrough{\lstinline!/run!} change dynamically---\emph{never} store persistent files there.
+\item
+  \passthrough{\lstinline!/tmp!} is world-writable (+t sticky bit) and routinely wiped at boot; use \passthrough{\lstinline!/var/tmp!} if you need temp files that survive reboots.
+\item
+  Don't scatter personal scripts in \passthrough{\lstinline!/usr/bin!}; instead use \passthrough{\lstinline!/usr/local/bin!} or add a custom directory (e.g., \passthrough{\lstinline!\~/bin!}) to your \passthrough{\lstinline!$PATH!}.
+\item
+  Most mainstream distros adhere closely to the FHS, but container images and embedded systems may simplify or rearrange parts of the hierarchy.
+\end{itemize}
+
+\section{File System Types}\label{sec:filesystem-file-system-types}
+
+A file system is a method of organizing, storing, and retrieving data on a storage device, like a hard drive, SSD, or USB drive. It manages the available space on the device, keeping track of which sectors belong to which files and directories.
+
+Several types of file systems can be used on Linux systems, each designed with specific use-cases and features:
+
+\begin{itemize}
+\tightlist
+\item
+  The \textbf{ext2} (Second Extended Filesystem) is among the first file systems crafted specifically for Linux, and while it is \textbf{efficient}, it lacks advanced features like journaling or encryption.
+\item
+  An improved version of ext2, \textbf{ext3} (Third Extended Filesystem), includes support for \textbf{journaling}, which helps protect against data loss by maintaining a log of changes that are yet to be committed to the file system.
+\item
+  A widely used default on Linux distributions, \textbf{ext4} (Fourth Extended Filesystem) supports larger file sizes and filesystems, delayed allocation, and journal checksumming. Defaults vary by distribution; Linux does not prescribe one default filesystem.
+\item
+  Originally developed by IBM, the \textbf{JFS} (Journaled File System) is optimized to \textbf{handle} large file systems efficiently and includes journaling capabilities.
+\item
+  The \textbf{NFS} (Network File System) is not a traditional file system but rather a protocol that allows a system to \textbf{access} files over a network as though they were on its local hard drive.
+\item
+  Serving as a software layer in the kernel, the \textbf{VFS} (Virtual File System) provides a common \textbf{interface} to various file systems, enabling the operating system to uniformly access and manage different types of file systems.
+\item
+  The \textbf{FAT} (File Allocation Table) system is simple and widely used, particularly on removable storage devices, making it a \textbf{suitable} choice for interoperability across various operating systems.
+\item
+  A standard for Windows NT and its later versions, \textbf{NTFS} (New Technology File System) can be \textbf{accessed} on Linux but is not native, which may result in a lack of full functionality.
+\item
+  \textbf{ReiserFS} (Reiser File System) is a historical journaled filesystem known for handling many small files. Keep it in mind when reading older systems documentation; modern installations should use a maintained filesystem supported by their distribution.
+\item
+  The \textbf{Btrfs} (B-tree File System) is a copy-on-write (CoW) file system for Linux, designed to provide \textbf{advanced} features focused on fault tolerance, repair, and simplified administration, with capabilities like snapshots, subvolumes, and built-in RAID.
+\item
+  Developed by Silicon Graphics, Inc., \textbf{XFS} is a high-performance, \textbf{journaling} file system that excels at parallel I/O, making it particularly effective for applications involving large files that require high-performance I/O operations.
+\end{itemize}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.110}}>{\raggedright\arraybackslash}p{(\columnwidth - 24\tabcolsep) * \real{0.081}}@{}}
+\toprule\noalign{}
+Category & ext2 & ext3 & ext4 & JFS & NFS & VFS & FAT & NTFS & ReiserFS & Btrfs & XFS \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Design Purpose} & Simple Linux file system & Improved ext2 with journaling & General-purpose Linux filesystem & Large file systems & Network file access & Common interface for FS & Removable storage & Windows file system & Small files, servers & Advanced Linux features & High-performance, large files \\
+\textbf{Journaling} & No & Yes & Yes & Yes & N/A (protocol) & N/A & No & Yes & Yes & CoW transactions (not a traditional journal) & Yes \\
+\textbf{Performance} & Efficient for small FS & Better than ext2 & Better than ext3 & High efficiency & Depends on network & N/A & Simple, lower performance & Good, Windows optimized & Good for small files & Good, advanced features & Excellent, parallel I/O \\
+\textbf{Maximum File/FS Size} & Smaller than ext3/4 & Larger than ext2 & Very large & Very large & N/A & N/A & Limited by design & Very large & Large & Very large & Very large \\
+\textbf{Suitability} & Basic, older Linux systems & General Linux use & Modern Linux systems & Enterprise, large data & Network environments & Kernel-level operations & Wide compatibility & Windows environments & Server use & Linux, advanced use & Large file handling \\
+\textbf{Encryption Support} & No & No & Yes (since 4.1) & No & N/A & N/A & No & Yes & No & Use a layer such as LUKS & No \\
+\textbf{Data Recovery} & Harder & Easier than ext2 & Easier than ext3 & Good & Depends on implementation & N/A & Simpler but riskier & Good & Good & Very good & Good \\
+\textbf{Use in Large Servers} & Less common & Common & Very common & Yes & Yes, for shared storage & N/A & Less common & Less common & Yes & Yes & Yes \\
+\textbf{Use in Personal Devices} & Less common & Less common & Common & Less common & Less common & N/A & Very common & Common in Windows & Less common & Growing & Less common \\
+\end{longtable}
+
+The table is a high-level comparison, not a benchmark or recovery guarantee. Btrfs uses copy-on-write transactions rather than a conventional journal. Encryption can also be provided below the filesystem through a layer such as LUKS, so distinguish that from native file-level encryption. See the \href{https://btrfs.readthedocs.io/en/latest/Introduction.html}{Btrfs introduction} and \href{https://wiki.debian.org/Btrfs}{Debian\textquotesingle s Btrfs encryption notes}.
+
+\section{Why And When Would You Care About File System?}\label{sec:filesystem-why-and-when-would-you-care-about-file-system}
+
+Knowledge about the file systems is important when you need to make sure that data is stored, accessed, and maintained efficiently, and you should care about them when your applications need to handle simultaneous operations and manage large volumes of files. They become relevant in scenarios where multiple processes perform reading or writing tasks concurrently, where limitations on the number of files and directory entries may affect scalability, and where factors such as disk fragmentation or space constraints can impact overall performance. Understanding how systems like NTFS, ext4, and FAT32 differ can help in selecting the appropriate storage solution and ensuring that mechanisms like \emph{concurrent access} work reliably under varying load conditions.
+
+\textbf{Concurrency and File Access:}
+
+\begin{itemize}
+\tightlist
+\item
+  Modern file systems allow multiple processes to access a file concurrently without interruption, and their support for \emph{concurrent reading} enables efficient data retrieval.
+\item
+  Concurrent operations, in which one process writes while another reads a file, may lead to inconsistent data access, and this situation exemplifies a potential \emph{read-write conflict}.
+\item
+  When multiple processes perform write operations on the same file simultaneously without proper locking, the file may become corrupted, and this risk underscores the challenge of \emph{simultaneous writing}.
+\end{itemize}
+
+The existing illustration below presents one possible scaling comparison. No reproducible dataset, workload, hardware specification, or filesystem versions are linked here, so its ordering and percentages should be treated as illustrative claims, not general benchmark results. Measure the workload you actually plan to run.
+
+
+
+\begin{itemize}
+\tightlist
+\item
+  The illustration places \textbf{ext4 ahead of XFS with one worker}; that ordering need not hold for another workload.
+\item
+  It suggests \textbf{XFS scales better} beyond roughly two workers and is about 25\% ahead at eight. XFS\textquotesingle s allocation groups can help concurrency, but that percentage needs an actual benchmark to substantiate it.
+\item
+  It places \textbf{F2FS in between}. Flash-oriented design alone does not establish a universal throughput ranking.
+\item
+  It places \textbf{ZFS and Btrfs behind}. Copy-on-write, checksumming, compression, caching, and allocation policies can change the result in either direction depending on the workload and settings.
+\item
+  A single-drive comparison cannot establish that \textbf{ext4 is always faster than Btrfs or ZFS}. Compare latency, throughput, durability settings, memory use, and the features you need under equivalent conditions.
+\end{itemize}
+
+\textbf{File Limits:}
+
+\begin{itemize}
+\tightlist
+\item
+  FAT32 file counts depend on volume size, cluster allocation, and directory entries. The figure \emph{268,173,300 files per volume} should not be treated as a usable guarantee: directories and file data compete for the available storage.
+\item
+  The NTFS file system can handle up to \emph{4,294,967,295 files per volume}, ensuring a larger capacity for file management.
+\item
+  ext4\textquotesingle s 32-bit inode-number space has a theoretical ceiling of \emph{4,294,967,295} usable inode numbers, but a particular filesystem normally has far fewer inodes configured. Check the actual capacity with \passthrough{\lstinline!df -i!}.
+\item
+  Open-file limits are separate from filesystem file counts. \emph{1024} is a common example of a soft file-descriptor limit, not a universal Linux default; inspect \passthrough{\lstinline!ulimit -Sn!} and \passthrough{\lstinline!ulimit -Hn!}, or a service\textquotesingle s \passthrough{\lstinline!LimitNOFILE!}. File descriptors also represent sockets and pipes.
+\end{itemize}
+
+\textbf{Directory Limits:}
+
+\begin{itemize}
+\tightlist
+\item
+  FAT directory limits depend on the implementation and number of entries each name consumes. The often-quoted \emph{65,535 files per directory} is not a portable FAT32 file-count guarantee, especially with long filenames.
+\item
+  ext4 can support very large directories with indexing enabled, but \emph{10 million files per directory} is an example scale to test, not a universal efficiency guarantee or hard limit.
+\item
+  Each FAT short-name directory entry uses 32 bytes, and long filenames consume additional entries. The calculation \emph{65,536 × 32 = 2,097,152 bytes} describes a 65,536-entry directory limit where an implementation imposes one; it does not derive a universal FAT32 limit from the entry size alone.
+\end{itemize}
+
+\textbf{Space and Performance Considerations:}
+
+\begin{itemize}
+\tightlist
+\item
+  File fragmentation occurs when a file's data is stored in non-sequential parts on disk, and this \emph{fragmentation effect} can lead to slower data access.
+\item
+  Intensive file operations may consume extensive disk space, and monitoring \emph{disk usage} is useful for avoiding shortages that could disrupt system operations.
+\end{itemize}
+
+\textbf{File System Limits:}
+
+\begin{itemize}
+\tightlist
+\item
+  Different file systems impose varying maximum file sizes, and the FAT32 file system limits individual files to \emph{4 GiB minus 1 byte} while NTFS and ext4 accommodate larger files.
+\item
+  Filename limits depend on encoding and implementation. NTFS supports up to 255 UTF-16 code units per component. FAT\textquotesingle s short format is 8.3, while VFAT long-filename support also permits names up to 255 UTF-16 code units; compare equivalent naming modes rather than treating all FAT names as 8.3.
+\end{itemize}
+
+For filesystem-specific limits and layouts, see the \href{https://docs.kernel.org/filesystems/ext4/overview.html}{ext4 documentation}, \href{https://man7.org/linux/man-pages/man8/mke2fs.8.html}{mke2fs inode settings}, and \href{https://learn.microsoft.com/en-us/windows/win32/fileio/filesystem-functionality-comparison}{Microsoft\textquotesingle s filesystem comparison}.
+
+\textbf{Concurrent Reading and Writing Considerations:}
+
+\begin{itemize}
+\tightlist
+\item
+  When multiple processes write to the same file without proper synchronization, the risk of data corruption increases, and implementing \emph{file locking} helps mitigate this risk.
+\item
+  If one process writes to a file while another reads from it, incomplete or inconsistent data may be accessed, and managing \emph{read-write operations} carefully is advisable.
+\end{itemize}
+
+\textbf{Scaling Issues with File Systems:}
+
+\begin{itemize}
+\tightlist
+\item
+  Handling millions of write operations per minute necessitates a high-performance file system, and effective \emph{I/O management} is required to support such throughput.
+\item
+  Distributed file systems are designed to manage extensive storage and high throughput, and they offer \emph{scalable solutions} for large-scale data operations.
+\end{itemize}
+
+\textbf{File System Choices:}
+
+Local file systems generally offer lower latency compared to network file systems, and network protocols such as NFS or SMB may encounter challenges with \emph{network file locking} that affect access performance.
 
 \section{Exercises}\label{sec:filesystem-challenges}
 

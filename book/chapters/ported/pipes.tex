@@ -1,4 +1,4 @@
-%% build_book.py source-hash: 9ae4d623b680d41f
+%% build_book.py source-hash: a22b18bf34d032f8
 % Generated from notes/pipe_and_redirect.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -97,14 +97,6 @@ Suppose you want to see details about a person named "user\_name" using the \pas
 \end{lstlisting}
 
 Here, the grep command filters the output of w to only lines containing "user\_name", and then sed changes "user\_name" to "admin".
-
-\subsection{Example 2: Sending Email with Current Date}\label{sec:pipes-example-2-sending-email-with-current-date}
-
-You can combine the output of the date command (which gives the current date and time) with the mail command to send an email:
-
-\begin{lstlisting}[language=bash]
-date | mail -s "This is a remote test" user1@rhhost1.localnet.com
-\end{lstlisting}
 
 \subsection{Advanced Piping}\label{sec:pipes-advanced-piping}
 
@@ -234,17 +226,6 @@ The \passthrough{\lstinline!tee!} command is useful for displaying output on the
 command | tee output.txt      # overwrite the file
 command | tee -a output.txt   # append to the file
 \end{lstlisting}
-
-\subsection{VIII. Handling Buffering Issues}\label{sec:pipes-viii-handling-buffering-issues}
-
-Sometimes, programs buffer their output, causing delays or issues when trying to redirect. The \passthrough{\lstinline!script!} command can be a solution:
-
-\begin{lstlisting}[language=bash]
-output=$(script -c your_command /dev/null)
-echo "$output"
-\end{lstlisting}
-
-Here, \passthrough{\lstinline!script -c!} runs the command through a pseudoterminal, which can change its buffering behavior. \passthrough{\lstinline!/dev/null!} is the destination for the saved typescript, not a discarded input stream. Command substitution captures terminal output only after the command finishes and strips trailing newlines. For live output, run \passthrough{\lstinline!script -q -c 'your\_command' /dev/null!}; terminal control sequences may still be present.
 
 \subsection{Summary Table}\label{sec:pipes-summary-table}
 

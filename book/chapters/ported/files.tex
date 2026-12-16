@@ -1,4 +1,4 @@
-%% build_book.py source-hash: 85bce0d12e4d7cad
+%% build_book.py source-hash: bfa7d9d660618e04
 % Generated from notes/files_and_dirs.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -318,60 +318,6 @@ tail -n 20 file.txt
 \section{File Name Expansion Techniques}\label{sec:files-file-name-expansion-techniques}
 
 Brace expansion and globs are powerful tools in Linux for dealing with filenames that conform to certain patterns or templates. They are conceptually different and serve different purposes, but both can be used to save time and effort when working with files.
-
-\subsection{Brace Expansion}\label{sec:files-brace-expansion}
-
-Brace expansion is a powerful feature in Unix-like shells that allows you to generate a series of strings from a pattern. This feature can be particularly useful for creating sequences of commands or filenames efficiently. Brace expansion uses a list of comma-separated values enclosed in curly braces \passthrough{\lstinline!\{\}!}, which can be prefixed or suffixed with additional text.
-
-\subsubsection{Basic Example}\label{sec:files-basic-example}
-
-The following command demonstrates a simple use of brace expansion:
-
-\begin{lstlisting}[language=bash]
-echo a{b,c}d
-\end{lstlisting}
-
-This command will produce the output:
-
-\begin{lstlisting}[style=plain]
-abd acd
-\end{lstlisting}
-
-Here\textquotesingle s how it works:
-
-\begin{itemize}
-\tightlist
-\item
-  The expression \passthrough{\lstinline!\{b,c\}!} is expanded into \passthrough{\lstinline!b!} and \passthrough{\lstinline!c!}.
-\item
-  The resulting strings are then combined with the prefix \passthrough{\lstinline!a!} and the suffix \passthrough{\lstinline!d!}, producing \passthrough{\lstinline!abd!} and \passthrough{\lstinline!acd!}.
-\end{itemize}
-
-\subsubsection{Generating Multiple Strings}\label{sec:files-generating-multiple-strings}
-
-Brace expansion can be used to generate multiple strings from a single pattern, which can be particularly useful for batch operations. For example, to create a series of files with a common base name but varying in both number and a secondary identifier, you can use:
-
-\begin{lstlisting}[language=bash]
-touch file{1..4}{a..f}
-\end{lstlisting}
-
-This command will create 24 files, named from \passthrough{\lstinline!file1a!} through \passthrough{\lstinline!file4f!}. The \passthrough{\lstinline!\{1..4\}!} range generates numbers 1 through 4, while \passthrough{\lstinline!\{a..f\}!} generates letters from \passthrough{\lstinline!a!} to \passthrough{\lstinline!f!}. The \passthrough{\lstinline!touch!} command then creates a file for each combination.
-
-\subsubsection{Advanced Usage}\label{sec:files-advanced-usage}
-
-Brace expansion can also handle nested patterns, allowing for complex combinations. For instance:
-
-\begin{lstlisting}[language=bash]
-echo {A,B{1..3},C}
-\end{lstlisting}
-
-This command will expand to:
-
-\begin{lstlisting}[style=plain]
-A B1 B2 B3 C
-\end{lstlisting}
-
-Here, the inner brace \passthrough{\lstinline!\{1..3\}!} is expanded first, resulting in \passthrough{\lstinline!B1!}, \passthrough{\lstinline!B2!}, and \passthrough{\lstinline!B3!}. The final list includes the strings \passthrough{\lstinline!A!}, \passthrough{\lstinline!B1!}, \passthrough{\lstinline!B2!}, \passthrough{\lstinline!B3!}, and \passthrough{\lstinline!C!}.
 
 \subsection{Globs}\label{sec:files-globs}
 
