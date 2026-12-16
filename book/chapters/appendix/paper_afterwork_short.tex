@@ -1,0 +1,22 @@
+\chapter{Condensed: When Entry-Level Jobs Vanish}\label{app:paper_afterwork}
+
+\noindent\emph{This is a condensed version of \citet{hartshorn2026afterwork}. The full paper, with its evidence and references, is in \texttt{papers/linux\_and\_ai/} of the repository. Unlike the other two papers it is self-contained and cites none of the author's earlier work.}
+
+\section*{Claim}
+Work pays people, places them, and puts them in rooms with strangers. AI is taking the first of those, beginning with entry-level jobs \citep{brynjolfsson2025canaries}. An income floor is necessary and the Stockton pilot shows it does not stop people working \citep{west2021seed}, but it is not sufficient: isolation raises early mortality by a quarter to a third \citep{holtlunstad2015loneliness,murthy2023loneliness}, and an AI that offers to be the company substitutes for the missing ingredient rather than restoring it \citep{moore2025therapy}. What AI can do that no institution has done is bring the right people together, in person, at the scale of a block, and it can be allowed to do so only inside the box Unix settled in 1969.
+
+\section*{Three arguments}
+\begin{enumerate}
+  \item \textbf{Containment is old and untaught.} Every process belongs to a user; root is special; a process inherits its parent and nothing more; software enters through a package manager. An agent run as an unprivileged user without \texttt{sudo} can do no more than any other program (\cref{ch:containment_1969,ch:agent_user}). The Unix model bounds processes, not weights; a contract language, a restricted Python translated to Lean~4, bounds what the agent may mean (\cref{ch:lean_contracts}).
+  \item \textbf{An AI that knows you must live in your box.} The next generation's whole history, files, and journeys will be visible to an AI. The only tolerable architecture is one AI per person, on that person's machine, as an unprivileged user, emitting only proposals the person approves, under public, checkable rules (\cref{ch:local_ai}).
+  \item \textbf{Rebuild from the block up.} Match people for presence, in groups of three to eight, by negotiation between local AIs rather than a central database; route verified needs to those who offered, never crowds to crimes; fix one block at a time, contiguously, by published four-layer criteria, counting openings between neighbours; and make an intergenerational shared site the first institution the block runs (\cref{sec:local_ai-matching,sec:local_ai-needs,sec:simulation-blocks}).
+\end{enumerate}
+
+\section*{The matching rules}
+Opt-in per category; nothing inferred shared without a yes; every match explainable in one sentence; small groups first; the rules public and checkable; presence, not engagement, as the only number optimised.
+
+\section*{Rollout}
+\emph{California first}: a data-rights baseline (CCPA/CPRA), a state service corps of about ten thousand including the College Corps, and Stockton, with a guaranteed-income precedent and a block any resident could name. A one-year pilot of one hundred opt-in households, each running a local AI on a Linux machine it owns, matching limited to volunteering and interests, with the rules published in a git repository before the start. \emph{Then the United States}: a legal right to run one's own AI on one's own machine, portability of the history out of vendor accounts, funding through the service corps that exist, and one licensing pathway for shared sites. \emph{Then the world}: Linux is already global; the matching protocol as an open standard; the box protects the person from a hostile state, which is the point.
+
+\section*{Objections the paper answers and the one it cannot}
+Surveillance with extra steps (not if the data never leaves the box, and the public could verify that if taught how); people do not want to be organised (they want to be invited by name to something specific); who maintains the boxes (education, hence this book); the AI will be wrong about matches (a bad match under these rules is an awkward Saturday); the coercion scenario (the matching channel is the lever a coercive AI would want, and the four defences are the public rules, the required yes, the stateless relay, and groups too small to command); and that it is too slow, which it is.
