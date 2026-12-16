@@ -354,7 +354,7 @@ BIB_KEY_RE = re.compile(r"^@(\w+)\s*\{\s*([^,\s]+)\s*,", re.M)
 
 
 def cmd_bib(args):
-    sources = sorted((ROOT / "papers").glob("*/references.bib")) + [BOOK / "extra.bib"]
+    sources = sorted((ROOT / "papers").glob("*/references*.bib")) + [BOOK / "extra.bib"]
     seen: dict[str, tuple[Path, str]] = {}
     out = []
     for src in sources:
