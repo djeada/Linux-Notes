@@ -1,0 +1,35 @@
+\chapter{Mastery-Gate Checklists}\label{app:mastery}
+
+The proposal advances students by demonstrated mastery, with a support track in place of grade retention (\cref{app:paper_k6}; Appendix~A of \citealp{hartshorn2026k6}). Linux and Python are the common gate; physics research is a pathway for students who want it. These checklists are a first draft for a pilot to refine.
+
+\section{Linux terminal (common gate)}\label{sec:mastery-linux}
+The student can, without notes and without AI:
+\begin{enumerate}
+  \item Open a terminal, print the working directory, list files including hidden ones, and move between directories with absolute and relative paths (\cref{ch:commands,ch:files_and_dirs}).
+  \item Create, copy, move, rename, and delete files and directories; explain what \texttt{rm -r} does before running it.
+  \item Read a file with \texttt{less}, search it with \texttt{grep}, and count lines with \texttt{wc} (\cref{ch:grep}).
+  \item Connect two commands with a pipe and redirect output to a file (\cref{ch:pipe_and_redirect}).
+  \item Read a permission string such as \texttt{-rwxr-x---} and change it with \texttt{chmod} (\cref{ch:permissions}).
+  \item Explain the difference between an ordinary user and root, and why \texttt{sudo} asks for a password (\cref{ch:managing_users}).
+  \item List running processes and stop one by PID (\cref{ch:processes}).
+  \item Install and remove a package with the system package manager, and say why that is safer than running an installer from a web page (\cref{ch:package_managers}).
+  \item Edit a file in a terminal editor and save it.
+\end{enumerate}
+
+\section{Basic Python (common gate)}\label{sec:mastery-python}
+The student can, without notes and without AI:
+\begin{enumerate}
+  \item Use the REPL as a calculator and explain \texttt{/} versus \texttt{//} (\cref{ch:arithmetic}).
+  \item Write a function with a loop that returns a value, and call it (\cref{ch:long_division}).
+  \item Save a program to a file and run it from the shell.
+  \item Use \texttt{assert} to check a result (\cref{sec:long_division-check}).
+  \item Read a traceback and fix the error it points to.
+  \item Build a small pygame program with a window and a moving sprite (\cref{ch:game}).
+\end{enumerate}
+
+\section{Physics pathway}\label{sec:mastery-physics}
+\begin{enumerate}
+  \item Write a time-stepping simulation and explain what the time step does (\cref{ch:simulation}).
+  \item Plot a result and typeset a one-page report with an equation (\cref{ch:writing_up}).
+  \item State and prove a simple theorem about \texttt{Nat} in Lean~4 (\cref{ch:lean_intro}).
+\end{enumerate}
