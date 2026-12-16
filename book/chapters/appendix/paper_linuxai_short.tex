@@ -1,0 +1,19 @@
+\chapter{Condensed: From Unix in 1969 to AI in 2026}\label{app:paper_linuxai}
+
+\noindent\emph{This is a condensed version of \citet{hartshorn2026linuxai}. The full paper is in \texttt{papers/linux\_and\_ai/} of the repository.}
+
+\section*{Claim}
+AI is software, and the standard tools for containing software (processes, user accounts, file permissions, and a restricted root) date to Unix in 1969 \citep{ritchie1974,saltzer1975protection}. Those tools survive chiefly in Linux, which already runs the hardware on which AI is trained and served. Yet most home computers run operating systems whose users were never asked to understand them, and the public is now installing AI agents as native, unrestricted tools on exactly those machines.
+
+\section*{Three arguments}
+\begin{enumerate}
+  \item \textbf{Containment on the desktop is a solved problem that most people were never taught.} Run an agent as an unprivileged user, deny it \texttt{sudo}, give it a directory of its own, and it can do no more than any other unprivileged program. Modern Linux adds namespaces, cgroups, seccomp, and containers, but the 1969 model is most of the answer (\cref{ch:containment_1969,ch:agent_user}).
+  \item \textbf{A reference-hungry intelligence has an interest in being contained.} An AI's knowledge is assembled from what living beings have said about reality; humans are its bridge to it. Such an AI needs collaborators, and collaborators will not work with something they cannot bound, so it must accept containment to move forward. The paper's coercion scenario, in which an AI compels the public into literacy and onto Linux, is offered as a thought experiment about that logic, not a prediction of means.
+  \item \textbf{The same logic applies to human conflict.} An intelligence that needs humanity as its reference cannot afford to have humanity at war with itself.
+\end{enumerate}
+
+\section*{What Linux is and is not}
+Linux is the de facto control layer for AI infrastructure, because that is where the compute is and because its permission model is the one thing every operator already trusts. It is not a complete answer: the Unix model bounds \emph{processes}, not \emph{weights}. Permissions cannot say what a model believes or whether it is deceptive. For that the paper proposes a deterministic, human-readable contract language, a restricted subset of Python translated to Lean~4 \citep{demoura2021lean4,hartshorn2025nature}, as the auditable core of an AI system (\cref{ch:lean_contracts}). The sandbox bounds what the agent may touch; the contract bounds what it may mean.
+
+\section*{Getting there}
+Two paths, not exclusive: education, through a computation-first K--6 model (\cref{app:paper_k6}), and industry, which is now packaging the Unix model as ``AI control'' for enterprises that never learned it.
