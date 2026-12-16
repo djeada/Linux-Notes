@@ -39,7 +39,7 @@ BUILD = BOOK / "build"
 MAIN = BOOK / "main.tex"
 
 sys.path.insert(0, str(BOOK))
-from manifest import PORTED_CHAPTERS, QUIZ_FILES  # noqa: E402
+from manifest import PORTED_CHAPTERS, QUIZ_FILES, QUIZ_MAX  # noqa: E402
 
 HASH_TAG = "%% build_book.py source-hash: "
 
@@ -161,14 +161,10 @@ def postprocess(tex: str, key: str, chapter_label: str, intro: str = "", drop: l
     if intro:
         tex = re.sub(r"(\\chapter\{.*?\}(?:\\label\{[^}]*\})+)\n",
                      lambda m: m.group(1) + "\n\\bookintro{" + intro + "}\n", tex, count=1)
-    # sections the manifest drops: from the heading to the next heading of
-    # the same or higher level
+    # headings the manifest drops, at any level: from the heading to the
+    # next heading of the same or a higher level
     for slug in drop:
-        pat = (r"\\section\{.*?\}\\label\{sec:" + re.escape(key) + "-" + re.escape(slug) + r"\}.*?"
-               r"(?=\\section\{|\\chapter\{|\Z)")
-        tex, n = re.subn(pat, "", tex, flags=re.S)
-        if n != 1:
-            sys.exit(f"{key}: drop target {slug!r} not found")
+        tex = drop_heading(tex, f"sec:{key}-{slug}")
     # the notes call their exercises "Challenges"
     tex = tex.replace("\\section{Challenges}", "\\section{Exercises}")
 
@@ -201,6 +197,28 @@ def postprocess(tex: str, key: str, chapter_label: str, intro: str = "", drop: l
         fix_table, tex, flags=re.S,
     )
     return tex.strip() + "\n"
+
+
+LEVELS = {"chapter": 0, "section": 1, "subsection": 2, "subsubsection": 3, "paragraph": 4}
+HEAD_ANY_RE = re.compile(r"\\(chapter|section|subsection|subsubsection|paragraph)\{")
+
+
+def drop_heading(tex: str, label: str) -> str:
+    """Remove the heading carrying `label` and everything under it."""
+    at = tex.find("\\label{" + label + "}")
+    if at < 0:
+        sys.exit(f"drop target {label!r} not found")
+    start = tex.rfind("\n", 0, at) + 1
+    m = HEAD_ANY_RE.match(tex, start)
+    if not m:
+        sys.exit(f"{label!r}: label is not on a heading line")
+    level = LEVELS[m.group(1)]
+    end = len(tex)
+    for n in HEAD_ANY_RE.finditer(tex, at):
+        if LEVELS[n.group(1)] <= level:
+            end = n.start()
+            break
+    return tex[:start] + tex[end:]
 
 
 def fix_table(m: re.Match) -> str:
@@ -295,6 +313,7 @@ def cmd_quizzes(args):
     for key in QUIZ_FILES:
         md = QUIZZES / f"{key}.md"
         title, intro, qs = parse_quiz(md)
+        qs = qs[:QUIZ_MAX]
         # batch all inline conversions into one pandoc call for speed
         chunks: list[str] = []
         for q in qs:
