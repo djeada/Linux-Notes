@@ -1,0 +1,410 @@
+\section{Files Quiz}\label{quiz:files}
+Check your understanding of paths, file manipulation, globbing, \texttt{rsync}, disk usage, quotas, inodes, links and finding files.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which of these is an absolute path?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{notes/file\_name.txt}
+  \item \texttt{./notes/file\_name.txt}
+  \item \texttt{../user/notes/file\_name.txt}
+  \item \texttt{/home/user/notes/file\_name.txt}
+\end{enumerate}
+\item Your current directory is \texttt{/home/user/Documents}. Which relative path refers to \texttt{/home/user/notes/todo.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{../notes/todo.txt}
+  \item \texttt{./notes/todo.txt}
+  \item \texttt{notes/todo.txt}
+  \item \texttt{../../notes/todo.txt}
+\end{enumerate}
+\item How can you recognize a hidden file in a Linux directory listing?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It has no read permission for others
+  \item It is owned by the root user
+  \item Its name begins with a dot (\texttt{.})
+  \item It is stored under \texttt{/tmp}
+\end{enumerate}
+\item Which command lists all files, including hidden ones, in long format with permissions, owner and size?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ls\ -l}
+  \item \texttt{ls\ -al}
+  \item \texttt{ls\ -a}
+  \item \texttt{ls\ -lh}
+\end{enumerate}
+\item \texttt{mkdir\ projects/2024/q1} fails with "No such file or directory" because \texttt{projects} does not exist yet. Which command creates the whole path?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mkdir\ -p\ projects/2024/q1}
+  \item \texttt{mkdir\ -r\ projects/2024/q1}
+  \item \texttt{mkdir\ -m\ 755\ projects/2024/q1}
+  \item \texttt{touch\ projects/2024/q1}
+\end{enumerate}
+\item You run \texttt{cp\ project\ /backup/} where \texttt{project} is a directory. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp} skips it with a message that \texttt{-r} was not specified
+  \item The directory and all its contents are copied to \texttt{/backup/project}
+  \item Only the files at the top level of \texttt{project} are copied
+  \item An empty directory named \texttt{project} is created in \texttt{/backup}
+\end{enumerate}
+\item Which \texttt{cp} command copies the directory \texttt{project} recursively while preserving permissions, timestamps and symbolic links?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp\ -r\ project\ /backup/}
+  \item \texttt{cp\ -v\ project\ /backup/}
+  \item \texttt{cp\ -i\ project\ /backup/}
+  \item \texttt{cp\ -a\ project\ /backup/}
+\end{enumerate}
+\item Which command copies \texttt{file.txt} into \texttt{/backup/} but asks for confirmation before overwriting an existing file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp\ -i\ file.txt\ /backup/}
+  \item \texttt{cp\ -f\ file.txt\ /backup/}
+  \item \texttt{cp\ -p\ file.txt\ /backup/}
+  \item \texttt{cp\ -u\ file.txt\ /backup/}
+\end{enumerate}
+\item What does \texttt{mv\ oldname.txt\ newname.txt} do when both names are in the same directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Renames the file
+  \item Copies the file and keeps both names
+  \item Fails because \texttt{mv} only moves files between directories
+  \item Creates a hard link called \texttt{newname.txt}
+\end{enumerate}
+\item Which command removes the directory \texttt{old\_logs} together with everything inside it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rm\ old\_logs}
+  \item \texttt{rmdir\ old\_logs}
+  \item \texttt{rm\ -r\ old\_logs}
+  \item \texttt{rm\ -r\ old\_logs/*}
+\end{enumerate}
+\item What does adding \texttt{-f} to \texttt{rm\ -r} change?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It makes \texttt{rm} descend into subdirectories
+  \item It moves the files to a trash folder instead of deleting them
+  \item It overwrites the file data before deleting it
+  \item It never prompts and ignores files that do not exist
+\end{enumerate}
+\item How many files does this command create?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 10
+  \item 4
+  \item 6
+  \item 24
+\end{enumerate}
+\item What does this command do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It fails, because a brace list cannot contain an empty item
+  \item It copies \texttt{config.yml} and a file named \texttt{.bak} into the current directory
+  \item It copies \texttt{config.yml} to a new file named \texttt{config.yml.bak}
+  \item It creates a directory \texttt{config.yml} that contains \texttt{.bak}
+\end{enumerate}
+\item What does this nested brace expansion print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{A\ B1\ B2\ B3\ C}
+  \item \texttt{A\ B1\ C\ B2\ B3}
+  \item \texttt{A\ B\ C\ 1\ 2\ 3}
+  \item \texttt{AB1C\ AB2C\ AB3C}
+\end{enumerate}
+\item In a directory containing \texttt{file.txt}, \texttt{file1.txt} and \texttt{file12.txt}, which files does \texttt{ls\ file?.txt} list?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Only \texttt{file1.txt}
+  \item \texttt{file.txt} and \texttt{file1.txt}
+  \item \texttt{file1.txt} and \texttt{file12.txt}
+  \item All three files
+\end{enumerate}
+\item Which filename is matched by the glob \texttt{file{[}12{]}.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{file3.txt}
+  \item \texttt{file12.txt}
+  \item \texttt{file\_1.txt}
+  \item \texttt{file2.txt}
+\end{enumerate}
+\item In Bash with default settings, what does \texttt{echo\ *.txt} print in a directory that contains no \texttt{.txt} files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item An empty line
+  \item An error saying no files were found
+  \item The literal text \texttt{*.txt}
+  \item The names of all files in the directory
+\end{enumerate}
+\item A directory contains \texttt{.env}, \texttt{a.txt} and \texttt{b.log}. In Bash with default settings, what does \texttt{echo\ *} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{.env\ a.txt\ b.log}
+  \item \texttt{*}
+  \item \texttt{.env}
+  \item \texttt{a.txt\ b.log}
+\end{enumerate}
+\item While viewing a file with \texttt{more}, what does pressing Enter do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Scrolls forward one line
+  \item Scrolls forward one full screen
+  \item Scrolls back one screen
+  \item Jumps to the next search match
+\end{enumerate}
+\item While reading a log in \texttt{less}, which keys search backward from the current position for the text \texttt{ERROR}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/ERROR}
+  \item \texttt{:ERROR}
+  \item \texttt{?ERROR}
+  \item \texttt{bERROR}
+\end{enumerate}
+\item Why is \texttt{less} usually a better choice than \texttt{cat} for reading a very large log file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It shows one screen at a time and lets you scroll backward and search
+  \item It compresses the file so it loads faster
+  \item It shows only the last 10 lines of the file
+  \item It lets you edit the file in place
+\end{enumerate}
+\item What does \texttt{head\ -n\ 2\ a.txt\ b.txt} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The first 2 lines of \texttt{a.txt} followed by those of \texttt{b.txt}, with no separator
+  \item Only the first 2 lines of \texttt{a.txt}, because the second name is ignored
+  \item An error, because \texttt{head} accepts only one file at a time
+  \item The first 2 lines of each file, each block preceded by a \texttt{==\textgreater{}\ name\ \textless{}==} header
+\end{enumerate}
+\item What does \texttt{tail\ -n\ +2\ data.csv} output?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Every line from line 2 to the end, skipping the header line
+  \item The last 2 lines of the file
+  \item Only line 2 of the file
+  \item The file with every second line removed
+\end{enumerate}
+\item Which lines of \texttt{data.csv} does this pipeline print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Lines 39 to 50
+  \item Lines 50 to 61
+  \item Lines 50 to 60
+  \item The last 50 lines, then the first 11 lines
+\end{enumerate}
+\item The directory \texttt{dest/} already exists. After running \texttt{rsync\ -a\ src\ dest/} (no trailing slash on \texttt{src}), where does the file \texttt{src/f1} end up?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dest/src/f1}
+  \item \texttt{dest/f1}
+  \item \texttt{dest/src/src/f1}
+  \item Nowhere; \texttt{rsync} requires a trailing slash on a directory source
+\end{enumerate}
+\item Which command makes \texttt{/dest/} an exact mirror of \texttt{/src/}, removing files that no longer exist in the source?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rsync\ -az\ /src/\ /dest/}
+  \item \texttt{rsync\ -a\ -\/-dry-run\ /src/\ /dest/}
+  \item \texttt{rsync\ -a\ -\/-delete\ /src/\ /dest/}
+  \item \texttt{rsync\ -aP\ /src/\ /dest/}
+\end{enumerate}
+\item What does \texttt{rsync\ -\/-dry-run} (\texttt{-n}) do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Copies only files whose checksums differ
+  \item Shows what would be transferred without changing anything
+  \item Transfers files without compression
+  \item Deletes extra files in the destination
+\end{enumerate}
+\item Which \texttt{rsync} option compresses data during the transfer to save bandwidth?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-z}
+  \item \texttt{-a}
+  \item \texttt{-v}
+  \item \texttt{-n}
+\end{enumerate}
+\item A large \texttt{rsync} transfer keeps getting interrupted. Which option shows per-file progress and keeps partially transferred files so the next run can resume?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-z}
+  \item \texttt{-\/-delete}
+  \item \texttt{-\/-exclude}
+  \item \texttt{-P}
+\end{enumerate}
+\item Why is \texttt{rsync} usually preferred over \texttt{cp} for repeated backups of the same directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It always compresses files stored on the destination
+  \item It can copy files that \texttt{cp} is not permitted to read
+  \item It keeps old versions of every changed file
+  \item It skips files that are already up to date at the destination
+\end{enumerate}
+\item What is the main difference between \texttt{df} and \texttt{du}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{df} counts files, while \texttt{du} counts directories
+  \item \texttt{df} reports usage per filesystem, while \texttt{du} sums the given files and directories
+  \item \texttt{df} reads only \texttt{/}, while \texttt{du} reads every mounted filesystem
+  \item \texttt{df} reports memory usage, while \texttt{du} reports disk usage
+\end{enumerate}
+\item Which command prints a human-readable size summary for each file and directory in the current directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{df\ -h\ .}
+  \item \texttt{du\ -sh\ *}
+  \item \texttt{ls\ -h}
+  \item \texttt{du\ -h\ /}
+\end{enumerate}
+\item When running \texttt{du} on \texttt{/}, which option keeps it from descending into other mounted filesystems such as \texttt{/proc} or a network share?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-s}
+  \item \texttt{-a}
+  \item \texttt{-x}
+  \item \texttt{-c}
+\end{enumerate}
+\item Why should you use \texttt{sort\ -h} rather than \texttt{sort\ -n} on the output of \texttt{du\ -sh\ *}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sort\ -n} cannot read tab-separated input
+  \item \texttt{sort\ -h} is faster on large inputs
+  \item \texttt{sort\ -n} sorts in reverse order by default
+  \item \texttt{sort\ -n} ignores unit suffixes, so it treats \texttt{900K} as larger than \texttt{2.0G}
+\end{enumerate}
+\item Creating a file fails with "No space left on device", yet \texttt{df\ -h} shows the filesystem only 40\% full. What should you check next?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{free\ -h}, because RAM may be full
+  \item \texttt{df\ -i}, because the filesystem may have run out of inodes
+  \item \texttt{du\ -sh\ /tmp}, because temporary files are not counted by \texttt{df}
+  \item \texttt{ls\ -l}, because the directory may be read-only
+\end{enumerate}
+\item You delete a 10 GB log file with \texttt{rm}, but \texttt{df} shows no space was freed. What is the most likely reason?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item A running process still has the file open
+  \item \texttt{rm} only removes the filename after a reboot
+  \item \texttt{df} caches its results for an hour
+  \item Log files are always stored in a reserved area
+\end{enumerate}
+\item With disk quotas, what distinguishes a soft limit from a hard limit?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The soft limit applies to inodes and the hard limit applies to blocks
+  \item The soft limit applies to groups and the hard limit applies to users
+  \item The soft limit can be exceeded for a grace period; the hard limit can never be exceeded
+  \item The soft limit only produces log entries and is never enforced
+\end{enumerate}
+\item Which mount options must be added to an ext4 filesystem\textquotesingle s \texttt{/etc/fstab} entry to enable user and group quotas?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{quota=on}
+  \item \texttt{usrquota,grpquota}
+  \item \texttt{uquota,acl}
+  \item \texttt{limits}
+\end{enumerate}
+\item Which command opens an editor to set the soft and hard quota limits for user \texttt{alice}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{quota\ -u\ alice}
+  \item \texttt{repquota\ alice}
+  \item \texttt{quotaon\ alice}
+  \item \texttt{edquota\ -u\ alice}
+\end{enumerate}
+\item In \texttt{repquota\ /home} output, user bob\textquotesingle s line shows \texttt{+-} right after his name. What does that mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item bob has exceeded both his block and inode hard limits
+  \item bob\textquotesingle s block usage is over its soft limit, but his file count is not
+  \item bob\textquotesingle s block quota is disabled, but his inode quota is enabled
+  \item bob is under every limit and his grace period was reset
+\end{enumerate}
+\item Which piece of information is stored in the directory entry rather than in the file\textquotesingle s inode?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The file\textquotesingle s permissions
+  \item The owner\textquotesingle s UID
+  \item The filename
+  \item The modification time
+\end{enumerate}
+\item Which command shows each file\textquotesingle s inode number in the first column?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ls\ -n}
+  \item \texttt{ls\ -li}
+  \item \texttt{ls\ -s}
+  \item \texttt{ls\ -F}
+\end{enumerate}
+\item What does a file\textquotesingle s \texttt{ctime} record?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item When its inode metadata (or content) last changed
+  \item When the file was created
+  \item When the file was last read
+  \item When the file was last copied
+\end{enumerate}
+\item You run \texttt{ln\ report.txt\ copy.txt} and then delete \texttt{report.txt}. What happens to \texttt{copy.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It becomes a broken link
+  \item It still works and shows the same content
+  \item It is deleted as well
+  \item It becomes an empty file
+\end{enumerate}
+\item You create a new file \texttt{report.txt} and then run \texttt{ln\ report.txt\ copy.txt}. What link count does \texttt{stat\ report.txt} show?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 0
+  \item 1
+  \item 2
+  \item 3
+\end{enumerate}
+\item After \texttt{ln\ -s\ a.txt\ link}, what does \texttt{ls\ -li\ a.txt\ link} show?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The same inode number for both names, and a link count of 2
+  \item Different inode numbers, and \texttt{a.txt} still has a link count of 1
+  \item The same inode number, with \texttt{link} marked by an \texttt{l} type
+  \item Only \texttt{a.txt}, because symlinks have no inode of their own
+\end{enumerate}
+\item Why does \texttt{ln\ /mnt/usb/data.txt\ \textasciitilde{}/data.txt} fail when \texttt{/mnt/usb} is a separate filesystem?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Hard links require root privileges
+  \item Hard links only work within one directory
+  \item USB drives do not support links of any kind
+  \item Inode numbers are only meaningful within one filesystem
+\end{enumerate}
+\item What happens when you run \texttt{ln\ dir1\ dir2}, where \texttt{dir1} is a directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dir2} becomes a second name for \texttt{dir1}
+  \item \texttt{ln} refuses, because hard links to directories are not allowed
+  \item \texttt{dir2} is created as a symbolic link to \texttt{dir1}
+  \item \texttt{dir1} is copied recursively to \texttt{dir2}
+\end{enumerate}
+\item What happens to a symbolic link when its target file is deleted?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The symlink is deleted automatically
+  \item The symlink keeps a copy of the target\textquotesingle s data
+  \item The symlink remains but is dangling and fails when accessed
+  \item The system refuses to delete the target
+\end{enumerate}
+\item The symlink \texttt{/opt/app/current} stores the relative target \texttt{releases/v2}. Where does the system look for that target?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item In the current working directory of the process using the link
+  \item In \texttt{/opt/app}, the directory that contains the symlink
+  \item In the user\textquotesingle s home directory
+  \item In \texttt{/}, the root directory
+\end{enumerate}
+\item Which command prints the fully resolved, canonical absolute path that the symlink \texttt{mylink} points to?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{readlink\ mylink}
+  \item \texttt{readlink\ -f\ mylink}
+  \item \texttt{ls\ -i\ mylink}
+  \item \texttt{stat\ -L\ mylink}
+\end{enumerate}
+\item The symlink \texttt{mylink} currently points to \texttt{fileA.txt}. Which command makes it point to \texttt{fileB.txt} instead?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ln\ -s\ fileB.txt\ mylink}
+  \item \texttt{ln\ fileB.txt\ mylink}
+  \item \texttt{ln\ -sfn\ fileB.txt\ mylink}
+  \item \texttt{readlink\ -f\ fileB.txt\ mylink}
+\end{enumerate}
+\item Which command finds \texttt{.log} files under \texttt{/var} whose contents were modified within the last 7 days?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ /var\ -name\ "*.log"\ -mtime\ +7}
+  \item \texttt{find\ /var\ -name\ "*.log"\ -atime\ -7}
+  \item \texttt{find\ /var\ -name\ "*.log"\ -mmin\ -7}
+  \item \texttt{find\ /var\ -name\ "*.log"\ -mtime\ -7}
+\end{enumerate}
+\item What does \texttt{find\ .\ -type\ f\ -newer\ file2} list?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Files created after \texttt{file2} was first created
+  \item Regular files modified more recently than \texttt{file2}
+  \item Files that are larger than \texttt{file2}
+  \item Files with a higher inode number than \texttt{file2}
+\end{enumerate}
+\item With GNU \texttt{find}, which files does \texttt{find\ .\ -type\ f\ -size\ +2000} match?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Files larger than 2000 bytes
+  \item Files larger than 2000 KiB
+  \item Files using more than 2000 blocks of 512 bytes (about 1 MB)
+  \item Files containing more than 2000 lines
+\end{enumerate}
+\item You want \texttt{find} to ask before deleting each matching \texttt{.bak} file. Which command does that?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ .\ -name\ "*.bak"\ -delete}
+  \item \texttt{find\ .\ -name\ "*.bak"\ -exec\ rm\ \{\}\ \textbackslash{};}
+  \item \texttt{find\ .\ -name\ "*.bak"\ -ok\ rm\ \{\}\ \textbackslash{};}
+  \item \texttt{find\ .\ -name\ "*.bak"\ -print\ -delete}
+\end{enumerate}
+\item You create \texttt{report.txt} and immediately run \texttt{locate\ report.txt}, but it finds nothing. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{locate} only searches the current directory
+  \item \texttt{locate} needs the \texttt{-i} option for exact names
+  \item \texttt{locate} ignores files owned by regular users
+  \item \texttt{locate} searches a prebuilt database that has not been updated yet
+\end{enumerate}
+\item In Bash, \texttt{ls} is an alias for \texttt{ls\ -\/-color=auto}. Which command shows the alias as well as every \texttt{ls} executable found in \texttt{PATH}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{which\ ls}
+  \item \texttt{type\ -a\ ls}
+  \item \texttt{locate\ -b\ ls}
+  \item \texttt{which\ -a\ ls}
+\end{enumerate}
+\end{enumerate}
