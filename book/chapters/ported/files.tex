@@ -1,0 +1,459 @@
+%% build_book.py source-hash: 85bce0d12e4d7cad
+% Generated from notes/files_and_dirs.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Understanding Files and Directories}\label{sec:files-understanding-files-and-directories}\label{ch:files_and_dirs}
+\bookintro{Paths, \texttt{ls}, \texttt{cp}, \texttt{mv}, \texttt{rm}, and the glob are the first half
+of the Linux mastery gate (\cref{sec:mastery-linux}). The student's own programs give the practice:
+a directory of games and simulations to list, copy, and tidy. The one habit to teach early is to run
+\texttt{ls} before \texttt{rm}, and to know that \texttt{rm} does not ask. The exercise at the end of
+\cref{ch:game} about a high-score file is where file paths first matter to the student's own work.}
+
+One of the fundamental skills is to navigate and manage files and directories effectively. Here, we focus on the crucial concepts that will facilitate your work within the file system.
+
+\section{Types of File Paths}\label{sec:files-types-of-file-paths}
+
+The two main types of paths are \textbf{Absolute Path} and \textbf{Relative Path}.
+
+\subsection{Absolute Path}\label{sec:files-absolute-path}
+
+An \textbf{absolute path} specifies the complete location of a file or directory from the root directory, indicated by a forward slash (\passthrough{\lstinline!/!}). It provides the full pathway from the root to the target file or directory, making it independent of the current working directory. As a result, absolute paths remain consistent regardless of the user\textquotesingle s current position within the file system.
+
+Example of Absolute Path:
+
+\begin{lstlisting}[language=bash]
+/home/user/notes/file_name.txt
+\end{lstlisting}
+
+This path directs to the file \passthrough{\lstinline!file\_name.txt!} located in the \passthrough{\lstinline!notes!} directory, which is under the \passthrough{\lstinline!user!} directory within the \passthrough{\lstinline!home!} directory, starting from the root of the file system (\passthrough{\lstinline!/!}).
+
+\subsection{Relative Path}\label{sec:files-relative-path}
+
+A \textbf{relative path} describes the location of a file or directory based on the current working directory. Unlike absolute paths, relative paths do not start from the root. Instead, they specify the path from the user\textquotesingle s current location in the file system.
+
+Example of Relative Path:
+
+\begin{lstlisting}[language=bash]
+notes/file_name.txt
+\end{lstlisting}
+
+This path points to the file \passthrough{\lstinline!file\_name.txt!} located in the \passthrough{\lstinline!notes!} directory under the current working directory.
+
+Key Differences:
+
+\begin{itemize}
+\tightlist
+\item
+  Absolute paths provide a consistent and unchanging route to a file or directory, useful for scripts or commands that need to run regardless of the current directory. In contrast, relative paths offer flexibility and brevity, which can be advantageous when navigating within a specific directory hierarchy.
+\item
+  While absolute paths reduce the risk of errors due to their clarity and specificity, relative paths require careful handling as they depend on the user\textquotesingle s current location within the file system. Therefore, absolute paths are often preferred for their reliability, whereas relative paths are convenient for quick access within a known directory structure.
+\end{itemize}
+
+\section{Navigation and File Manipulation}\label{sec:files-navigation-and-file-manipulation}
+
+Linux provides several commands to navigate through the file system and manipulate files and directories. Here are a few fundamental commands:
+
+Before modifying files, it helps to confirm where you are, move into the correct directory, and inspect its contents. A common workflow is \passthrough{\lstinline!pwd!} to verify your location, \passthrough{\lstinline!cd!} to move elsewhere, and \passthrough{\lstinline!ls!} to confirm that the expected files are present before you start copying, editing, or deleting anything.
+
+\subsection{\texorpdfstring{Print Working Directory (\texttt{pwd})}{Print Working Directory (pwd)}}\label{sec:files-print-working-directory-pwd}
+
+The \passthrough{\lstinline!pwd!} command displays the absolute path of the current directory.
+
+\begin{lstlisting}[language=bash]
+pwd
+\end{lstlisting}
+
+\subsection{Change Directory (cd)}\label{sec:files-change-directory-cd}
+
+The cd command allows you to change your current working directory.
+
+To move to a different directory, specify its path:
+
+\begin{lstlisting}[language=bash]
+cd /path/to/directory
+\end{lstlisting}
+
+To navigate to your home directory, use:
+
+\begin{lstlisting}[language=bash]
+cd ~
+\end{lstlisting}
+
+\subsection{List Directory Contents (ls)}\label{sec:files-list-directory-contents-ls}
+
+The ls command lists the contents of a directory.
+
+To view the directory\textquotesingle s contents, use:
+
+\begin{lstlisting}[language=bash]
+ls
+\end{lstlisting}
+
+For a more detailed listing, including hidden files and additional information (file permissions, the number of links, the owner, the size, and the last modification date), use:
+
+\begin{lstlisting}[language=bash]
+ls -al
+\end{lstlisting}
+
+To display specific file groups using wildcards, for example, to list all .txt files in the /home/mydirectory directory, use:
+
+\begin{lstlisting}[language=bash]
+ls /home/mydirectory/*.txt
+\end{lstlisting}
+
+\section{Managing Files and Directories}\label{sec:files-managing-files-and-directories}
+
+Working with files and directories is a key aspect of Linux. Various commands facilitate the creation, manipulation, and inspection of these resources.
+
+\subsection{Creating Files and Directories}\label{sec:files-creating-files-and-directories}
+
+In Linux, you can use the \passthrough{\lstinline!touch!} command to create an empty file. For example, to create a new file named \passthrough{\lstinline!sample.txt!}, you would type:
+
+\begin{lstlisting}[language=bash]
+touch sample.txt
+\end{lstlisting}
+
+Creating a new directory involves the mkdir command. To create a directory called example\_dir, you would run:
+
+\begin{lstlisting}[language=bash]
+mkdir example_dir
+\end{lstlisting}
+
+\subsection{Copying Files and Directories}\label{sec:files-copying-files-and-directories}
+
+The cp command is employed to copy files and directories from one location to another. For instance, to copy a file named file.txt to a directory named directory, you would use:
+
+\begin{lstlisting}[language=bash]
+cp file.txt directory/
+\end{lstlisting}
+
+If you need to copy a directory and its contents, the -r (recursive) option is crucial:
+
+\begin{lstlisting}[language=bash]
+cp -r source_dir destination_dir
+\end{lstlisting}
+
+There are several options that can modify the behavior of cp:
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-a!} option, also known as the archive option, preserves file attributes and symbolic links within the copied directories.
+\item
+  The \passthrough{\lstinline!-v!} option, known as the verbose option, provides detailed output of the operation.
+\end{itemize}
+
+\subsection{Moving and Renaming Files and Directories}\label{sec:files-moving-and-renaming-files-and-directories}
+
+The mv command helps with moving or renaming files and directories. To rename a file from oldname.txt to newname.txt, you would execute:
+
+\begin{lstlisting}[language=bash]
+mv oldname.txt newname.txt
+\end{lstlisting}
+
+The same mv command helps you move a file from one directory to another. For instance, to move file.txt from the current directory to another directory called dir1, you would use:
+
+\begin{lstlisting}[language=bash]
+mv file.txt dir1/
+\end{lstlisting}
+
+\subsection{Removing Files and Directories}\label{sec:files-removing-files-and-directories}
+
+Files and directories can be removed with the rm command. To remove a file named file.txt, you would type:
+
+\begin{lstlisting}[language=bash]
+rm file.txt
+\end{lstlisting}
+
+To remove an entire directory and its contents, you need to include the -r (recursive) option:
+
+\begin{lstlisting}[language=bash]
+rm -r directory_name
+\end{lstlisting}
+
+Warning: The rm command is powerful and potentially destructive, especially when used with the -r (recursive) and -f (force) options. Use it with caution.
+
+\subsection{\texorpdfstring{Synchronizing Files and Directories with \texttt{rsync}}{Synchronizing Files and Directories with rsync}}\label{sec:files-synchronizing-files-and-directories-with-rsync}
+
+The \passthrough{\lstinline!rsync!} utility efficiently copies and synchronizes files between local paths or between a local and remote host. Unlike \passthrough{\lstinline!cp!}, it only transfers the differences between the source and destination, making it ideal for backups and large-scale file transfers.
+
+Basic syntax:
+
+\begin{lstlisting}[language=bash]
+rsync [options] source destination
+\end{lstlisting}
+
+To synchronize a local directory to another local path:
+
+\begin{lstlisting}[language=bash]
+rsync -av /home/user/documents/ /mnt/backup/documents/
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-a!} (archive) flag preserves permissions, timestamps, symbolic links, and recursion.
+\item
+  The \passthrough{\lstinline!-v!} (verbose) flag prints each file as it is transferred.
+\item
+  A trailing \passthrough{\lstinline!/!} on the source copies the directory contents without creating an extra nested folder.
+\end{itemize}
+
+To synchronize files to a remote host over SSH:
+
+\begin{lstlisting}[language=bash]
+rsync -avz /home/user/documents/ user@remote:/backup/documents/
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!-z!} flag compresses data during transfer, reducing bandwidth usage.
+\end{itemize}
+
+To perform a dry run and preview what would be transferred without making changes:
+
+\begin{lstlisting}[language=bash]
+rsync -avz --dry-run /home/user/documents/ /mnt/backup/documents/
+\end{lstlisting}
+
+To delete files in the destination that no longer exist in the source (mirroring):
+
+\begin{lstlisting}[language=bash]
+rsync -av --delete /home/user/documents/ /mnt/backup/documents/
+\end{lstlisting}
+
+To exclude certain files or directories from the transfer:
+
+\begin{lstlisting}[language=bash]
+rsync -av --exclude='*.log' --exclude='.cache' /home/user/ /mnt/backup/user/
+\end{lstlisting}
+
+Common \passthrough{\lstinline!rsync!} options:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.109}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.891}}@{}}
+\toprule\noalign{}
+Option & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-a!} & Archive mode; preserves permissions, timestamps, symlinks, and recurses into directories. \\
+\passthrough{\lstinline!-v!} & Verbose output; lists each file transferred. \\
+\passthrough{\lstinline!-z!} & Compress data during transfer. \\
+\passthrough{\lstinline!-P!} & Show progress per file and keep partially transferred files. \\
+\passthrough{\lstinline!--delete!} & Remove files from the destination that no longer exist in the source. \\
+\passthrough{\lstinline!--dry-run!} & Simulate the transfer without making changes. \\
+\passthrough{\lstinline!--exclude!} & Skip files matching the given pattern. \\
+\end{longtable}
+
+\section{Viewing and Inspecting File Contents}\label{sec:files-viewing-and-inspecting-file-contents}
+
+There are various ways to view and inspect the contents of files in Unix-like operating systems. We can use the \passthrough{\lstinline!cat!}, \passthrough{\lstinline!more!}, \passthrough{\lstinline!less!}, \passthrough{\lstinline!head!}, and \passthrough{\lstinline!tail!} commands to achieve this.
+
+\subsection{\texorpdfstring{Displaying File Content with \texttt{cat}}{Displaying File Content with cat}}\label{sec:files-displaying-file-content-with-cat}
+
+The \passthrough{\lstinline!cat!} (concatenate) command is a standard tool used to display the entire contents of a file. It writes the contents of a file to standard output (the terminal). For instance, to display the content of a file named \passthrough{\lstinline!file.txt!}, use the following command:
+
+\begin{lstlisting}[language=bash]
+cat file.txt
+\end{lstlisting}
+
+However, keep in mind that cat is not ideal for large files because it dumps all content to the terminal at once.
+
+\subsection{Paginating File Content with more and less}\label{sec:files-paginating-file-content-with-more-and-less}
+
+For more manageable file viewing, particularly for larger files, the more and less commands are useful. They display content page by page, making it easier to digest.
+
+The more command shows the content of a file, pausing after each screenful:
+
+\begin{lstlisting}[language=bash]
+more file.txt
+\end{lstlisting}
+
+On the other hand, the less command, which is a more advanced and flexible version of more, allows both forward and backward navigation through the file:
+
+\begin{lstlisting}[language=bash]
+less file.txt
+\end{lstlisting}
+
+While viewing files with more or less, you can use these commands:
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!Enter!} command moves forward by one line.
+\item
+  The \passthrough{\lstinline!Space!} command moves forward by one page.
+\item
+  The \passthrough{\lstinline!b!} command moves one page backward. util-linux \passthrough{\lstinline!more!} supports it only for files, not for piped input; \passthrough{\lstinline!less!} supports it everywhere.
+\item
+  The \passthrough{\lstinline!q!} command quits the pager, usable in both "more" and "less" pagers.
+\item
+  The \passthrough{\lstinline!/pattern!} command searches forward for the next occurrence of "pattern" in both pagers; \passthrough{\lstinline!less!} also searches backward with \passthrough{\lstinline!?pattern!} and highlights matches.
+\end{itemize}
+
+\subsection{Viewing File Parts with head and tail}\label{sec:files-viewing-file-parts-with-head-and-tail}
+
+The head and tail commands are designed to output the beginning and the end of files, respectively.
+
+The head command outputs the first part of files. It writes the first ten lines of each file to standard output. If more than one file is specified, it precedes each set of output with a header identifying the file. For instance, to display the first ten lines of file.txt, use:
+
+\begin{lstlisting}[language=bash]
+head file.txt
+\end{lstlisting}
+
+Conversely, the tail command outputs the last part of files. It writes the last ten lines of each file to standard output. If more than one file is specified, it precedes each set of output with a header identifying the file. For instance, to display the last ten lines of file.txt, use:
+
+\begin{lstlisting}[language=bash]
+tail file.txt
+\end{lstlisting}
+
+The number of lines can be adjusted using the -n option followed by the desired number of lines. For example, to view the last 20 lines of file.txt, you would use:
+
+\begin{lstlisting}[language=bash]
+tail -n 20 file.txt
+\end{lstlisting}
+
+\section{File Name Expansion Techniques}\label{sec:files-file-name-expansion-techniques}
+
+Brace expansion and globs are powerful tools in Linux for dealing with filenames that conform to certain patterns or templates. They are conceptually different and serve different purposes, but both can be used to save time and effort when working with files.
+
+\subsection{Brace Expansion}\label{sec:files-brace-expansion}
+
+Brace expansion is a powerful feature in Unix-like shells that allows you to generate a series of strings from a pattern. This feature can be particularly useful for creating sequences of commands or filenames efficiently. Brace expansion uses a list of comma-separated values enclosed in curly braces \passthrough{\lstinline!\{\}!}, which can be prefixed or suffixed with additional text.
+
+\subsubsection{Basic Example}\label{sec:files-basic-example}
+
+The following command demonstrates a simple use of brace expansion:
+
+\begin{lstlisting}[language=bash]
+echo a{b,c}d
+\end{lstlisting}
+
+This command will produce the output:
+
+\begin{lstlisting}[style=plain]
+abd acd
+\end{lstlisting}
+
+Here\textquotesingle s how it works:
+
+\begin{itemize}
+\tightlist
+\item
+  The expression \passthrough{\lstinline!\{b,c\}!} is expanded into \passthrough{\lstinline!b!} and \passthrough{\lstinline!c!}.
+\item
+  The resulting strings are then combined with the prefix \passthrough{\lstinline!a!} and the suffix \passthrough{\lstinline!d!}, producing \passthrough{\lstinline!abd!} and \passthrough{\lstinline!acd!}.
+\end{itemize}
+
+\subsubsection{Generating Multiple Strings}\label{sec:files-generating-multiple-strings}
+
+Brace expansion can be used to generate multiple strings from a single pattern, which can be particularly useful for batch operations. For example, to create a series of files with a common base name but varying in both number and a secondary identifier, you can use:
+
+\begin{lstlisting}[language=bash]
+touch file{1..4}{a..f}
+\end{lstlisting}
+
+This command will create 24 files, named from \passthrough{\lstinline!file1a!} through \passthrough{\lstinline!file4f!}. The \passthrough{\lstinline!\{1..4\}!} range generates numbers 1 through 4, while \passthrough{\lstinline!\{a..f\}!} generates letters from \passthrough{\lstinline!a!} to \passthrough{\lstinline!f!}. The \passthrough{\lstinline!touch!} command then creates a file for each combination.
+
+\subsubsection{Advanced Usage}\label{sec:files-advanced-usage}
+
+Brace expansion can also handle nested patterns, allowing for complex combinations. For instance:
+
+\begin{lstlisting}[language=bash]
+echo {A,B{1..3},C}
+\end{lstlisting}
+
+This command will expand to:
+
+\begin{lstlisting}[style=plain]
+A B1 B2 B3 C
+\end{lstlisting}
+
+Here, the inner brace \passthrough{\lstinline!\{1..3\}!} is expanded first, resulting in \passthrough{\lstinline!B1!}, \passthrough{\lstinline!B2!}, and \passthrough{\lstinline!B3!}. The final list includes the strings \passthrough{\lstinline!A!}, \passthrough{\lstinline!B1!}, \passthrough{\lstinline!B2!}, \passthrough{\lstinline!B3!}, and \passthrough{\lstinline!C!}.
+
+\subsection{Globs}\label{sec:files-globs}
+
+Globs are pattern matching tools used in Unix-like systems to match filenames or directories based on wildcard characters. Unlike brace expansion, which generates new strings, globs are used to find existing files and directories that match a specific pattern. This feature is particularly useful for performing operations on multiple files with similar names or extensions.
+
+\subsubsection{Common Wildcards}\label{sec:files-common-wildcards}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\passthrough{\lstinline!*!} (Asterisk)}: Matches any number of characters, including none. For example, \passthrough{\lstinline!*.txt!} matches all files with a \passthrough{\lstinline!.txt!} extension in the current directory.
+\item
+  \textbf{\passthrough{\lstinline!?!} (Question Mark)}: Matches exactly one character. For example, \passthrough{\lstinline!file?.txt!} matches \passthrough{\lstinline!file1.txt!} but not \passthrough{\lstinline!file12.txt!}.
+\item
+  \textbf{\passthrough{\lstinline![...]!} (Square Brackets)}: Matches any one character within the brackets. For example, \passthrough{\lstinline!file[12].txt!} matches \passthrough{\lstinline!file1.txt!} and \passthrough{\lstinline!file2.txt!} but not \passthrough{\lstinline!file3.txt!}.
+\end{itemize}
+
+\subsubsection{Usage Examples}\label{sec:files-usage-examples}
+
+I. Listing Files:
+
+\begin{lstlisting}[language=bash]
+ls *.txt
+\end{lstlisting}
+
+This command lists all files with a \passthrough{\lstinline!.txt!} extension in the current directory.
+
+II. Copying Files:
+
+\begin{lstlisting}[language=bash]
+cp image?.png /backup/
+\end{lstlisting}
+
+This command copies files like \passthrough{\lstinline!image1.png!}, \passthrough{\lstinline!image2.png!}, etc., to the \passthrough{\lstinline!/backup/!} directory.
+
+\subsubsection{Comparison to Regular Expressions}\label{sec:files-comparison-to-regular-expressions}
+
+While globs use wildcard characters to match patterns, they differ from regular expressions (regex) in syntax and behavior. Understanding these differences is crucial for using each tool appropriately.
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.099}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.389}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.512}}@{}}
+\toprule\noalign{}
+Wildcard & Description in Globs & Description in Regex \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!*!} & Matches any number of characters & Matches zero or more of the preceding element \\
+\passthrough{\lstinline!?!} & Matches exactly one character & Makes the preceding element optional \\
+\passthrough{\lstinline!.!} & Matches the dot character literally & Matches any single character except newline \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  In \textbf{globs}, \passthrough{\lstinline!*!} can match any number of characters, while \passthrough{\lstinline!?!} matches exactly one character. For example, \passthrough{\lstinline!file*!} matches \passthrough{\lstinline!file!}, \passthrough{\lstinline!filename!}, \passthrough{\lstinline!file123!}, etc.
+\item
+  In \textbf{regex}, \passthrough{\lstinline!*!} matches zero or more occurrences of the preceding element, and \passthrough{\lstinline!?!} makes the preceding element optional. For example, \passthrough{\lstinline!file.*!} matches \passthrough{\lstinline!file!} followed by any character sequence, and \passthrough{\lstinline!colou?r!} matches both \passthrough{\lstinline!color!} and \passthrough{\lstinline!colour!}.
+\end{itemize}
+
+\section{Exercises}\label{sec:files-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  In Linux, how can you recognize files that are hidden?
+\item
+  What symbol is used to denote the top-most directory in the Linux file system hierarchy?
+\item
+  List several commands that can be used to display the contents of a file in the Linux command line. Discuss the differences in their functionalities.
+\item
+  Practice navigating through various directories such as your home directory, the root directory (\passthrough{\lstinline!/!}), \passthrough{\lstinline!/var/log!}, and your desktop using the \passthrough{\lstinline!cd!} command. Try employing both relative and absolute paths. Explain the differences between these two types of paths.
+\item
+  Use the \passthrough{\lstinline!ls!} command to enumerate the files in your current directory. Try using different options to reveal hidden files, sort files by their modification dates, and list files in a long detailed format. Discuss the output in each case.
+\item
+  Display the contents of hidden files from your home directory. Utilize commands like \passthrough{\lstinline!more!}, \passthrough{\lstinline!less!}, and \passthrough{\lstinline!cat!}. Discuss the differences between the outputs of these commands.
+\item
+  Construct a temporary directory in your home directory. Create three empty files in the temporary directory using the \passthrough{\lstinline!touch!} command. Use the \passthrough{\lstinline!ls!} command and redirect its output into each of these files. Then, display the contents of the files on the terminal.
+\item
+  Replicate the entire contents of the \passthrough{\lstinline!temp!} directory to your home directory. Explain the options you used with the \passthrough{\lstinline!cp!} command to accomplish this.
+\item
+  Create another temporary directory in your home directory. Generate three text files in this temporary directory and redirect some text into each file using the \passthrough{\lstinline!>!} operator. Now, move this temporary directory to a new location. Discuss the steps you took to complete this task.
+\item
+  Practice employing globs to match against the names of existing files. For example, construct a command that will display all files in your current directory with filenames consisting of exactly five characters. Discuss how you crafted your glob pattern to achieve this.
+\end{enumerate}
