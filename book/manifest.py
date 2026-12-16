@@ -28,6 +28,7 @@ next layer: history, the manual pages, and the shortcuts that make the terminal 
 rather than a place to type one command. The manual pages matter most. A student who reads
 \texttt{man chmod} before \cref{ch:permissions} is doing what the containment argument asks of every
 adult: finding out what the tool does rather than trusting a page that says to run it.""",
+        "drop": ['editing-and-re-running-commands-with-fc', 'keeping-secrets-out-of-history', 'searching-when-you-dont-know-the-exact-command', 'when-things-dont-work-as-expected', 'level-up-your-command-line-skills'],
     },
     {
         "key": "files", "source": "files_and_dirs",
@@ -36,6 +37,7 @@ of the Linux mastery gate (\cref{sec:mastery-linux}). The student's own programs
 a directory of games and simulations to list, copy, and tidy. The one habit to teach early is to run
 \texttt{ls} before \texttt{rm}, and to know that \texttt{rm} does not ask. The exercise at the end of
 \cref{ch:game} about a high-score file is where file paths first matter to the student's own work.""",
+        "drop": ['brace-expansion'],
     },
     {
         "key": "filesystem", "source": "file_system",
@@ -54,6 +56,7 @@ can do. The parts a grade-3 student needs are the first few sections and the one
 configuration-file material is for the tutor, who will want a \texttt{\textasciitilde/.bashrc} that
 activates the class virtual environment (\cref{sec:game-install}). The safety note about changing
 shells at the end is worth reading before anything else in the chapter is tried.""",
+        "drop": ['useful-commands-for-exploring-shells', 'searching-for-profile-files'],
     },
     {
         "key": "pipes", "source": "pipe_and_redirect",
@@ -63,6 +66,7 @@ piping the output of a long run through \texttt{tail} to watch it. Standard inpu
 are also the whole interface between a contained agent and the person running it
 (\cref{sec:agent_user-run}): an agent that runs as another user can still be read from and written to
 through a pipe, and nothing else.""",
+        "drop": ['example-2-sending-email-with-current-date', 'viii-handling-buffering-issues'],
     },
     {
         "key": "users", "source": "managing_users",
@@ -134,14 +138,14 @@ fits the book's argument. Docker Compose is omitted as beyond the book's scope."
     },
 ]
 
-# quizzes/<name>.md, in appendix order
+# quizzes/<name>.md, in appendix order: the ones that check the Linux
+# mastery gate (book/chapters/appendix/mastery_gates.tex)
 QUIZ_FILES = [
     "files",
     "shell_and_bash",
     "users",
     "processes",
     "package_managers",
-    "file_systems",
-    "tools",
-    "containers_and_virtualization",
 ]
+# at most this many questions from each quiz file
+QUIZ_MAX = 25
