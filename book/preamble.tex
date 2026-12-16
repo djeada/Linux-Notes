@@ -1,0 +1,77 @@
+% Preamble for the book. Compile with lualatex (build_book.py build).
+\PassOptionsToPackage{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}{hyperref}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{unicode-math}
+\setmathfont{Latin Modern Math}
+\usepackage{booktabs,longtable,array,calc}
+\usepackage{enumitem}
+\setlist{nosep}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{orcidlink}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+\urlstyle{same}
+\usepackage{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+% ---- pandoc compatibility -------------------------------------------------
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\passthrough}[1]{#1}
+\newcommand{\figureomitted}[1]{\begin{quote}\small\emph{[Figure omitted in print: #1. See the online notes.]}\end{quote}}
+
+% ---- code -------------------------------------------------------------------
+\usepackage{listings}
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.75}
+\definecolor{kw}{rgb}{0.1,0.2,0.6}
+\definecolor{cm}{rgb}{0.35,0.45,0.35}
+\definecolor{st}{rgb}{0.5,0.2,0.1}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single, framerule=0.3pt, rulecolor=\color{codeframe},
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+  showstringspaces=false,
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cm}\itshape,
+  stringstyle=\color{st},
+  xleftmargin=4pt, xrightmargin=4pt, aboveskip=6pt, belowskip=6pt,
+  literate={→}{{$\rightarrow$}}1 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+           {ℕ}{{$\mathbb{N}$}}1 {ℤ}{{$\mathbb{Z}$}}1 {¬}{{$\neg$}}1
+           {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1 {≤}{{$\leq$}}1 {≠}{{$\neq$}}1
+           {λ}{{$\lambda$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {↔}{{$\leftrightarrow$}}1,
+}
+\lstdefinestyle{plain}{language={},keywordstyle=,commentstyle=,stringstyle=}
+\lstdefinelanguage{lean}{
+  morekeywords={theorem,lemma,def,example,by,rfl,simp,omega,decide,induction,
+    with,intro,intros,exact,apply,cases,rw,have,show,from,calc,fun,match,
+    where,structure,inductive,namespace,end,open,import,variable,universe,
+    Nat,Prop,Type,Bool,True,False,if,then,else,let,in,do,return},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+% ---- exercises ------------------------------------------------------------
+\newcounter{exercise}[chapter]
+\newenvironment{exercise}{\refstepcounter{exercise}\par\medskip\noindent\textbf{Exercise \thechapter.\theexercise.}\ }{\par\medskip}
+
+\usepackage{tcolorbox}
+\newcommand{\bookintro}[1]{\begin{tcolorbox}[colback=blue!3,colframe=blue!30!black!40,boxrule=0.4pt,arc=2pt,left=4pt,right=4pt,top=3pt,bottom=3pt]\small\textbf{In this book.}\ #1\end{tcolorbox}}
+
+% ---- misc -----------------------------------------------------------------
+\newcommand{\paperkvi}{\citet{hartshorn2026k6}}
+\newcommand{\paperlinuxai}{\citet{hartshorn2026linuxai}}
+\newcommand{\grade}[1]{\marginpar{\footnotesize\textsc{Grade #1}}}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}

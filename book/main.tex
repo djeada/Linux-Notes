@@ -1,0 +1,72 @@
+\documentclass[11pt,letterpaper,twoside,openany]{book}
+\input{preamble}
+
+\title{Linux, Python, Lean, and Games:\\
+\large A Computation-First Curriculum}
+\author{Brent Hartshorn \orcidlink{0009-0004-2853-655X}\\
+\small with ported chapters by Adam Djellouli}
+\date{Draft, \today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\input{frontmatter/copyright}
+\input{frontmatter/preface}
+\tableofcontents
+
+\mainmatter
+
+\part{Foundations of the Machine}\label{part:linux}
+\input{chapters/ported/introduction}
+\input{chapters/ported/commands}
+\input{chapters/ported/files}
+\input{chapters/ported/filesystem}
+\input{chapters/ported/shells}
+\input{chapters/ported/pipes}
+\input{chapters/ported/users}
+\input{chapters/ported/permissions}
+\input{chapters/ported/processes}
+\input{chapters/ported/packages}
+\input{chapters/ported/finding}
+\input{chapters/ported/grep}
+
+\part{Python from Arithmetic to Games}\label{part:python}
+\input{chapters/new/arithmetic}
+\input{chapters/new/long_division}
+\input{chapters/new/game}
+
+\part{Simulation and Research}\label{part:research}
+\input{chapters/new/simulation}
+\input{chapters/new/writing_up}
+
+\part{Lean 4}\label{part:lean}
+\input{chapters/new/lean_intro}
+\input{chapters/new/lean_contracts}
+
+\part{Containing AI}\label{part:ai}
+\input{chapters/new/containment_1969}
+\input{chapters/new/agent_user}
+\input{chapters/ported/containers}
+\input{chapters/new/council_rules}
+
+\appendix
+\part{Appendices}
+\chapter{Quizzes}\label{app:quizzes}
+\input{chapters/quizzes/files}
+\input{chapters/quizzes/shell_and_bash}
+\input{chapters/quizzes/users}
+\input{chapters/quizzes/processes}
+\input{chapters/quizzes/package_managers}
+\input{chapters/quizzes/file_systems}
+\input{chapters/quizzes/tools}
+\input{chapters/quizzes/containers_and_virtualization}
+\chapter{Quiz Answers}\label{app:answers}
+\input{chapters/quizzes/answers}
+\input{chapters/appendix/mastery_gates}
+\input{chapters/appendix/paper_k6_short}
+\input{chapters/appendix/paper_linuxai_short}
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
