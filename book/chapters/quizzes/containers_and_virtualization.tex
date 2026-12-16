@@ -1,0 +1,312 @@
+\section{Containers and Virtual Machines Quiz}\label{quiz:containers_and_virtualization}
+Check your understanding of container isolation, Docker images, Dockerfiles, volumes, networking and \texttt{docker\ run}, and of hypervisors, KVM, QEMU and libvirt.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item On a Linux host running Docker Engine with kernel \texttt{6.17.0-20-generic}, what does this command print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The default kernel version of Ubuntu 24.04, which ships inside the image
+  \item An error, because a container has no kernel of its own to report
+  \item \texttt{6.17.0-20-generic}, the host\textquotesingle s kernel version
+  \item The kernel version of a small VM that Docker Engine starts for containers
+\end{enumerate}
+\item Which kernel mechanism enforces the limits set by \texttt{docker\ run\ -\/-memory\ 64m\ -\/-cpus\ 1.5}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Control groups (cgroups)
+  \item Namespaces
+  \item Seccomp filters
+  \item Linux capabilities
+\end{enumerate}
+\item What does the \texttt{PID} column show for the \texttt{ps} process in the output of this command?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{1}, because \texttt{ps} is the first process in a new PID namespace
+  \item The same PID that the host\textquotesingle s \texttt{ps} would show for it
+  \item \texttt{0}, because PID 0 is reserved for the container\textquotesingle s init
+  \item Nothing, because \texttt{ps} cannot read \texttt{/proc} inside a container
+\end{enumerate}
+\item Which namespace lets a container have its own hostname, separate from the host\textquotesingle s?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{uts}
+  \item \texttt{ipc}
+  \item \texttt{mnt}
+  \item \texttt{user}
+\end{enumerate}
+\item You must test a kernel module against a kernel version different from the one your server runs. Which environment fits?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item A Docker container built from an image of the target distribution
+  \item A virtual machine that boots the target kernel
+  \item A Podman container in rootless mode
+  \item A container started with \texttt{-\/-network\ none} for isolation
+\end{enumerate}
+\item Why is a virtual machine usually considered a stronger security boundary than a container?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Containers cannot use cgroups, so one container can exhaust host memory
+  \item VM disk images are encrypted, but container images are stored in plain text
+  \item Containers always run as root, but VM processes never do
+  \item Each VM has its own kernel, while all containers share the host kernel
+\end{enumerate}
+\item What is the relationship between a Docker image and a container?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item An image is a read-only stack of layers; a container adds a writable layer and runtime state
+  \item An image is a running container that has been paused and saved
+  \item A container is a compressed copy of an image that is unpacked when it starts
+  \item An image holds the kernel, while a container holds the application files
+\end{enumerate}
+\item You run the commands below. What does the second command print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{data}
+  \item An empty line
+  \item \texttt{cat:\ can\textquotesingle{}t\ open\ \textquotesingle{}/keep.txt\textquotesingle{}:\ No\ such\ file\ or\ directory}
+  \item An error saying the name \texttt{w} is already in use
+\end{enumerate}
+\item In \texttt{docker\ diff} output, what do the letters \texttt{A}, \texttt{C} and \texttt{D} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Archived, Cached and Detached files in the image
+  \item Added, Changed and Deleted paths in the container\textquotesingle s writable layer
+  \item Paths from the Application, Config and Data volumes
+  \item Files that are Accessible, Corrupted or Dangling
+\end{enumerate}
+\item You build this Dockerfile. Which instructions add a filesystem layer on top of the \texttt{alpine} base layers?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item All six instructions
+  \item Only \texttt{RUN}
+  \item \texttt{FROM}, \texttt{ENV} and \texttt{CMD}
+  \item \texttt{COPY} and \texttt{RUN}
+\end{enumerate}
+\item A Dockerfile has \texttt{RUN\ head\ -c\ 50000000\ /dev/urandom\ \textgreater{}\ /big.bin} followed by \texttt{RUN\ rm\ /big.bin}. How big is the resulting image compared with the base?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item About 50 MB larger, because the first layer still contains the file
+  \item About the same, because the second step deletes the file
+  \item About 100 MB larger, because the delete step copies the file again
+  \item The build fails, because a later step cannot delete a file from an earlier one
+\end{enumerate}
+\item With this Dockerfile, you edit only \texttt{app.py} and rebuild. Which steps run again instead of coming from the cache?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Every step, because the build context changed
+  \item Only \texttt{RUN\ pip\ install}, because it is the slowest step
+  \item \texttt{COPY\ .\ .} and the steps after it
+  \item No steps, because \texttt{CMD} is the only one that uses \texttt{app.py}
+\end{enumerate}
+\item Why do Dockerfile best practices say to write \texttt{RUN\ apt-get\ update\ \&\&\ apt-get\ install\ -y\ curl} as one instruction rather than two?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Two \texttt{RUN} instructions in a row are a syntax error
+  \item \texttt{apt-get\ install} cannot run unless it is chained with \texttt{\&\&}
+  \item A single instruction makes \texttt{apt-get} download packages in parallel
+  \item A cached \texttt{apt-get\ update} layer could be reused with an edited install line, giving stale package lists
+\end{enumerate}
+\item An image has the instructions below. What does \texttt{docker\ run\ -\/-rm\ img\ there} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{hi\ there}
+  \item \texttt{hi\ world}
+  \item \texttt{hi\ world\ there}
+  \item \texttt{there}
+\end{enumerate}
+\item An image uses the shell form \texttt{ENTRYPOINT\ echo\ hi} together with \texttt{CMD\ {[}"world"{]}}. What does \texttt{docker\ run\ -\/-rm\ img\ there} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{hi\ there}
+  \item \texttt{hi\ world}
+  \item \texttt{hi}
+  \item An error, because shell form and exec form cannot be mixed
+\end{enumerate}
+\item The build context contains \texttt{arch.tar.gz}. What ends up in the image after these two instructions?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Both directories contain the unpacked files from the archive
+  \item Both directories contain the file \texttt{arch.tar.gz}
+  \item \texttt{/added/} contains \texttt{arch.tar.gz} and \texttt{/copied/} contains the unpacked files
+  \item \texttt{/added/} contains the unpacked files and \texttt{/copied/} contains \texttt{arch.tar.gz}
+\end{enumerate}
+\item What is the main benefit of the multi-stage build below?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The final image contains the binary but not the Go toolchain or the source code
+  \item The two stages are built in parallel on two different hosts
+  \item The final image runs the Go compiler at start-up to rebuild the binary
+  \item The \texttt{builder} stage becomes a shared base layer of the final image
+\end{enumerate}
+\item A project has a \texttt{.dockerignore} file containing \texttt{.env}, and the Dockerfile uses \texttt{COPY\ .\ /src/}. What happens to \texttt{.env}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It is copied but made read-only
+  \item It is not sent to the build context, so it never reaches the image
+  \item It is copied, and only \texttt{docker\ push} leaves it out
+  \item The build fails because an ignored file is matched by \texttt{COPY}
+\end{enumerate}
+\item \texttt{/etc/apk} in the \texttt{alpine} image contains files. What do the two commands list?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Both list nothing, because a mount hides the image\textquotesingle s directory
+  \item Both list the image\textquotesingle s files, because mounts are layered under the image
+  \item The first lists nothing; the second lists the image\textquotesingle s files
+  \item The first lists the image\textquotesingle s files; the second lists nothing
+\end{enumerate}
+\item You run \texttt{docker\ run\ -v\ /srv/missing:/data\ alpine\ true} and \texttt{/srv/missing} does not exist on the host. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Docker refuses to start the container because the source is missing
+  \item Docker creates a named volume called \texttt{missing}
+  \item Docker creates \texttt{/srv/missing} on the host, owned by root, and mounts it
+  \item The mount is skipped and \texttt{/data} is an ordinary directory in the container
+\end{enumerate}
+\item A PostgreSQL container was started with \texttt{-v\ pgdata:/var/lib/postgresql/data}. You run \texttt{docker\ rm\ -f} on it and start a new container with the same \texttt{-v} option. What happens to the database files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are lost, because removing a container deletes its volumes
+  \item They are still there, because named volumes outlive containers
+  \item They are restored from the image\textquotesingle s original data directory
+  \item They survive only if the container was stopped before removal
+\end{enumerate}
+\item What happens when a process in a container tries to write to a mount created with \texttt{-v\ pgdata:/data:ro}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The write succeeds, but it goes to the container\textquotesingle s writable layer
+  \item The write succeeds, and Docker discards the change when the container stops
+  \item The container is stopped with exit code 137
+  \item The write fails with \texttt{Read-only\ file\ system}
+\end{enumerate}
+\item You start \texttt{docker\ run\ -d\ -p\ 8080:80\ nginx}. How do you reach the web server from the host?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{http://localhost:80}, because \texttt{-p} maps the container port onto the same host port
+  \item \texttt{http://localhost:8080}, because the format is \texttt{HOST\_PORT:CONTAINER\_PORT}
+  \item \texttt{http://localhost:8080}, but only from inside another container
+  \item Only at the container\textquotesingle s private IP address on port 8080
+\end{enumerate}
+\item An image\textquotesingle s Dockerfile has \texttt{EXPOSE\ 8000}. You start it with \texttt{docker\ run\ -d\ -\/-name\ web\ img}. What does \texttt{docker\ port\ web} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Nothing, because \texttt{EXPOSE} alone does not publish a port
+  \item \texttt{8000/tcp\ -\textgreater{}\ 0.0.0.0:8000}
+  \item \texttt{8000/tcp\ -\textgreater{}\ 0.0.0.0:32768}
+  \item An error, because exposed ports must be published
+\end{enumerate}
+\item A container is started with \texttt{-p\ 127.0.0.1:18080:8000}. Who can connect to host port 18080?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Any machine on the network, because Docker ignores the address
+  \item Only other containers on the default bridge
+  \item Only clients on the host itself, through the loopback address
+  \item Nobody, because a published port must be 1024 or higher on both sides
+\end{enumerate}
+\item Two containers, \texttt{app} and \texttt{db}, are started on the default bridge network. Inside \texttt{app}, \texttt{ping\ db} fails with \texttt{bad\ address\ \textquotesingle{}db\textquotesingle{}}. What fixes it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Publish a port on \texttt{db} with \texttt{-p}
+  \item Run both containers on a user-defined network created with \texttt{docker\ network\ create}
+  \item Start \texttt{app} with \texttt{-\/-network\ none}
+  \item Add \texttt{EXPOSE} to the \texttt{db} image
+\end{enumerate}
+\item What does Docker do with \texttt{-p\ 8080:80} when the container also uses \texttt{-\/-network\ host}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It maps port 80 to 8080 using NAT, as usual
+  \item It fails to start the container
+  \item It assigns a random port, as with \texttt{-P}
+  \item It discards the published port and prints a warning
+\end{enumerate}
+\item What network interfaces does a container started with \texttt{-\/-network\ none} have?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item None at all, not even loopback
+  \item Only the loopback interface \texttt{lo}
+  \item \texttt{lo} and an \texttt{eth0} with no default route
+  \item The same interfaces as the host
+\end{enumerate}
+\item What is the difference between \texttt{docker\ run} and \texttt{docker\ exec}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{docker\ run} attaches to a running container; \texttt{docker\ exec} creates a new one
+  \item \texttt{docker\ exec} restarts a stopped container; \texttt{docker\ run} only works on images
+  \item They are aliases; \texttt{exec} is kept for backward compatibility
+  \item \texttt{docker\ run} creates a new container from an image; \texttt{docker\ exec} runs an extra command in a running container
+\end{enumerate}
+\item A container started with \texttt{-\/-memory\ 32m\ -\/-memory-swap\ 32m} tries to allocate 200 MB. What do \texttt{docker\ inspect\ -f\ \textquotesingle{}\{\{.State.ExitCode\}\}\ \{\{.State.OOMKilled\}\}\textquotesingle{}} and the exit status show?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{1\ false}, because \texttt{malloc} returns an error
+  \item \texttt{137\ true}, because the kernel OOM killer sent \texttt{SIGKILL}
+  \item \texttt{143\ true}, because Docker sent \texttt{SIGTERM}
+  \item \texttt{0\ false}, because the excess memory goes to swap
+\end{enumerate}
+\item \texttt{docker\ stop\ web} takes ten seconds and the container exits with code 137. The main process is a Python server running as PID 1. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item PID 1 in a PID namespace ignores \texttt{SIGTERM} unless it installs a handler, so Docker sends \texttt{SIGKILL} after the 10 s timeout
+  \item Python flushes its buffers for 10 s before it exits
+  \item \texttt{docker\ stop} always waits 10 s and then sends \texttt{SIGKILL}
+  \item The container\textquotesingle s cgroup blocks all signals until the timeout ends
+\end{enumerate}
+\item What does the last line print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{0}, because the container was created and removed successfully
+  \item \texttt{1}, because any failure inside a container becomes 1
+  \item \texttt{3}, because \texttt{docker\ run} returns the container\textquotesingle s exit status
+  \item \texttt{125}, because the container command failed
+\end{enumerate}
+\item Which hypervisor is a Type 2 (hosted) hypervisor?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item VMware ESXi
+  \item Microsoft Hyper-V
+  \item Xen
+  \item Oracle VirtualBox
+\end{enumerate}
+\item What distinguishes paravirtualization from full virtualization?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Paravirtualization emulates every hardware device in software
+  \item The guest is modified or uses special drivers to call the hypervisor directly
+  \item Paravirtualization can only run one guest per host
+  \item Full virtualization requires a modified guest kernel
+\end{enumerate}
+\item Which \texttt{/proc/cpuinfo} flags show that an x86 CPU has hardware virtualization extensions?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ht} or \texttt{lm}
+  \item \texttt{aes} or \texttt{avx}
+  \item \texttt{vmx} (Intel VT-x) or \texttt{svm} (AMD-V)
+  \item \texttt{hypervisor} or \texttt{vme}
+\end{enumerate}
+\item How do KVM and QEMU divide the work of running a VM on Linux?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item KVM is a user-space emulator; QEMU is the kernel module that runs guest code
+  \item KVM and QEMU are two names for the same program
+  \item KVM kernel modules use the CPU\textquotesingle s virtualization extensions via \texttt{/dev/kvm}; QEMU in user space emulates the devices and manages the VM
+  \item QEMU runs Linux guests and KVM runs Windows guests
+\end{enumerate}
+\item What happens if you start a QEMU x86-64 VM on a host where KVM is unavailable (for example, no \texttt{/dev/kvm})?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item QEMU refuses to run any x86 guest
+  \item The VM runs at the same speed through paravirtualization
+  \item QEMU switches to running the guest as a container
+  \item QEMU can fall back to TCG software emulation, which works but is much slower
+\end{enumerate}
+\item \texttt{virsh\ list} shows no VMs, but you know a VM called \texttt{web} exists. What is the likely reason?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{virsh\ list} shows only running domains; \texttt{web} is shut off, so use \texttt{virsh\ list\ -\/-all}
+  \item \texttt{web} was deleted when it was shut down
+  \item \texttt{virsh\ list} shows only VMs created in the current shell session
+  \item The VM is listed only by \texttt{virsh\ dominfo\ -\/-all}
+\end{enumerate}
+\item What is the difference between \texttt{virsh\ shutdown\ web} and \texttt{virsh\ destroy\ web}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{shutdown} deletes the VM; \texttt{destroy} only stops it
+  \item \texttt{destroy} deletes the VM\textquotesingle s disk images; \texttt{shutdown} keeps them
+  \item \texttt{shutdown} asks the guest OS to shut down cleanly; \texttt{destroy} stops it at once, like pulling the power cord
+  \item They are identical, but \texttt{destroy} needs root
+\end{enumerate}
+\item What does \texttt{virsh\ undefine\ web} do to a shut-off VM?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Shuts the VM down and keeps it registered
+  \item Removes the VM\textquotesingle s libvirt definition but, by default, leaves its disk images in place
+  \item Deletes the VM\textquotesingle s definition and all its disk images
+  \item Resets the VM\textquotesingle s configuration to its defaults
+\end{enumerate}
+\item You run \texttt{virsh\ setmem\ web\ 4G\ -\/-config} while \texttt{web} is running. When does the change take effect?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Immediately, without changing the stored configuration
+  \item Immediately, and it is also saved for the next boot
+  \item At the next boot of the VM, because \texttt{-\/-config} changes the persistent configuration
+  \item Never, because memory can only be changed with \texttt{virsh\ edit}
+\end{enumerate}
+\item A VM uses NAT networking. It can browse the internet, but a laptop on the LAN cannot connect to the VM\textquotesingle s web server. What is the usual fix?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Switch the VM to host-only networking
+  \item Switch the VM to internal networking
+  \item Give the VM a second NAT adapter
+  \item Add a port-forwarding rule on the host, or use bridged networking
+\end{enumerate}
+\item Inside a VM, \texttt{top} shows a high \texttt{st} value. What does it mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The VM\textquotesingle s virtual CPUs were ready to run but the hypervisor was running something else
+  \item The VM\textquotesingle s disks are stalled waiting for storage
+  \item The kernel is starting processes faster than they can be scheduled
+  \item Processes in the VM are stopped with \texttt{SIGSTOP}
+\end{enumerate}
+\item What is a key difference between Podman and Docker?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Podman uses its own image format that Docker cannot run
+  \item Podman runs without a central daemon and supports rootless containers
+  \item Podman can only run on Fedora and RHEL
+  \item Podman containers run in lightweight VMs instead of namespaces
+\end{enumerate}
+\end{enumerate}

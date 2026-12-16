@@ -1,0 +1,508 @@
+\section{Command-Line Tools Quiz}\label{quiz:tools}
+Check your understanding of text-processing filters, redirection, searching, batch commands, archiving and scheduling. Unless a question says otherwise, assume GNU tools and Bash on Ubuntu.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which command finds lines containing \texttt{error}, \texttt{Error} or \texttt{ERROR} in \texttt{app.log}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -r\ error\ app.log}
+  \item \texttt{grep\ -v\ error\ app.log}
+  \item \texttt{grep\ -w\ error\ app.log}
+  \item \texttt{grep\ -i\ error\ app.log}
+\end{enumerate}
+\item \texttt{app.log} has 3 lines, one of which contains \texttt{error} twice. What does \texttt{grep\ -c\ error\ app.log} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{3}
+  \item \texttt{2}
+  \item \texttt{1}
+  \item \texttt{0}
+\end{enumerate}
+\item What does \texttt{grep\ -o} change about the output?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It prints only the matched part of each line, one match per line
+  \item It prints only the names of matching files
+  \item It prints only the number of matching lines
+  \item It prints only lines that do not match
+\end{enumerate}
+\item Which command shows the active lines of \texttt{sshd\_config}, dropping both comment lines and empty lines?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ \textquotesingle{}\^{}\#\textquotesingle{}\ /etc/ssh/sshd\_config}
+  \item \texttt{grep\ -v\ \textquotesingle{}\#\textbar{}\$\textquotesingle{}\ /etc/ssh/sshd\_config}
+  \item \texttt{grep\ -Ev\ \textquotesingle{}\^{}(\#\textbar{}\$)\textquotesingle{}\ /etc/ssh/sshd\_config}
+  \item \texttt{grep\ -E\ \textquotesingle{}\^{}(\#\textbar{}\$)\textquotesingle{}\ /etc/ssh/sshd\_config}
+\end{enumerate}
+\item Which command lists the files under \texttt{src/} that contain \texttt{main(}, printing only their names?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -c\ "main("\ src/*}
+  \item \texttt{grep\ -rlF\ "main("\ src/}
+  \item \texttt{grep\ -rn\ "main("\ src/}
+  \item \texttt{grep\ -rL\ "main("\ src/}
+\end{enumerate}
+\item Given these lines, which command matches \texttt{foo} and \texttt{bar\ foo} but not \texttt{foobar}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -x\ foo}
+  \item \texttt{grep\ -F\ foo}
+  \item \texttt{grep\ -w\ foo}
+  \item \texttt{grep\ -i\ foo}
+\end{enumerate}
+\item What does \texttt{grep\ \textquotesingle{}{[}\^{}0-9{]}\textquotesingle{}\ data.txt} print for the lines below?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{12345} only
+  \item \texttt{no\_digits\_here} only
+  \item \texttt{12345}, \texttt{hello123} and \texttt{no\_digits\_here}
+  \item \texttt{hello123} and \texttt{no\_digits\_here}
+\end{enumerate}
+\item Why does \texttt{grep\ \textquotesingle{}abc\textbar{}def\textquotesingle{}\ file.txt} find nothing, while \texttt{grep\ -E\ \textquotesingle{}abc\textbar{}def\textquotesingle{}\ file.txt} finds both words?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item In basic regex \texttt{\textbar{}} is a literal character; \texttt{-E} turns on extended syntax
+  \item Basic grep needs the pattern in double quotes to read \texttt{\textbar{}}
+  \item \texttt{-E} makes the search case-insensitive, so it finds more lines
+  \item Basic grep stops reading the file after the first match
+\end{enumerate}
+\item Which command searches for the literal string \texttt{1.2.3.4}, so that \texttt{.} does not match any character?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -E\ \textquotesingle{}1.2.3.4\textquotesingle{}\ hosts.txt}
+  \item \texttt{grep\ -F\ \textquotesingle{}1.2.3.4\textquotesingle{}\ hosts.txt}
+  \item \texttt{grep\ -w\ \textquotesingle{}1.2.3.4\textquotesingle{}\ hosts.txt}
+  \item \texttt{grep\ -P\ \textquotesingle{}1.2.3.4\textquotesingle{}\ hosts.txt}
+\end{enumerate}
+\item Which command shows each line containing \texttt{panic} along with the 3 lines that follow it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -A\ 3\ panic\ kern.log}
+  \item \texttt{grep\ -B\ 3\ panic\ kern.log}
+  \item \texttt{grep\ -C\ 3\ panic\ kern.log}
+  \item \texttt{grep\ -n\ 3\ panic\ kern.log}
+\end{enumerate}
+\item Which command searches the contents of every \texttt{*.conf} file anywhere under \texttt{/etc} for \texttt{Listen}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ -r\ Listen\ /etc\ -\/-exclude=\textquotesingle{}*.conf\textquotesingle{}}
+  \item \texttt{grep\ -r\ Listen\ /etc/*.conf}
+  \item \texttt{find\ /etc\ -name\ \textquotesingle{}*.conf\textquotesingle{}\ \textbar{}\ grep\ Listen}
+  \item \texttt{grep\ -r\ Listen\ /etc\ -\/-include=\textquotesingle{}*.conf\textquotesingle{}}
+\end{enumerate}
+\item What does \texttt{sed\ \textquotesingle{}s/foo/bar/\textquotesingle{}\ input.txt} do to the line \texttt{foo\ foo\ foo}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Changes it to \texttt{bar\ bar\ bar}
+  \item Changes it to \texttt{foo\ foo\ bar}
+  \item Changes it to \texttt{bar\ foo\ foo}
+  \item Leaves it unchanged unless \texttt{-i} is given
+\end{enumerate}
+\item What does \texttt{echo\ \textquotesingle{}concatenate\ cat\textquotesingle{}\ \textbar{}\ sed\ \textquotesingle{}s/cat/dog/g\textquotesingle{}} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{concatenate\ dog}
+  \item \texttt{condogenate\ cat}
+  \item \texttt{dog\ dog}
+  \item \texttt{condogenate\ dog}
+\end{enumerate}
+\item Which command replaces \texttt{/usr/local} with \texttt{/opt/tools} on every line of \texttt{paths.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ \textquotesingle{}s//usr/local//opt/tools/g\textquotesingle{}\ paths.txt}
+  \item \texttt{sed\ \textquotesingle{}s/\textbackslash{}/usr\textbackslash{}/local/\textbackslash{}/opt\textbackslash{}/tools\textquotesingle{}\ paths.txt}
+  \item \texttt{sed\ \textquotesingle{}s\textbar{}/usr/local\textbar{}/opt/tools\textbar{}g\textquotesingle{}\ paths.txt}
+  \item \texttt{sed\ \textquotesingle{}y\textbar{}/usr/local\textbar{}/opt/tools\textbar{}\textquotesingle{}\ paths.txt}
+\end{enumerate}
+\item Which command deletes every line containing \texttt{DEBUG} from \texttt{app.log} in place, keeping a backup as \texttt{app.log.bak}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ -i.bak\ \textquotesingle{}/DEBUG/d\textquotesingle{}\ app.log}
+  \item \texttt{sed\ \textquotesingle{}/DEBUG/d\textquotesingle{}\ app.log\ \textgreater{}\ app.log}
+  \item \texttt{sed\ -n\ \textquotesingle{}/DEBUG/d\textquotesingle{}\ app.log.bak}
+  \item \texttt{sed\ -i\ \textquotesingle{}/DEBUG/p\textquotesingle{}\ app.log.bak}
+\end{enumerate}
+\item Which command prints only the lines from \texttt{START} to \texttt{END}, inclusive?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ \textquotesingle{}/START/,/END/p\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ -n\ \textquotesingle{}/START/,/END/p\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ -n\ \textquotesingle{}/START/,/END/d\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ -n\ \textquotesingle{}/START/p;/END/p\textquotesingle{}\ file.txt}
+\end{enumerate}
+\item Which command deletes all empty lines from \texttt{file.txt}, printing the result?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ \textquotesingle{}s/\^{}\$//\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ -n\ \textquotesingle{}/\^{}\$/p\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ \textquotesingle{}/\^{}\$/d\textquotesingle{}\ file.txt}
+  \item \texttt{sed\ \textquotesingle{}/\$/d\textquotesingle{}\ file.txt}
+\end{enumerate}
+\item With GNU \texttt{sed}, which command inserts a line \texttt{\#\ generated} before the first line of \texttt{config.ini}, writing the result to stdout?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ \textquotesingle{}1i\textbackslash{}\#\ generated\textquotesingle{}\ config.ini}
+  \item \texttt{sed\ \textquotesingle{}1a\textbackslash{}\#\ generated\textquotesingle{}\ config.ini}
+  \item \texttt{sed\ \textquotesingle{}\$i\textbackslash{}\#\ generated\textquotesingle{}\ config.ini}
+  \item \texttt{sed\ \textquotesingle{}1c\textbackslash{}\#\ generated\textquotesingle{}\ config.ini}
+\end{enumerate}
+\item What does this \texttt{sed} command with capture groups print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{user=alice}
+  \item \texttt{alice=user}
+  \item \texttt{\textbackslash{}2=\textbackslash{}1}
+  \item \texttt{=alice\ user}
+\end{enumerate}
+\item Which command removes the third character from every line?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sed\ \textquotesingle{}s/.//3g\textquotesingle{}}
+  \item \texttt{sed\ \textquotesingle{}s/\^{}.\{3\}//\textquotesingle{}}
+  \item \texttt{sed\ \textquotesingle{}y/3//\textquotesingle{}}
+  \item \texttt{sed\ -E\ \textquotesingle{}s/\^{}(..)./\textbackslash{}1/\textquotesingle{}}
+\end{enumerate}
+\item Which \texttt{awk} command prints the username (field 1) and UID (field 3) from \texttt{/etc/passwd}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -F:\ \textquotesingle{}print\ \$1\ \$3\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -F:\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -v\ FS=,\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}\ /etc/passwd}
+\end{enumerate}
+\item What does \texttt{awk\ \textquotesingle{}\{\ print\ NF,\ \$NF\ \}\textquotesingle{}} print for the line \texttt{a\ b\ c\ d}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{1\ a}
+  \item \texttt{4\ 4}
+  \item \texttt{d\ 4}
+  \item \texttt{4\ d}
+\end{enumerate}
+\item Which command prints the total of the numbers in column 2 of \texttt{sales.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ \textquotesingle{}\{s\ +=\ \$2\}\ END\ \{print\ s\}\textquotesingle{}\ sales.txt}
+  \item \texttt{awk\ \textquotesingle{}\{print\ sum\ +=\ \$2\}\textquotesingle{}\ sales.txt}
+  \item \texttt{awk\ \textquotesingle{}BEGIN\ \{print\ s\ +=\ \$2\}\textquotesingle{}\ sales.txt}
+  \item \texttt{awk\ \textquotesingle{}\{s\ =\ \$2\}\ END\ \{print\ s\}\textquotesingle{}\ sales.txt}
+\end{enumerate}
+\item Which command prints the names of users whose UID is 1000 or higher?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ -F:\ \textquotesingle{}\$3\ \textgreater{}\ 1000\ \{print\ \$1\}\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -F:\ \textquotesingle{}\$3\ \textgreater{}=\ 1000\ \{print\ \$1\}\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -F:\ \textquotesingle{}\{if\ \$3\ \textgreater{}=\ 1000\ print\ \$1\}\textquotesingle{}\ /etc/passwd}
+  \item \texttt{awk\ -F:\ \textquotesingle{}/1000/\ \{print\ \$1\}\textquotesingle{}\ /etc/passwd}
+\end{enumerate}
+\item The shell variable \texttt{limit} holds a number. Which command prints field 1 of every line whose field 3 is greater than it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ \textquotesingle{}\$3\ \textgreater{}\ \$limit\ \{print\ \$1\}\textquotesingle{}\ data.txt}
+  \item \texttt{awk\ -v\ min="\$limit"\ \textquotesingle{}\$3\ \textgreater{}\ min\ \{print\ \$1\}\textquotesingle{}\ data.txt}
+  \item \texttt{awk\ \textquotesingle{}\$3\ \textgreater{}\ "\$limit"\ \{print\ \$1\}\textquotesingle{}\ data.txt}
+  \item \texttt{awk\ -F\ "\$limit"\ \textquotesingle{}\$3\ \textgreater{}\ min\ \{print\ \$1\}\textquotesingle{}\ data.txt}
+\end{enumerate}
+\item Which command prints \texttt{x,z} for the input \texttt{x:y:z}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ -F,\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}}
+  \item \texttt{awk\ -F:\ -v\ RS=,\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}}
+  \item \texttt{awk\ -F:\ \textquotesingle{}\{print\ \$1\ \$3\}\textquotesingle{}}
+  \item \texttt{awk\ -F:\ -v\ OFS=,\ \textquotesingle{}\{print\ \$1,\ \$3\}\textquotesingle{}}
+\end{enumerate}
+\item What does this command print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{a} and \texttt{b} on separate lines
+  \item \texttt{a\ b}
+  \item \texttt{ab}, with no newline at the end
+  \item \texttt{\%s\%s}
+\end{enumerate}
+\item Which command counts how often each value in column 1 of \texttt{access.log} appears?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{awk\ \textquotesingle{}\{c{[}\$1{]}++\}\ END\ \{for\ (k\ in\ c)\ print\ k,\ c{[}k{]}\}\textquotesingle{}\ access.log}
+  \item \texttt{awk\ \textquotesingle{}\{print\ \$1,\ NR\}\textquotesingle{}\ access.log}
+  \item \texttt{awk\ \textquotesingle{}END\ \{print\ \$1,\ NF\}\textquotesingle{}\ access.log}
+  \item \texttt{awk\ \textquotesingle{}\{c++\}\ END\ \{print\ \$1,\ c\}\textquotesingle{}\ access.log}
+\end{enumerate}
+\item What does \texttt{sort\ numbers.txt} output for lines \texttt{10}, \texttt{9} and \texttt{100}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{9}, \texttt{10}, \texttt{100}
+  \item \texttt{100}, \texttt{10}, \texttt{9}
+  \item \texttt{9}, \texttt{100}, \texttt{10}
+  \item \texttt{10}, \texttt{100}, \texttt{9}
+\end{enumerate}
+\item Which command sorts \texttt{scores.txt} numerically by its second column, highest first?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sort\ -k2\ -nr\ scores.txt}
+  \item \texttt{sort\ -k2\ scores.txt}
+  \item \texttt{sort\ -n\ scores.txt\ -r\ 2}
+  \item \texttt{sort\ -t2\ -n\ scores.txt}
+\end{enumerate}
+\item Why does \texttt{uniq} usually appear after \texttt{sort} in a pipeline?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{uniq} only works on numeric data
+  \item \texttt{uniq} reverses the order of its input
+  \item \texttt{uniq} removes only adjacent duplicate lines
+  \item \texttt{sort} adds the line numbers that \texttt{uniq} needs
+\end{enumerate}
+\item Which pipeline lists the most frequent lines in \texttt{ips.txt} first, each with its count?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{uniq\ -c\ ips.txt\ \textbar{}\ sort\ -n}
+  \item \texttt{sort\ ips.txt\ \textbar{}\ uniq\ -c\ \textbar{}\ sort\ -rn}
+  \item \texttt{sort\ -u\ ips.txt\ \textbar{}\ uniq\ -c}
+  \item \texttt{sort\ ips.txt\ \textbar{}\ uniq\ -d\ \textbar{}\ sort\ -r}
+\end{enumerate}
+\item Which command prints the usernames (the first colon-separated field) from \texttt{/etc/passwd}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cut\ -c1\ /etc/passwd}
+  \item \texttt{cut\ -d:\ -f1\ /etc/passwd}
+  \item \texttt{cut\ -f1\ /etc/passwd}
+  \item \texttt{cut\ -d\textquotesingle{}\ \textquotesingle{}\ -f1\ /etc/passwd}
+\end{enumerate}
+\item Which command turns \texttt{hello\ world} into \texttt{HELLO\ WORLD}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{echo\ \textquotesingle{}hello\ world\textquotesingle{}\ \textbar{}\ tr\ \textquotesingle{}A-Z\textquotesingle{}\ \textquotesingle{}a-z\textquotesingle{}}
+  \item \texttt{echo\ \textquotesingle{}hello\ world\textquotesingle{}\ \textbar{}\ tr\ -d\ \textquotesingle{}{[}:lower:{]}\textquotesingle{}}
+  \item \texttt{echo\ \textquotesingle{}hello\ world\textquotesingle{}\ \textbar{}\ tr\ \textquotesingle{}{[}:lower:{]}\textquotesingle{}\ \textquotesingle{}{[}:upper:{]}\textquotesingle{}}
+  \item \texttt{echo\ \textquotesingle{}hello\ world\textquotesingle{}\ \textbar{}\ tr\ -s\ \textquotesingle{}{[}:lower:{]}\textquotesingle{}}
+\end{enumerate}
+\item What does \texttt{echo\ \textquotesingle{}a1b2c3\textquotesingle{}\ \textbar{}\ tr\ -d\ \textquotesingle{}0-9\textquotesingle{}} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{abc}
+  \item \texttt{123}
+  \item \texttt{a1b2c3}
+  \item \texttt{a\ b\ c}
+\end{enumerate}
+\item What does this command print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{2}
+  \item \texttt{0}
+  \item \texttt{12}
+  \item \texttt{1}
+\end{enumerate}
+\item What ends up in \texttt{out.txt} after you run this command?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Both the listing of \texttt{.} and the error message
+  \item Only the listing of \texttt{.}; the error still appears on the terminal
+  \item Only the error message
+  \item Nothing, because the two redirections cancel out
+\end{enumerate}
+\item What does this script print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{Hello\ World}
+  \item \texttt{Hello\ } followed by an empty value
+  \item Nothing; \texttt{cat} waits for keyboard input
+  \item \texttt{Hello\ \$name}
+\end{enumerate}
+\item Which Bash command compares the sorted contents of \texttt{a.txt} and \texttt{b.txt} without creating temporary files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{diff\ \$(sort\ a.txt)\ \$(sort\ b.txt)}
+  \item \texttt{sort\ a.txt\ \textbar{}\ diff\ b.txt}
+  \item \texttt{diff\ \textless{}(sort\ a.txt)\ \textless{}(sort\ b.txt)}
+  \item \texttt{diff\ \textless{}\ sort\ a.txt\ \textless{}\ sort\ b.txt}
+\end{enumerate}
+\item Which command finds regular files larger than 100 MiB under the current directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ .\ -type\ f\ -size\ +100M}
+  \item \texttt{find\ .\ -type\ f\ -size\ 100M}
+  \item \texttt{find\ .\ -type\ f\ -size\ -100M}
+  \item \texttt{find\ .\ -type\ f\ -bigger\ 100M}
+\end{enumerate}
+\item A directory holds three files of 0 bytes, 100 bytes and 500 KiB. Which of them does GNU \texttt{find\ .\ -type\ f\ -size\ -1M} list?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item All three files
+  \item The 100-byte and 500 KiB files
+  \item None of them
+  \item Only the 0-byte file
+\end{enumerate}
+\item The current directory contains \texttt{a.log}, and \texttt{sub/} contains \texttt{a.log} and \texttt{b.log}. What does \texttt{find\ .\ -name\ *.log} (unquoted) print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{./a.log} and \texttt{./sub/a.log}
+  \item All three \texttt{.log} files
+  \item Only \texttt{./a.log}
+  \item An error saying paths must precede the expression
+\end{enumerate}
+\item Which command finds files under \texttt{/home} that are not owned by \texttt{guest}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ /home\ -user\ guest}
+  \item \texttt{find\ /home\ !\ -user\ guest}
+  \item \texttt{find\ /home\ -user\ !guest}
+  \item \texttt{find\ /home\ -not\ guest}
+\end{enumerate}
+\item What is the difference between \texttt{-exec\ rm\ -\/-\ \{\}\ \textbackslash{};} and \texttt{-exec\ rm\ -\/-\ \{\}\ +} in \texttt{find}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{\textbackslash{};} deletes directories and \texttt{+} deletes only files
+  \item \texttt{+} asks before each deletion, while \texttt{\textbackslash{};} does not
+  \item \texttt{\textbackslash{};} runs \texttt{rm} once per file, while \texttt{+} passes many files to each \texttt{rm}
+  \item \texttt{\textbackslash{};} is for GNU \texttt{find} only, while \texttt{+} works everywhere
+\end{enumerate}
+\item Which \texttt{find} action asks for confirmation before running the command on each match?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-exec\ rm\ \{\}\ \textbackslash{};}
+  \item \texttt{-delete}
+  \item \texttt{-print0}
+  \item \texttt{-ok\ rm\ \{\}\ \textbackslash{};}
+\end{enumerate}
+\item Which command uses the \texttt{locate} database to find paths containing \texttt{readme}, whether written \texttt{README}, \texttt{Readme} or \texttt{readme}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{locate\ readme}
+  \item \texttt{locate\ -i\ readme}
+  \item \texttt{locate\ -b\ readme}
+  \item \texttt{locate\ -c\ readme}
+\end{enumerate}
+\item In Bash on Ubuntu, \texttt{which\ ls} prints \texttt{/usr/bin/ls}, but typing \texttt{ls} runs \texttt{ls\ -\/-color=auto}. Which command shows the alias as well as the files on \texttt{PATH}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{which\ -a\ ls}
+  \item \texttt{locate\ ls}
+  \item \texttt{type\ -a\ ls}
+  \item \texttt{whereis\ -b\ ls}
+\end{enumerate}
+\item What does this \texttt{xargs\ -n\ 2} pipeline print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{one\ two}, \texttt{three\ four}, then \texttt{five} on separate lines
+  \item \texttt{one\ two\ three\ four\ five} on one line
+  \item Each word on its own line
+  \item \texttt{one\ two} only
+\end{enumerate}
+\item Why does \texttt{printf\ \textquotesingle{}\%s\textbackslash{}n\textquotesingle{}\ a.tmp\ b.tmp\ \textbar{}\ rm} fail with \texttt{rm:\ missing\ operand}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{printf} writes to stderr, so the pipe receives nothing
+  \item \texttt{rm} needs \texttt{-f} before it reads names from a pipe
+  \item The names must be separated by NUL bytes, not newlines
+  \item \texttt{rm} takes file names as arguments and ignores stdin; \texttt{xargs\ rm\ -\/-} would pass them
+\end{enumerate}
+\item Which pipeline safely deletes every \texttt{*.tmp} file, even when names contain spaces or newlines?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ .\ -name\ \textquotesingle{}*.tmp\textquotesingle{}\ \textbar{}\ xargs\ rm}
+  \item \texttt{ls\ *.tmp\ \textbar{}\ xargs\ rm\ -rf}
+  \item \texttt{find\ .\ -name\ \textquotesingle{}*.tmp\textquotesingle{}\ -print0\ \textbar{}\ xargs\ -0\ rm\ -\/-}
+  \item \texttt{find\ .\ -name\ \textquotesingle{}*.tmp\textquotesingle{}\ \textbar{}\ xargs\ -n\ 1\ rm}
+\end{enumerate}
+\item In \texttt{xargs\ rm\ -\/-}, which program is the \texttt{-\/-} for, and why is it there?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It is for \texttt{rm}, so that file names starting with \texttt{-} are not read as options
+  \item It is for \texttt{xargs}, telling it to read NUL-separated input
+  \item It is for the shell, to end the pipeline
+  \item It is for \texttt{rm}, to make it delete directories recursively
+\end{enumerate}
+\item Which command runs \texttt{gzip} on each listed file, with up to 4 compressions running at once?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{xargs\ -n\ 4\ gzip\ \textless{}\ files.txt}
+  \item \texttt{xargs\ -n\ 1\ -P\ 4\ gzip\ \textless{}\ files.txt}
+  \item \texttt{xargs\ -I\ 4\ gzip\ \textless{}\ files.txt}
+  \item \texttt{xargs\ -t\ 4\ gzip\ \textless{}\ files.txt}
+\end{enumerate}
+\item What does \texttt{printf\ \textquotesingle{}\%s\textbackslash{}n\textquotesingle{}\ web1\ web2\ \textbar{}\ xargs\ -I\ \{\}\ ssh\ \{\}\ uptime} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Runs a single \texttt{ssh} with both hostnames as arguments
+  \item Runs \texttt{ssh\ web1\ uptime}, then \texttt{ssh\ web2\ uptime}
+  \item Runs \texttt{ssh} in parallel on both hosts
+  \item Prints the commands without running them
+\end{enumerate}
+\item On GNU systems, \texttt{find\ .\ -name\ \textquotesingle{}*.bak\textquotesingle{}\ -print0\ \textbar{}\ xargs\ -0\ rm\ -\/-} finds no files. How do you stop \texttt{rm} from running at all in that case?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Add \texttt{-n\ 1} to \texttt{xargs}
+  \item Add \texttt{-t} to \texttt{xargs}
+  \item Add \texttt{-f} to \texttt{rm}
+  \item Add \texttt{-r} to \texttt{xargs}
+\end{enumerate}
+\item Which command creates a gzip-compressed archive \texttt{project.tar.gz} from the directory \texttt{project/}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -czf\ project.tar.gz\ project/}
+  \item \texttt{tar\ -xzf\ project.tar.gz\ project/}
+  \item \texttt{tar\ -tzf\ project.tar.gz\ project/}
+  \item \texttt{gzip\ -r\ project/\ \textgreater{}\ project.tar.gz}
+\end{enumerate}
+\item Why does \texttt{tar\ -cfz\ backup.tar.gz\ project/} not create a compressed \texttt{backup.tar.gz}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-z} must always come before \texttt{-c} in a bundled option group
+  \item \texttt{tar} refuses to create archive names that end in \texttt{.gz}
+  \item \texttt{-f} takes \texttt{z} as the archive name, so \texttt{backup.tar.gz} is treated as a file to add
+  \item \texttt{-cfz} creates a bzip2-compressed archive instead of gzip
+\end{enumerate}
+\item How do you list the contents of \texttt{backup.tar.gz} without extracting anything?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -xzvf\ backup.tar.gz}
+  \item \texttt{tar\ -tzvf\ backup.tar.gz}
+  \item \texttt{tar\ -czvf\ backup.tar.gz}
+  \item \texttt{gzip\ -d\ backup.tar.gz}
+\end{enumerate}
+\item Which command extracts \texttt{project.tar.gz} into \texttt{/opt/restore} instead of the current directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -xzf\ project.tar.gz\ \textgreater{}\ /opt/restore}
+  \item \texttt{tar\ -xzf\ /opt/restore\ project.tar.gz}
+  \item \texttt{tar\ -czf\ project.tar.gz\ -C\ /opt/restore}
+  \item \texttt{tar\ -xzf\ project.tar.gz\ -C\ /opt/restore}
+\end{enumerate}
+\item Which command extracts only \texttt{docs/readme.txt} from \texttt{archive.tar.gz}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -tzf\ archive.tar.gz\ docs/readme.txt}
+  \item \texttt{gzip\ -d\ archive.tar.gz\ docs/readme.txt}
+  \item \texttt{tar\ -xzf\ archive.tar.gz\ docs/readme.txt}
+  \item \texttt{tar\ -xzf\ docs/readme.txt\ archive.tar.gz}
+\end{enumerate}
+\item Which command archives \texttt{app/} but leaves out its \texttt{app/tmp/} contents?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -\/-exclude=\textquotesingle{}app/tmp/*\textquotesingle{}\ -czf\ app.tar.gz\ app/}
+  \item \texttt{tar\ -czf\ app.tar.gz\ app/\ -\/-exclude=\textquotesingle{}app/tmp/*\textquotesingle{}}
+  \item \texttt{tar\ -czf\ app.tar.gz\ app/\ -x\ app/tmp}
+  \item \texttt{tar\ -czf\ app.tar.gz\ app/\ \textbar{}\ grep\ -v\ tmp}
+\end{enumerate}
+\item Which \texttt{tar} option compresses with \texttt{xz}, as in \texttt{archive.tar.xz}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-J}
+  \item \texttt{-z}
+  \item \texttt{-j}
+  \item \texttt{-x}
+\end{enumerate}
+\item In \texttt{ssh\ user@host\ \textquotesingle{}tar\ -czf\ -\ /srv/data\textquotesingle{}\ \textgreater{}\ data.tar.gz}, what does the \texttt{-} after \texttt{-f} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It tells \texttt{tar} to read the list of files from standard input
+  \item It makes \texttt{tar} write the archive to stdout, which \texttt{ssh} carries to the local file
+  \item It turns off compression for the network transfer
+  \item It names the archive \texttt{-} on the remote host
+\end{enumerate}
+\item You need to split \texttt{big.tar} into 100 MiB pieces for upload, then rebuild it later. Which pair of commands works?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tar\ -\/-split=100M\ big.tar}, then \texttt{tar\ -\/-join\ big.tar.*}
+  \item \texttt{gzip\ -b\ 100M\ big.tar}, then \texttt{gunzip\ big.tar.gz}
+  \item \texttt{split\ -b\ 100M\ big.tar\ part\_}, then \texttt{cat\ part\_*\ \textgreater{}\ big.tar}
+  \item \texttt{split\ -l\ 100\ big.tar\ part\_}, then \texttt{tar\ -xf\ part\_*}
+\end{enumerate}
+\item Which command compresses \texttt{log.txt} to \texttt{log.txt.gz} but also keeps the original file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{gzip\ log.txt}
+  \item \texttt{gzip\ -d\ log.txt}
+  \item \texttt{gzip\ -l\ log.txt}
+  \item \texttt{gzip\ -k\ log.txt}
+\end{enumerate}
+\item Which crontab line runs \texttt{/opt/backup.sh} at 7:30 AM, Monday to Friday?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{30\ 7\ *\ *\ 1-5\ /opt/backup.sh}
+  \item \texttt{7\ 30\ *\ *\ 1-5\ /opt/backup.sh}
+  \item \texttt{30\ 7\ 1-5\ *\ *\ /opt/backup.sh}
+  \item \texttt{30\ 7\ *\ 1-5\ *\ /opt/backup.sh}
+\end{enumerate}
+\item When does the crontab entry \texttt{*/15\ *\ *\ *\ *\ /opt/check.sh} run?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 15 minutes after cron starts, then every 15 minutes from that point
+  \item Once at 15 minutes past each hour
+  \item Every 15 seconds
+  \item At minutes 0, 15, 30 and 45 of every hour
+\end{enumerate}
+\item When does the crontab entry \texttt{0\ 9\ 13\ *\ 5\ /opt/report.sh} run?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item At 9:00 only on Fridays that fall on the 13th
+  \item At 9:00 on every 13th of the month and also on every Friday
+  \item At 9:00 on the 13th of May
+  \item At 13:09 every Friday
+\end{enumerate}
+\item A cron job \texttt{0\ 2\ *\ *\ *\ tar\ -czf\ /backup/\$(date\ +\%F).tar.gz\ /data} never produces a correctly named file. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Cron cannot run \texttt{tar} unless it is given as \texttt{/usr/bin/tar}
+  \item Command substitution \texttt{\$(...)} is not allowed in cron jobs
+  \item An unescaped \texttt{\%} is special in crontab commands and must be written as \texttt{\textbackslash{}\%}
+  \item Cron jobs are not permitted to write into \texttt{/backup}
+\end{enumerate}
+\item A script runs fine from your terminal, but its cron job fails with \texttt{mytool:\ command\ not\ found}. What is the most likely cause?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Cron cannot run shell scripts, only binaries
+  \item Cron jobs always run as root, which cannot see user programs
+  \item The crontab line is missing the username field
+  \item Cron starts jobs with a minimal environment whose \texttt{PATH} lacks the directory of \texttt{mytool}
+\end{enumerate}
+\item How do lines in \texttt{/etc/crontab} differ from lines you add with \texttt{crontab\ -e}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They have an extra username field between the time fields and the command
+  \item They have no time fields, only a user and a command
+  \item They use seconds as an extra first field before the minute
+  \item They must spell out months and weekdays by full name
+\end{enumerate}
+\item A laptop is often off at night, and you want a daily job to still run once it boots. Which tool suits this better than plain cron?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{at}
+  \item \texttt{anacron}
+  \item \texttt{watch}
+  \item \texttt{nohup}
+\end{enumerate}
+\item In the \texttt{/etc/anacrontab} line \texttt{7\ 10\ cron.weekly\ run-parts\ /etc/cron.weekly}, what does \texttt{10} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Run the job at 10:00
+  \item Run the job every 10 days
+  \item Wait 10 minutes after anacron starts before running the job
+  \item Keep the last 10 timestamps for the job
+\end{enumerate}
+\end{enumerate}

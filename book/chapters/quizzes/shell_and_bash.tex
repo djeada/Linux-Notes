@@ -1,0 +1,389 @@
+\section{Shell and Bash Quiz}\label{quiz:shell_and_bash}
+Check your understanding of Bash startup files, variables and the environment, quoting, redirection and safe scripting. Unless a question says otherwise, the shell is Bash 5 on Linux.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item What is the difference between a terminal and a shell?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are two names for the same program
+  \item The shell draws the window; the terminal runs the commands
+  \item The terminal is the window you type into; the shell interprets the commands
+  \item A terminal is used only for remote sessions, a shell only for local ones
+\end{enumerate}
+\item Which file lists the shells that may be used as login shells, and is checked by \texttt{chsh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/passwd}
+  \item \texttt{/etc/login.defs}
+  \item \texttt{/etc/bash.bashrc}
+  \item \texttt{/etc/shells}
+\end{enumerate}
+\item Your login shell is Bash, but you have just typed \texttt{zsh} to try it out. Which command reliably shows the shell you are running right now?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{echo\ "\$SHELL"}
+  \item \texttt{cat\ /etc/shells}
+  \item \texttt{echo\ "\$PATH"}
+  \item \texttt{ps\ -p\ "\$\$"\ -o\ comm=}
+\end{enumerate}
+\item \texttt{echo\ "\$0"} prints \texttt{-bash}. What does the leading dash tell you?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The shell is running in POSIX compatibility mode
+  \item The shell was started as a login shell
+  \item The shell is a non-interactive subshell
+  \item The shell is running with restricted permissions
+\end{enumerate}
+\item You log in over SSH, and Bash starts as a login shell. A user has both \texttt{\textasciitilde{}/.bash\_profile} and \texttt{\textasciitilde{}/.profile}. Which files does Bash read?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Only \texttt{\textasciitilde{}/.bashrc}
+  \item \texttt{/etc/profile}, then \texttt{\textasciitilde{}/.bash\_profile} only
+  \item \texttt{/etc/profile}, then \texttt{\textasciitilde{}/.bash\_profile}, then \texttt{\textasciitilde{}/.profile}
+  \item \texttt{\textasciitilde{}/.profile}, then \texttt{/etc/profile}
+\end{enumerate}
+\item Which file does Bash read when you open a new terminal tab in a desktop session (an interactive, non-login shell)?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{\textasciitilde{}/.bash\_profile}
+  \item \texttt{\textasciitilde{}/.bash\_logout}
+  \item \texttt{\textasciitilde{}/.bashrc}
+  \item \texttt{/etc/profile}
+\end{enumerate}
+\item Aliases defined in \texttt{\textasciitilde{}/.bashrc} are missing when you log in over SSH. What is the usual fix?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Source \texttt{\textasciitilde{}/.bashrc} from \texttt{\textasciitilde{}/.bash\_profile}
+  \item Move the aliases into \texttt{/etc/shells}
+  \item Rename \texttt{\textasciitilde{}/.bashrc} to \texttt{\textasciitilde{}/.bash\_logout}
+  \item Add \texttt{export} in front of each alias
+\end{enumerate}
+\item Which file does Bash run when an interactive login shell exits?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{\textasciitilde{}/.bashrc}
+  \item \texttt{\textasciitilde{}/.bash\_profile}
+  \item \texttt{\textasciitilde{}/.bash\_logout}
+  \item \texttt{\textasciitilde{}/.profile}
+\end{enumerate}
+\item You edited \texttt{\textasciitilde{}/.bashrc} to add an alias. How do you apply it to the current shell without opening a new terminal?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{bash\ \textasciitilde{}/.bashrc}
+  \item \texttt{source\ \textasciitilde{}/.bashrc}
+  \item \texttt{./.bashrc}
+  \item \texttt{export\ \textasciitilde{}/.bashrc}
+\end{enumerate}
+\item What does this print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{child:\ dev} then \texttt{parent:\ dev}
+  \item \texttt{child:\ prod} then \texttt{parent:\ prod}
+  \item \texttt{child:\ dev} then \texttt{parent:\ prod}
+  \item \texttt{child:\ prod} then \texttt{parent:\ dev}
+\end{enumerate}
+\item A cron job must run \texttt{/srv/app/app.py} with the packages installed in \texttt{/srv/app/.venv}. Which command does that without activating the venv?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/srv/app/.venv/bin/python\ /srv/app/app.py}
+  \item \texttt{VIRTUAL\_ENV=/srv/app/.venv\ python3\ /srv/app/app.py}
+  \item \texttt{/srv/app/.venv/bin/activate\ \&\&\ python3\ /srv/app/app.py}
+  \item \texttt{python3\ -m\ venv\ /srv/app/.venv\ /srv/app/app.py}
+\end{enumerate}
+\item What does this print, given the difference between \texttt{(\ )} and \texttt{\{\ \}}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{red} then \texttt{green}
+  \item \texttt{blue} then \texttt{green}
+  \item \texttt{blue} then \texttt{blue}
+  \item \texttt{red} then \texttt{red}
+\end{enumerate}
+\item What does \texttt{printenv} show for a variable that was set but never exported?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Nothing, because \texttt{count} was never exported
+  \item \texttt{5}, because \texttt{printenv} reads shell variables
+  \item \texttt{count=5}, in \texttt{NAME=value} form
+  \item A syntax error, because it needs \texttt{\$count}
+\end{enumerate}
+\item What does \texttt{DEBUG=1\ ./app} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Puts \texttt{DEBUG=1} in the environment of \texttt{./app} only
+  \item Sets \texttt{DEBUG} permanently in the current shell and runs \texttt{./app}
+  \item Runs \texttt{./app} with debug tracing turned on in Bash
+  \item Fails, because \texttt{export} is required
+\end{enumerate}
+\item Which line adds \texttt{\textasciitilde{}/bin} to the front of the command search path for this shell and its children?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{PATH=\textasciitilde{}/bin}
+  \item \texttt{export\ PATH="\$PATH;\$HOME/bin"}
+  \item \texttt{set\ PATH=\$HOME/bin:\$PATH}
+  \item \texttt{export\ PATH="\$HOME/bin:\$PATH"}
+\end{enumerate}
+\item What does \texttt{env\ -i\ bash\ -\/-norc} give you?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item A Bash shell that runs as root
+  \item A new Bash shell that starts with no inherited environment variables
+  \item A copy of the current shell, including its unexported variables
+  \item A Bash shell that ignores \texttt{PATH} lookups
+\end{enumerate}
+\item What does \texttt{readonly\ MAX\_RETRIES=5} followed by \texttt{MAX\_RETRIES=3} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Fails with \texttt{MAX\_RETRIES:\ readonly\ variable}
+  \item Silently keeps the value \texttt{5}
+  \item Changes the value to \texttt{3} and prints a warning
+  \item Changes the value to \texttt{3} only in child processes
+\end{enumerate}
+\item A script starts with \texttt{:\ "\$\{API\_KEY:?API\_KEY\ is\ required\}"}. What happens if \texttt{API\_KEY} is unset?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{API\_KEY} is set to the text \texttt{API\_KEY\ is\ required} and the script goes on
+  \item The line is ignored, because \texttt{:} is a comment
+  \item The script prompts the user to type a value
+  \item The script prints the message to stderr and exits with a non-zero status
+\end{enumerate}
+\item What does this print when using the \texttt{\$\{x:-7\}} default-value expansion?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{5} then nothing
+  \item \texttt{7} then \texttt{7}
+  \item \texttt{5} then \texttt{7}
+  \item \texttt{x:-7} then \texttt{x:-7}
+\end{enumerate}
+\item Which shebang finds \texttt{bash} through the user\textquotesingle s \texttt{PATH}, so the script works where Bash is not at \texttt{/bin/bash}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{\#!/usr/bin/env\ bash}
+  \item \texttt{\#!/bin/sh}
+  \item \texttt{\#!bash}
+  \item \texttt{\#\ /usr/bin/bash}
+\end{enumerate}
+\item A script \texttt{deploy.sh} has a valid shebang. What lets you run it as \texttt{./deploy.sh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{bash\ deploy.sh}
+  \item \texttt{chmod\ +x\ deploy.sh}
+  \item \texttt{source\ deploy.sh}
+  \item \texttt{export\ deploy.sh}
+\end{enumerate}
+\item A script is run as \texttt{./greet.sh\ Ann\ Bob}. Inside it, what are \texttt{\$0}, \texttt{\$1} and \texttt{\$\#}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{./greet.sh}, \texttt{Ann}, \texttt{2}
+  \item \texttt{Ann}, \texttt{Bob}, \texttt{2}
+  \item \texttt{./greet.sh}, \texttt{Ann}, \texttt{3}
+  \item \texttt{greet.sh}, \texttt{Bob}, \texttt{1}
+\end{enumerate}
+\item What does this print, comparing \texttt{"\$@"} with \texttt{"\$*"}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{2} then \texttt{1}
+  \item \texttt{3} then \texttt{3}
+  \item \texttt{1} then \texttt{2}
+  \item \texttt{2} then \texttt{2}
+\end{enumerate}
+\item What do \texttt{\$?}, \texttt{\$\$} and \texttt{\$!} hold?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The PID of the last background job, the exit status, and the shell\textquotesingle s PID
+  \item The argument count, the shell\textquotesingle s PID, and the last exit status
+  \item The last command\textquotesingle s exit status, the current shell\textquotesingle s PID, and the PID of the last background job
+  \item The current shell\textquotesingle s PID, the parent\textquotesingle s PID, and the last exit status
+\end{enumerate}
+\item In Bash, the first line below prints \texttt{4100\ 4100}. What does the second line print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{4100\ 4100}
+  \item A new PID twice, such as \texttt{4105\ 4105}
+  \item \texttt{4100} followed by a different PID, such as \texttt{4100\ 4105}
+  \item A new PID followed by \texttt{4100}, such as \texttt{4105\ 4100}
+\end{enumerate}
+\item What does \texttt{echo\ "Today\ is\ \$(date\ +\%A)"} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Prints the text \texttt{\$(date\ +\%A)} literally
+  \item Starts \texttt{date} in the background
+  \item Stores the output of \texttt{date} in a variable called \texttt{A}
+  \item Runs \texttt{date\ +\%A} and puts its output into the string
+\end{enumerate}
+\item With \texttt{name=World}, what does \texttt{echo\ \textquotesingle{}Hello\ \$name\textquotesingle{}} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{Hello\ World}
+  \item \texttt{Hello}
+  \item \texttt{\textquotesingle{}Hello\ World\textquotesingle{}}
+  \item \texttt{Hello\ \$name}
+\end{enumerate}
+\item You run this in an otherwise empty directory. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rm} deletes \texttt{my\ file.txt}, because \texttt{\$f} holds the whole name
+  \item \texttt{rm} deletes every file in the directory, because the space acts as a wildcard
+  \item \texttt{rm} gets the two arguments \texttt{my} and \texttt{file.txt}, fails on both, and \texttt{my\ file.txt} remains
+  \item Bash refuses to run \texttt{rm}, because an unquoted \texttt{\$f} contains a space
+\end{enumerate}
+\item What does this print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{green} then \texttt{,}
+  \item \texttt{red,green,blue} then \texttt{\$\textquotesingle{}\ \textbackslash{}t\textbackslash{}n\textquotesingle{}}
+  \item An empty line then \texttt{,}
+  \item \texttt{green} then \texttt{\$\textquotesingle{}\ \textbackslash{}t\textbackslash{}n\textquotesingle{}}
+\end{enumerate}
+\item Which alias definition makes \texttt{ll} run \texttt{ls\ -la}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{alias\ ll\ ls\ -la}
+  \item \texttt{alias\ ll=ls\ -la}
+  \item \texttt{alias\ ll=\textquotesingle{}ls\ -la\textquotesingle{}}
+  \item \texttt{set\ ll=\textquotesingle{}ls\ -la\textquotesingle{}}
+\end{enumerate}
+\item What happens when you run this script with \texttt{bash\ script.sh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It fails with \texttt{ll:\ command\ not\ found}, as scripts do not expand aliases
+  \item It runs \texttt{ls\ -la}, because the alias is defined before it is used
+  \item It prints the definition \texttt{alias\ ll=\textquotesingle{}ls\ -la\textquotesingle{}}
+  \item It fails with a syntax error on the \texttt{alias} line
+\end{enumerate}
+\item You want a shortcut \texttt{backup\ notes.txt} that copies a file to \texttt{notes.txt.bak}. Why use a function instead of an alias?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Aliases cannot contain the \texttt{cp} command
+  \item A function can use its argument as \texttt{\$1} anywhere in its body
+  \item Functions run faster because they are compiled
+  \item Aliases are deleted when the terminal is resized
+\end{enumerate}
+\item Which of these is a valid Bash function definition?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{greet()\ \{\ echo\ "hi\ \$1";\ \}}
+  \item \texttt{def\ greet\ \{\ echo\ hi;\ \}}
+  \item \texttt{greet()\ \{\ echo\ "hi\ \$1"\ \}}
+  \item \texttt{function\ greet()\ echo\ "hi\ \$1"}
+\end{enumerate}
+\item In \texttt{PS1=\textquotesingle{}\textbackslash{}u@\textbackslash{}h:\textbackslash{}w\textbackslash{}\$\ \textquotesingle{}}, what do \texttt{\textbackslash{}u}, \texttt{\textbackslash{}h} and \texttt{\textbackslash{}w} expand to?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Username, hostname, and current working directory
+  \item User ID, home directory, and time
+  \item Uptime, history number, and window title
+  \item Username, home directory, and week day
+\end{enumerate}
+\item What is the difference between \texttt{HISTSIZE} and \texttt{HISTFILESIZE}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are two names for the same setting, kept for compatibility
+  \item \texttt{HISTSIZE} limits commands kept in memory; \texttt{HISTFILESIZE} limits lines saved in \texttt{\textasciitilde{}/.bash\_history}
+  \item \texttt{HISTSIZE} is measured in kilobytes; \texttt{HISTFILESIZE} is in lines
+  \item \texttt{HISTSIZE} applies to root; \texttt{HISTFILESIZE} applies to other users
+\end{enumerate}
+\item In an interactive Bash shell, what does \texttt{sudo\ !!} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Runs \texttt{sudo} with no arguments twice
+  \item Re-runs the previous command with \texttt{sudo} in front
+  \item Opens the history list in an editor
+  \item Repeats the last command that used \texttt{sudo}
+\end{enumerate}
+\item Which redirection sends both stdout and stderr of \texttt{make} to \texttt{build.log}, overwriting the file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{make\ 2\textgreater{}\&1\ \textgreater{}\ build.log}
+  \item \texttt{make\ \textgreater{}\textgreater{}\ build.log\ 2\textgreater{}build.log}
+  \item \texttt{make\ \textbar{}\ build.log}
+  \item \texttt{make\ \textgreater{}\ build.log\ 2\textgreater{}\&1}
+\end{enumerate}
+\item Which command adds a line to the end of \texttt{notes.txt} instead of replacing its contents?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{echo\ "done"\ \textgreater{}\ notes.txt}
+  \item \texttt{echo\ "done"\ \textless{}\ notes.txt}
+  \item \texttt{echo\ "done"\ \textgreater{}\textgreater{}\ notes.txt}
+  \item \texttt{echo\ "done"\ 2\textgreater{}\ notes.txt}
+\end{enumerate}
+\item How do you run \texttt{find\ /\ -name\ core} and throw away its "Permission denied" messages, while still seeing the results?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ /\ -name\ core\ \textgreater{}\ /dev/null}
+  \item \texttt{find\ /\ -name\ core\ \&\textgreater{}\ /dev/null}
+  \item \texttt{find\ /\ -name\ core\ \textbar{}\ /dev/null}
+  \item \texttt{find\ /\ -name\ core\ 2\textgreater{}/dev/null}
+\end{enumerate}
+\item Which command shows output on screen and also appends it to \texttt{run.log}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{./run.sh\ \textgreater{}\ run.log}
+  \item \texttt{./run.sh\ \textbar{}\ tee\ run.log\ \textgreater{}\ /dev/null}
+  \item \texttt{./run.sh\ \textbar{}\ tee\ -a\ run.log}
+  \item \texttt{./run.sh\ \textgreater{}\textgreater{}\ run.log\ 2\textgreater{}\&1}
+\end{enumerate}
+\item Which Bash command shows both the output and the error messages of \texttt{make} on screen and also saves both to \texttt{build.log}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{make\ \textbar{}\ tee\ build.log}
+  \item \texttt{make\ \textbar{}\&\ tee\ build.log}
+  \item \texttt{make\ \&\textgreater{}\ build.log}
+  \item \texttt{make\ \textbar{}\ tee\ 2\textgreater{}\ build.log}
+\end{enumerate}
+\item A \texttt{\#!/bin/sh} script on Ubuntu, where \texttt{/bin/sh} is Dash, contains this line. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Both stdout and stderr of \texttt{echo} go to \texttt{out.log}, as in Bash
+  \item \texttt{echo\ hi} runs in the background, and \texttt{out.log} is created empty
+  \item Dash stops with a syntax error at \texttt{\&\textgreater{}}
+  \item Only stderr of \texttt{echo} goes to \texttt{out.log}
+\end{enumerate}
+\item What does this here-document print when its delimiter is quoted?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{Hello\ World}
+  \item \texttt{Hello}
+  \item \texttt{Hello\ \$name}
+  \item It fails because the delimiter is quoted
+\end{enumerate}
+\item What does \texttt{diff\ \textless{}(ls\ dir1)\ \textless{}(ls\ dir2)} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Compares two files literally named \texttt{ls\ dir1} and \texttt{ls\ dir2}
+  \item Copies \texttt{dir1} into \texttt{dir2}, then compares them
+  \item Compares the outputs of the two \texttt{ls} commands as if they were files
+  \item Fails, because \texttt{diff} cannot read from pipes
+\end{enumerate}
+\item What does \texttt{set\ -e} change in a script?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It echoes each command to stderr before running it
+  \item The script exits when a command fails, outside tests such as \texttt{if} or \texttt{\&\&}
+  \item It exports every variable it sets to child processes
+  \item It turns expanding an unset variable into an error
+\end{enumerate}
+\item What does this script print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Nothing: the script exits with status 1 at \texttt{((count++))}
+  \item \texttt{count\ is\ 1}, because \texttt{count++} succeeds
+  \item \texttt{count\ is\ 0}, because \texttt{count++} is a post-increment
+  \item An \texttt{unbound\ variable} error for \texttt{count}
+\end{enumerate}
+\item What does this script print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{f\ failed} then \texttt{end}
+  \item Nothing, because the script exits at \texttt{false}
+  \item \texttt{in\ f} then \texttt{end}
+  \item \texttt{in\ f}, \texttt{f\ failed}, then \texttt{end}
+\end{enumerate}
+\item What does this script do when it uses an unset variable?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{Count\ is\ } then \texttt{after}, as \texttt{\$count} expands to nothing
+  \item \texttt{Count\ is\ \$count} then \texttt{after}, printed literally
+  \item \texttt{Count\ is\ 0} then \texttt{after}, as unset numbers default to 0
+  \item An error like \texttt{count:\ unbound\ variable}, and the script stops
+\end{enumerate}
+\item What does this print in Bash, before and after enabling \texttt{pipefail}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{1} then \texttt{1}
+  \item \texttt{0} then \texttt{1}
+  \item \texttt{0} then \texttt{0}
+  \item \texttt{1} then \texttt{0}
+\end{enumerate}
+\item On Ubuntu 24.04, \texttt{/bin/sh} is Dash 0.5.12. What happens when you run this script with \texttt{sh\ check.sh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It prints \texttt{first:\ 0} and \texttt{after\ set}, ignoring the option
+  \item It prints \texttt{first:\ 1}, then \texttt{after\ set} on the next line
+  \item It prints \texttt{first:\ 0}, then Dash reports \texttt{Illegal\ option\ -o\ pipefail} and exits
+  \item It fails with a syntax error before running any line
+\end{enumerate}
+\item Which line is the usual "strict mode" at the top of a Bash script: exit on error, error on unset variables, and fail pipelines on any error?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{set\ -euo\ pipefail}
+  \item \texttt{set\ -ex}
+  \item \texttt{set\ -eu}
+  \item \texttt{set\ +euo\ pipefail}
+\end{enumerate}
+\item What does \texttt{set\ -x} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Prints each command, after expansion, before it runs
+  \item Exits the script as soon as any command fails
+  \item Marks the script file as executable for its owner
+  \item Exports every variable that the script creates
+\end{enumerate}
+\item What does this \texttt{trap} line do in a script?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Deletes the temporary file immediately, before the next line
+  \item Stops the script from being interrupted with Ctrl+C
+  \item Prevents other users from reading the temporary file
+  \item Removes the temporary file whenever the script exits, including after an error
+\end{enumerate}
+\item You build an image from this Dockerfile with \texttt{docker\ build\ -\/-build-arg\ APP\_VERSION=1.2.3\ -t\ myapp\ .} and then run \texttt{docker\ run\ myapp}. What is printed?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{1.2.3}
+  \item \texttt{None}
+  \item \texttt{APP\_VERSION}
+  \item Nothing, because the build fails without a default for the \texttt{ARG}
+\end{enumerate}
+\item A Docker build needs a private package token only during one \texttt{RUN\ pip\ install} step. Which approach keeps the token out of the image\textquotesingle s layers and history?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{docker\ build\ -\/-build-arg\ PIP\_TOKEN=...} with \texttt{ARG\ PIP\_TOKEN} used in the \texttt{RUN} step
+  \item \texttt{ENV\ PIP\_TOKEN=...} before the \texttt{RUN} step and \texttt{ENV\ PIP\_TOKEN=} after it
+  \item \texttt{COPY\ .env\ .} before the \texttt{RUN} step and \texttt{RUN\ rm\ .env} after it
+  \item \texttt{docker\ build\ -\/-secret\ id=pip\_token,env=PIP\_TOKEN} with \texttt{RUN\ -\/-mount=type=secret,id=pip\_token}
+\end{enumerate}
+\end{enumerate}

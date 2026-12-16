@@ -1,0 +1,354 @@
+\section{Package Managers Quiz}\label{quiz:package_managers}
+Check your understanding of APT, dpkg, YUM/DNF, RPM, repositories and installing software from tarballs.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which package management system do Debian, Ubuntu and their derivatives use?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item YUM
+  \item APT
+  \item Pacman
+  \item DNF
+\end{enumerate}
+\item Which tool is the standard package manager on current Fedora and RHEL-family systems?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item APT
+  \item dpkg
+  \item zypper
+  \item DNF
+\end{enumerate}
+\item What does \texttt{apt\ update} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Downloads and installs the newest versions of all installed packages
+  \item Refreshes the package lists from the configured repositories, installing nothing
+  \item Updates the \texttt{apt} program itself to its newest release
+  \item Removes packages that are no longer needed by anything
+\end{enumerate}
+\item \texttt{apt\ upgrade} reports that one package was "kept back" because its new version needs another installed package removed. Which command performs that upgrade?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ update}
+  \item \texttt{apt\ install\ -\/-reinstall}
+  \item \texttt{apt\ full-upgrade}
+  \item \texttt{apt\ autoremove}
+\end{enumerate}
+\item Which command installs the package \texttt{nginx} from the configured APT repositories?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ get\ nginx}
+  \item \texttt{apt\ install\ nginx}
+  \item \texttt{apt\ add\ nginx}
+  \item \texttt{apt\ download\ nginx}
+\end{enumerate}
+\item You downloaded \texttt{package.deb} and want to install it while letting APT fetch any missing dependencies. Which command does that?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ install\ ./package.deb}
+  \item \texttt{dpkg\ -i\ package.deb}
+  \item \texttt{apt\ download\ package.deb}
+  \item \texttt{apt-cache\ show\ package.deb}
+\end{enumerate}
+\item \texttt{dpkg\ -i\ cowsay.deb} ends with "dependency problems - leaving unconfigured". Which command installs the missing dependencies and finishes configuring the package?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dpkg\ -\/-configure\ -a}
+  \item \texttt{apt-get\ install\ -f}
+  \item \texttt{apt-get\ clean}
+  \item \texttt{dpkg\ -r\ cowsay}
+\end{enumerate}
+\item Which command uninstalls a package but keeps its system-wide configuration files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ remove\ package}
+  \item \texttt{apt\ purge\ package}
+  \item \texttt{apt\ autoremove\ package}
+  \item \texttt{apt\ clean\ package}
+\end{enumerate}
+\item After \texttt{apt\ remove\ cron}, \texttt{dpkg\ -l\ cron} shows the status \texttt{rc}. What does that mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The package is installed, and its configuration files are up to date
+  \item The package is marked for reinstallation the next time APT runs
+  \item The package and all its configuration files were removed completely
+  \item The package is removed, but its configuration files are still on disk
+\end{enumerate}
+\item What does \texttt{apt\ autoremove} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Removes packages that were installed as dependencies and are no longer needed
+  \item Removes packages whose installation failed or left them broken
+  \item Deletes downloaded \texttt{.deb} files from the cache in \texttt{/var/cache/apt}
+  \item Removes configuration files left behind by removed packages
+\end{enumerate}
+\item Which command deletes all downloaded package files from the local APT cache to free disk space?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ autoremove}
+  \item \texttt{apt\ purge}
+  \item \texttt{apt\ clean}
+  \item \texttt{apt\ update}
+\end{enumerate}
+\item \texttt{apt\ show\ apache2} prints a full description of the package. What does this prove?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item That \texttt{apache2} is installed and its service is currently running
+  \item That \texttt{apache2} is installed, although its service may be stopped
+  \item That \texttt{apache2} was installed on this system at some point in the past
+  \item Only that the package exists in the repository metadata, installed or not
+\end{enumerate}
+\item Which command searches the APT package lists for packages related to \texttt{nginx}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ search\ nginx}
+  \item \texttt{apt\ find\ nginx}
+  \item \texttt{apt\ locate\ nginx}
+  \item \texttt{apt\ query\ nginx}
+\end{enumerate}
+\item Why do scripts usually call \texttt{apt-get} and \texttt{apt-cache} instead of \texttt{apt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt} is not installed by default on Debian or Ubuntu server images
+  \item \texttt{apt-get} resolves dependencies automatically, while \texttt{apt} installs only named packages
+  \item \texttt{apt} is designed for interactive use, while \texttt{apt-get} keeps a stable interface for scripts
+  \item \texttt{apt-get} is faster because it skips repository signature checks
+\end{enumerate}
+\item Which command lists the packages installed on a Debian-based system?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ list\ -\/-upgradable}
+  \item \texttt{apt-cache\ search\ .}
+  \item \texttt{dpkg\ -l}
+  \item \texttt{apt\ show\ -\/-all}
+\end{enumerate}
+\item Which command fetches the \texttt{.deb} file of a package into the current directory without installing it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apt\ get\ package}
+  \item \texttt{apt\ fetch\ package}
+  \item \texttt{apt\ save\ package}
+  \item \texttt{apt\ download\ package}
+\end{enumerate}
+\item Where are APT repositories configured?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/yum.repos.d/}
+  \item \texttt{/var/lib/apt/lists/} and the index files cached inside it
+  \item \texttt{/etc/apt/sources.list} and files in \texttt{/etc/apt/sources.list.d/}
+  \item \texttt{/etc/apt/apt.conf} and files in \texttt{/etc/apt/apt.conf.d/}
+\end{enumerate}
+\item Which command adds a repository, such as a PPA, on Ubuntu?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{add-apt-repository\ ppa:user/repo}
+  \item \texttt{apt\ add-repo\ ppa:user/repo}
+  \item \texttt{apt-key\ add\ ppa:user/repo}
+  \item \texttt{apt\ source\ ppa:user/repo}
+\end{enumerate}
+\item What is a PPA on Ubuntu?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item A Primary Package Archive maintained by Canonical
+  \item A Personal Package Archive that publishes packages outside the official repositories
+  \item A Private Package Archive that requires a subscription
+  \item A Preferred Package Archive chosen automatically for speed
+\end{enumerate}
+\item Why does a modern APT source entry include \texttt{{[}signed-by=/etc/apt/keyrings/winehq.gpg{]}}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It encrypts the packages downloaded from that repository with the key
+  \item It tells APT to skip signature checks because the repository is trusted
+  \item It speeds up downloads by caching the key instead of fetching it each time
+  \item It restricts trust in that key to this repository instead of trusting it for all repositories
+\end{enumerate}
+\item What is the purpose of GPG signatures in package management?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item To compress packages so they download faster from mirrors
+  \item To verify that packages are authentic and have not been tampered with
+  \item To encrypt package contents so mirrors cannot read them
+  \item To record which package version is installed on each system
+\end{enumerate}
+\item In a YUM/DNF \texttt{.repo} file, what does \texttt{gpgcheck=1} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Enables the repository
+  \item Downloads the repository\textquotesingle s GPG key automatically
+  \item Makes YUM/DNF verify the GPG signature of packages from that repository
+  \item Encrypts connections to the mirror
+\end{enumerate}
+\item A server has this file. You run \texttt{dnf\ install\ mytool}, and \texttt{mytool} exists only in this repository. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item DNF installs \texttt{mytool} but skips the signature check
+  \item DNF reports that no package \texttt{mytool} is available, because the repository is disabled
+  \item DNF enables the repository permanently and installs \texttt{mytool}
+  \item DNF downloads \texttt{mytool} from a mirror list instead of \texttt{baseurl}
+\end{enumerate}
+\item A nightly script runs \texttt{dnf\ check-update} and alerts on any non-zero exit status. It alerts almost every night, though nothing is broken. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{check-update} needs root and fails for normal users
+  \item \texttt{check-update} exits 1 whenever the metadata cache is refreshed
+  \item \texttt{check-update} installs updates and exits non-zero when a reboot is needed
+  \item \texttt{check-update} exits 100 when updates are available, 0 when there are none and 1 on error
+\end{enumerate}
+\item Which YUM command updates every installed package?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ update}
+  \item \texttt{yum\ check-update}
+  \item \texttt{yum\ refresh}
+  \item \texttt{yum\ install\ -\/-all}
+\end{enumerate}
+\item How does refreshing package metadata on YUM/DNF differ from APT?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item YUM/DNF never cache metadata and query the repository on every command
+  \item YUM/DNF refresh expired metadata automatically, while APT needs an explicit \texttt{apt\ update}
+  \item YUM/DNF require running \texttt{yum\ update} before every install, like APT
+  \item YUM/DNF download every package in the repository ahead of time
+\end{enumerate}
+\item On Rocky Linux 9 you need the command \texttt{semanage}, but it is not installed. Which command tells you which package provides it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dnf\ search\ semanage}
+  \item \texttt{rpm\ -qf\ /usr/sbin/semanage}
+  \item \texttt{dnf\ provides\ /usr/sbin/semanage}
+  \item \texttt{dnf\ info\ semanage}
+\end{enumerate}
+\item Which package name do you install to get the Apache web server on Fedora/RHEL, compared with Debian/Ubuntu?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{apache2} on Fedora/RHEL and \texttt{httpd} on Debian/Ubuntu
+  \item \texttt{apache} on both
+  \item \texttt{httpd} on both
+  \item \texttt{httpd} on Fedora/RHEL and \texttt{apache2} on Debian/Ubuntu
+\end{enumerate}
+\item Which YUM command shows detailed information such as version, size and description for the package \texttt{httpd}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ info\ httpd}
+  \item \texttt{yum\ show\ httpd}
+  \item \texttt{yum\ describe\ httpd}
+  \item \texttt{yum\ about\ httpd}
+\end{enumerate}
+\item Which command lists all installed packages using YUM?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ show\ installed}
+  \item \texttt{yum\ list\ installed}
+  \item \texttt{yum\ installed}
+  \item \texttt{yum\ query\ -\/-installed}
+\end{enumerate}
+\item Which command removes downloaded packages and cached metadata on a YUM system?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ clear}
+  \item \texttt{yum\ cache\ clean}
+  \item \texttt{yum\ remove\ -\/-cache}
+  \item \texttt{yum\ clean\ all}
+\end{enumerate}
+\item Which command reverts the most recent package transaction on a YUM/DNF system?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ history\ undo\ last}
+  \item \texttt{yum\ revert}
+  \item \texttt{yum\ cancel\ last}
+  \item \texttt{yum\ remove\ -\/-last}
+\end{enumerate}
+\item Where are YUM repository definitions stored?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/apt/sources.list}
+  \item \texttt{/var/cache/yum/}
+  \item \texttt{/etc/yum.repos.d/}
+  \item \texttt{/etc/repos.conf}
+\end{enumerate}
+\item A \texttt{.repo} file section contains both \texttt{baseurl=} and \texttt{mirrorlist=} lines. How do they differ?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{baseurl} is used to download packages, while \texttt{mirrorlist} only supplies GPG keys
+  \item \texttt{baseurl} names one repository location, while \texttt{mirrorlist} is a URL returning a list of mirrors
+  \item \texttt{mirrorlist} names a local cache directory, while \texttt{baseurl} is the remote server
+  \item \texttt{baseurl} is consulted only for updates, while \texttt{mirrorlist} is used for new installs
+\end{enumerate}
+\item Which command shows all enabled and disabled repositories on a YUM system?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ repos}
+  \item \texttt{yum\ list\ repos}
+  \item \texttt{yum-config-manager\ -\/-enable}
+  \item \texttt{yum\ repolist\ all}
+\end{enumerate}
+\item On RHEL or Rocky Linux 9 with \texttt{yum-utils} installed, which command adds a new repository from a \texttt{.repo} URL?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum-config-manager\ -\/-add-repo=URL}
+  \item \texttt{yum\ install\ -\/-repo=URL}
+  \item \texttt{add-apt-repository\ URL}
+  \item \texttt{yum\ repolist\ -\/-add\ URL}
+\end{enumerate}
+\item On Fedora 41 or later, which uses DNF 5, which command adds a repository from a \texttt{.repo} file URL?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dnf\ config-manager\ -\/-add-repo=URL}
+  \item \texttt{dnf\ config-manager\ addrepo\ -\/-from-repofile=URL}
+  \item \texttt{rpm\ -\/-import\ URL}
+  \item \texttt{dnf\ repolist\ -\/-add\ URL}
+\end{enumerate}
+\item Which command permanently disables the repository with ID \texttt{epel} on a RHEL 9-family system?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{yum\ remove\ epel}
+  \item \texttt{yum\ -\/-enablerepo=epel\ update}
+  \item \texttt{yum\ clean\ epel}
+  \item \texttt{yum-config-manager\ -\/-disable\ epel}
+\end{enumerate}
+\item What does the \texttt{-\/-enablerepo=REPO} option do on a \texttt{yum} or \texttt{dnf} command?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Enables the repository permanently by editing its \texttt{.repo} file
+  \item Creates a new repository definition with the given ID
+  \item Enables every configured repository, including disabled ones
+  \item Enables a disabled repository for that single command only
+\end{enumerate}
+\item In \texttt{rpm\ -ivh\ package.rpm}, what do the three letters mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Install, verbose, print hash marks for progress
+  \item Install, validate signatures, hold the package
+  \item Show information, print the version, show help
+  \item Interactive mode, verify files, compute hashes
+\end{enumerate}
+\item Which command lists every package installed in the RPM database?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rpm\ -e}
+  \item \texttt{rpm\ -ivh}
+  \item \texttt{rpm\ -qd}
+  \item \texttt{rpm\ -qa}
+\end{enumerate}
+\item Which command checks whether the package \texttt{nano} is installed using RPM?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rpm\ -q\ nano}
+  \item \texttt{rpm\ -e\ nano}
+  \item \texttt{rpm\ -ivh\ nano}
+  \item \texttt{rpm\ -\/-install\ nano}
+\end{enumerate}
+\item What does \texttt{rpm\ -qd\ nano} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The documentation files installed by the \texttt{nano} package
+  \item The packages that \texttt{nano} depends on
+  \item The files \texttt{nano} would delete when removed
+  \item The description text from the \texttt{nano} package header
+\end{enumerate}
+\item Which command removes the installed package \texttt{nano} with RPM?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rpm\ -r\ nano}
+  \item \texttt{rpm\ -d\ nano}
+  \item \texttt{rpm\ -e\ nano}
+  \item \texttt{rpm\ -x\ nano}
+\end{enumerate}
+\item \texttt{rpm\ -ivh\ tool.rpm} fails with "Failed dependencies". Why would \texttt{dnf\ install\ ./tool.rpm} succeed?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item DNF resolves the dependencies and installs them from the repositories
+  \item DNF ignores dependencies, which RPM checks strictly
+  \item DNF rebuilds the package so that it no longer has dependencies
+  \item DNF installs the file without verifying its signature or dependencies
+\end{enumerate}
+\item On Ubuntu, \texttt{apt\ install\ chrony} lists \texttt{systemd-timesyncd} under "The following packages will be REMOVED". Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item APT removes the oldest package whenever disk space is low
+  \item \texttt{chrony} is a newer version of \texttt{systemd-timesyncd}
+  \item The two packages declare a conflict, so APT must remove one to install the other
+  \item APT always removes packages that were installed automatically
+\end{enumerate}
+\item What is the main advantage of a package manager over installing software by hand?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It always installs the newest upstream release as soon as it is published
+  \item It tracks dependencies and installed files, so software can be updated or removed cleanly
+  \item It lets any user install software system-wide without root privileges
+  \item It compiles every program from source for your specific CPU model
+\end{enumerate}
+\item What is the usual order of steps to build and install software from a source tarball?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{make\ install}, then \texttt{./configure}, then extract
+  \item \texttt{./configure}, then extract, then \texttt{make}
+  \item Extract, run \texttt{./configure} if present, \texttt{make}, then \texttt{make\ install}
+  \item Extract, then \texttt{make\ install}, then \texttt{make}
+\end{enumerate}
+\item You build a tarball whose build uses an autoconf \texttt{configure} script, but you have no root access. How do you make \texttt{make\ install} put the program in \texttt{\textasciitilde{}/.local}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Run \texttt{make\ install\ DESTDIR=/usr/local}
+  \item Run \texttt{sudo\ make\ install}, which is required for every tarball
+  \item Copy the tarball into \texttt{\textasciitilde{}/.local} before extracting it
+  \item Run \texttt{./configure\ -\/-prefix=\$HOME/.local} before \texttt{make} and \texttt{make\ install}
+\end{enumerate}
+\item What is the main maintenance drawback of software installed from a tarball?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It can only be run by root, because it was installed with \texttt{make\ install}
+  \item It always overwrites files that belong to distribution packages
+  \item It does not receive automatic updates, so you must track security fixes yourself
+  \item It is deleted the next time the package cache is cleaned
+\end{enumerate}
+\end{enumerate}

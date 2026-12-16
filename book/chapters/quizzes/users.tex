@@ -1,0 +1,452 @@
+\section{Users and Permissions Quiz}\label{quiz:users}
+Check your understanding of user and group management, \texttt{su} and \texttt{sudo}, file permissions, ACLs and LDAP directories.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which file lists local user accounts with their UID, home directory and login shell?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/passwd}
+  \item \texttt{/etc/shadow}
+  \item \texttt{/etc/group}
+  \item \texttt{/etc/login.defs}
+\end{enumerate}
+\item Which file stores the password hashes and password-aging data for local accounts?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/passwd}
+  \item \texttt{/etc/shadow}
+  \item \texttt{/etc/sudoers}
+  \item \texttt{/etc/securetty}
+\end{enumerate}
+\item What does this \texttt{/etc/passwd} line tell you about the account?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item UID 2000, primary GID 1001, home \texttt{/srv/deploy}, and the password is \texttt{x}
+  \item UID 1001, member of 2000 groups, home \texttt{/usr/sbin/nologin}
+  \item UID 1001, primary GID 2000, home \texttt{/srv/deploy}, and no interactive login shell
+  \item UID 1001, primary GID 2000, and the password stored in plain text in field 2
+\end{enumerate}
+\item In \texttt{/etc/shadow}, what does a password field that starts with \texttt{!} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The account has no password and anyone can log in
+  \item The password must be changed at next login
+  \item The password is stored unencrypted
+  \item Password authentication is disabled for the account
+\end{enumerate}
+\item Which command creates the user \texttt{adam} with a home directory populated from \texttt{/etc/skel}, whatever the distribution\textquotesingle s default?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{useradd\ adam}
+  \item \texttt{useradd\ -m\ adam}
+  \item \texttt{useradd\ -M\ adam}
+  \item \texttt{usermod\ -m\ adam}
+\end{enumerate}
+\item After \texttt{useradd\ -m\ bob} on Ubuntu, where do the \texttt{.bashrc} and \texttt{.profile} files in \texttt{/home/bob} come from?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are copied from the skeleton directory \texttt{/etc/skel}
+  \item They are generated from the settings in \texttt{/etc/login.defs}
+  \item They are copied from root\textquotesingle s home directory
+  \item Bash creates them the first time bob logs in
+\end{enumerate}
+\item How do \texttt{useradd} and \texttt{adduser} differ?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{adduser} can only create system accounts, while \texttt{useradd} creates regular users
+  \item \texttt{useradd} always prompts for the full name and password, while \texttt{adduser} never does
+  \item \texttt{adduser} is an interactive front end on Debian/Ubuntu but just a link to \texttt{useradd} on Fedora
+  \item \texttt{useradd} only works on Red Hat systems, and \texttt{adduser} only on Debian
+\end{enumerate}
+\item Which command adds the existing user \texttt{bob} to the supplementary group \texttt{docker} without removing his other groups?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{usermod\ -G\ docker\ bob}
+  \item \texttt{groupadd\ docker\ bob}
+  \item \texttt{useradd\ -G\ docker\ bob}
+  \item \texttt{usermod\ -aG\ docker\ bob}
+\end{enumerate}
+\item You run \texttt{usermod\ -aG\ docker\ bob} while bob is logged in. In his existing shell, \texttt{id\ -Gn} still does not list \texttt{docker}. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Group membership is read at login, so his running shell keeps its old group list
+  \item \texttt{usermod} changes only take effect after the system is rebooted
+  \item \texttt{-aG} writes the change to \texttt{/etc/gshadow} only, not to \texttt{/etc/group}
+  \item Bob must run \texttt{passwd} before a new group membership becomes active
+\end{enumerate}
+\item What happens if you run \texttt{usermod\ -G\ docker\ bob} without \texttt{-a}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Bob is added to \texttt{docker} and keeps all of his other supplementary groups
+  \item Bob\textquotesingle s primary group changes to \texttt{docker}, and his supplementary groups stay
+  \item The command fails, because \texttt{-a} is mandatory whenever \texttt{-G} is used
+  \item Bob\textquotesingle s supplementary groups are replaced, so he leaves every group except \texttt{docker}
+\end{enumerate}
+\item Which command removes user \texttt{adam} from the group \texttt{admins}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{groupdel\ admins\ adam}
+  \item \texttt{usermod\ -aG\ admins\ adam}
+  \item \texttt{gpasswd\ -d\ adam\ admins}
+  \item \texttt{userdel\ adam\ admins}
+\end{enumerate}
+\item A line in \texttt{/etc/group} reads \texttt{admins:x:1001:adam,eve}. What does \texttt{1001} represent?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The number of members
+  \item The group ID (GID)
+  \item Adam\textquotesingle s UID
+  \item The group\textquotesingle s password
+\end{enumerate}
+\item What does \texttt{id\ adam} display?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Adam\textquotesingle s password expiry information
+  \item Adam\textquotesingle s last login time
+  \item Adam\textquotesingle s UID, primary GID and group memberships
+  \item Adam\textquotesingle s home directory and shell
+\end{enumerate}
+\item Which command changes the login shell of user \texttt{carol} to \texttt{/bin/zsh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{useradd\ -s\ /bin/zsh\ carol}
+  \item \texttt{chmod\ -s\ /bin/zsh\ carol}
+  \item \texttt{export\ SHELL=/bin/zsh\ carol}
+  \item \texttt{chsh\ -s\ /bin/zsh\ carol}
+\end{enumerate}
+\item An admin runs \texttt{useradd\ -m\ -p\ \textquotesingle{}Secret123\textquotesingle{}\ carol}. What happens when carol tries to log in with the password \texttt{Secret123}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Login fails, because \texttt{-p} expects an already hashed password and stores the text as-is
+  \item Login works, because \texttt{useradd} hashes the value before storing it
+  \item Login works only after carol first logs in with an empty password
+  \item Login fails, because \texttt{-p} is accepted only together with \texttt{-r}
+\end{enumerate}
+\item Which command locks the password of user \texttt{dave} so password logins fail?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{passwd\ -d\ dave}
+  \item \texttt{passwd\ -l\ dave}
+  \item \texttt{passwd\ -e\ dave}
+  \item \texttt{passwd\ -S\ dave}
+\end{enumerate}
+\item Which command forces user \texttt{alice} to choose a new password the next time she logs in?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{chage\ -l\ alice}
+  \item \texttt{chage\ -d\ 0\ alice}
+  \item \texttt{passwd\ -l\ alice}
+  \item \texttt{usermod\ -L\ alice}
+\end{enumerate}
+\item Which command deletes the user \texttt{eve} together with her home directory and mail spool?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{userdel\ eve}
+  \item \texttt{usermod\ -L\ eve}
+  \item \texttt{rm\ -r\ /home/eve}
+  \item \texttt{userdel\ -r\ eve}
+\end{enumerate}
+\item What UID does the root account have?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 0
+  \item 1
+  \item 1000
+  \item 65534
+\end{enumerate}
+\item You change adam\textquotesingle s UID with \texttt{usermod\ -u\ 2001\ adam}; it used to be 1001. What does \texttt{ls\ -l} show as the owner of a file he owned in \texttt{/tmp}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{adam}, because \texttt{usermod} updates every file on the system
+  \item \texttt{root}, because orphaned files are handed to root
+  \item \texttt{1001}, because \texttt{usermod} only updates files in his home directory and mail spool
+  \item \texttt{nobody}, because unknown UIDs are shown as 65534
+\end{enumerate}
+\item What is the difference between \texttt{su\ adam} and \texttt{su\ -\ adam}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{su\ -\ adam} switches user without asking for adam\textquotesingle s password
+  \item \texttt{su\ adam} switches to root first and only then to adam
+  \item \texttt{su\ -\ adam} runs a single command as adam and then exits
+  \item \texttt{su\ -\ adam} starts a login shell with adam\textquotesingle s environment and startup files
+\end{enumerate}
+\item Which command runs \texttt{whoami} as user \texttt{adam} and then returns to your own session?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{su\ adam\ whoami}
+  \item \texttt{su\ adam\ -c\ "whoami"}
+  \item \texttt{su\ -l\ whoami\ adam}
+  \item \texttt{sudo\ -l\ adam\ whoami}
+\end{enumerate}
+\item To give user \texttt{adam} administrative rights through the default sudoers setup, which group do you add him to on Debian/Ubuntu versus RHEL/Fedora?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{admin} on both
+  \item \texttt{root} on both
+  \item \texttt{sudo} on Debian/Ubuntu and \texttt{wheel} on RHEL/Fedora
+  \item \texttt{wheel} on Debian/Ubuntu and \texttt{sudo} on RHEL/Fedora
+\end{enumerate}
+\item Why should you edit \texttt{/etc/sudoers} with \texttt{visudo} rather than a regular editor?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{visudo} locks the file and checks its syntax before installing the change
+  \item \texttt{visudo} encrypts the file so that other users cannot read the rules
+  \item Regular editors cannot open files in \texttt{/etc} without special flags
+  \item \texttt{visudo} automatically grants the current user full sudo rights
+\end{enumerate}
+\item What does the sudoers line \texttt{\%wheel\ ALL=(ALL)\ ALL} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Grants the user named \texttt{wheel} full sudo rights
+  \item Lets all members of the \texttt{wheel} group run any command as any user on any host
+  \item Lets all users run commands as members of the \texttt{wheel} group
+  \item Denies the \texttt{wheel} group any sudo rights
+\end{enumerate}
+\item What does the sudoers line \texttt{adam\ ALL\ =\ NOPASSWD:/sbin/reboot} allow?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Adam can run \texttt{/sbin/reboot} through sudo without being asked for a password
+  \item Adam can run any command without a password
+  \item Adam can reboot only after entering the root password
+  \item Every user can reboot without a password
+\end{enumerate}
+\item Which sudoers line lets user \texttt{alice} run only \texttt{/usr/bin/systemctl} as root, still asking for her password?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{alice\ ALL=(ALL)\ ALL}
+  \item \texttt{alice\ ALL=(root)\ NOPASSWD:\ ALL}
+  \item \texttt{alice\ ALL=(root)\ /usr/bin/systemctl}
+  \item \texttt{alice\ ALL=(root)\ !/usr/bin/systemctl}
+\end{enumerate}
+\item What does \texttt{sudo\ -l} show?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item All processes currently running as root on this host
+  \item The sudo log of commands the user has already run
+  \item The members of the \texttt{sudo} group and their privileges
+  \item Which commands the invoking user may run with sudo on this host
+\end{enumerate}
+\item Which \texttt{sudo} option starts a login shell as the target user, reading that user\textquotesingle s profile files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-E}
+  \item \texttt{-i}
+  \item \texttt{-l}
+  \item \texttt{-u}
+\end{enumerate}
+\item Which command runs \texttt{make\ install} as root while asking sudo to keep your current environment variables?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sudo\ -i\ make\ install}
+  \item \texttt{sudo\ -s\ make\ install}
+  \item \texttt{sudo\ -k\ make\ install}
+  \item \texttt{sudo\ -E\ make\ install}
+\end{enumerate}
+\item Which sudoers \texttt{Defaults} setting makes commands run with a minimal, clean environment instead of the caller\textquotesingle s variables?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{env\_keep}
+  \item \texttt{requiretty}
+  \item \texttt{env\_reset}
+  \item \texttt{secure\_path}
+\end{enumerate}
+\item What does the execute (\texttt{x}) permission mean on a directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The directory can be entered and traversed to reach entries inside it
+  \item Programs stored in the directory can be run by any user
+  \item New files can be created in the directory by group members
+  \item The names of the entries in the directory can be listed
+\end{enumerate}
+\item Bob has write and execute permission on \texttt{/shared}, which has no sticky bit. A file there is owned by alice with mode \texttt{444}. Can bob delete it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item No, because the file\textquotesingle s mode \texttt{444} makes it read-only for everyone
+  \item Yes, because deletion needs write and execute permission on the directory, not the file
+  \item No, because only the owner of a file can ever delete it
+  \item Yes, but only if bob is also a member of alice\textquotesingle s primary group
+\end{enumerate}
+\item Which symbolic permissions does octal mode \texttt{754} represent?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rwxrwxr-\/-}
+  \item \texttt{rw-r-xr-\/-}
+  \item \texttt{rwxr-xr-\/-}
+  \item \texttt{rwxr-\/-r-x}
+\end{enumerate}
+\item Which octal mode does \texttt{chmod\ u=rw,go=r\ file.txt} set?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{664}
+  \item \texttt{640}
+  \item \texttt{755}
+  \item \texttt{644}
+\end{enumerate}
+\item What is the effect of \texttt{chmod\ o-rwx\ file.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It removes read, write and execute for others, leaving owner and group unchanged
+  \item It grants read, write and execute permission to others
+  \item It removes all permissions for the owner, leaving group and others
+  \item It makes the file immutable, so nobody else can change it
+\end{enumerate}
+\item With \texttt{umask\ 027}, what permissions does a new regular file get when the program requests mode \texttt{666}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rw-r-\/-r-\/-}
+  \item \texttt{rw-rw-r-\/-}
+  \item \texttt{rwxr-x-\/-\/-}
+  \item \texttt{rw-r-\/-\/-\/-\/-}
+\end{enumerate}
+\item With \texttt{umask\ 033}, which modes do a new file (requested as \texttt{666}) and a new directory (requested as \texttt{777}) get?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item File \texttt{644}, directory \texttt{744}
+  \item File \texttt{633}, directory \texttt{744}
+  \item File \texttt{644}, directory \texttt{755}
+  \item File \texttt{633}, directory \texttt{733}
+\end{enumerate}
+\item Why can ordinary users change their own password even though \texttt{/etc/shadow} is writable only by root?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/shadow} has the sticky bit set
+  \item Users are temporarily added to the \texttt{root} group
+  \item \texttt{/usr/bin/passwd} is setuid root, so it runs with the file owner\textquotesingle s privileges
+  \item Password changes are written to the user\textquotesingle s home directory
+\end{enumerate}
+\item On Linux, you run \texttt{chmod\ 4755} on a root-owned shell script \texttt{/usr/local/bin/backup.sh} that runs \texttt{id\ -u}. What does it print when alice runs it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{0}, because the setuid bit makes the script run as root
+  \item Alice\textquotesingle s own UID, because Linux ignores setuid on interpreted scripts
+  \item \texttt{0}, but only if the script starts with \texttt{\#!/bin/bash}
+  \item Nothing, because the kernel refuses to run setuid scripts
+\end{enumerate}
+\item \texttt{ls\ -l} shows \texttt{-rwSr-\/-r-\/-} for a file. What does the uppercase \texttt{S} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The setuid bit is set, but the owner has no execute permission
+  \item The file is a socket, shown by \texttt{S} in the owner field
+  \item The sticky bit is set, and others have no execute permission
+  \item The file is a symbolic link to a setuid program
+\end{enumerate}
+\item Which permission on a shared project directory makes new files inherit the directory\textquotesingle s group?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Sticky bit (\texttt{chmod\ +t})
+  \item Setuid (\texttt{chmod\ u+s})
+  \item Setgid (\texttt{chmod\ g+s})
+  \item Group write (\texttt{chmod\ g+w})
+\end{enumerate}
+\item \texttt{/srv/proj} has mode \texttt{drwxrwsr-x}. After \texttt{chmod\ 0775\ /srv/proj} with GNU coreutils, what does \texttt{ls\ -ld\ /srv/proj} show?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{drwxrwxr-x}, because the leading \texttt{0} clears all special bits
+  \item \texttt{drwxrwsr-x}, because GNU \texttt{chmod} keeps a directory\textquotesingle s setgid bit here
+  \item \texttt{drwxrwSr-x}, because the group execute bit is removed
+  \item \texttt{drwxr-xr-x}, because \texttt{0775} resets the group bits
+\end{enumerate}
+\item What does the sticky bit do on a world-writable directory such as \texttt{/tmp}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It makes every file created in the directory executable
+  \item It prevents anyone, including root, from deleting files
+  \item It makes the system empty the directory at every reboot
+  \item Only a file\textquotesingle s owner, the directory\textquotesingle s owner or root can delete or rename the file
+\end{enumerate}
+\item Which command lists every file on the system that has the setuid bit set?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{find\ /\ -perm\ /2000\ -type\ f}
+  \item \texttt{find\ /\ -perm\ /1000\ -type\ d}
+  \item \texttt{ls\ -lR\ /\ \textbar{}\ grep\ rwx}
+  \item \texttt{find\ /\ -perm\ /4000\ -type\ f\ 2\textgreater{}/dev/null}
+\end{enumerate}
+\item What does \texttt{find\ /\ -perm\ /2000\ -type\ f\ -o\ -type\ d} match?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Setgid regular files, plus every directory on the system
+  \item Only setgid regular files and setgid directories
+  \item Only setgid directories
+  \item Nothing, because \texttt{-o} must be written inside parentheses
+\end{enumerate}
+\item Which command recursively sets mode \texttt{755} on every directory under \texttt{project/} without changing regular files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{chmod\ -R\ 755\ project/}
+  \item \texttt{find\ project/\ -type\ f\ -exec\ chmod\ 755\ \{\}\ +}
+  \item \texttt{find\ project/\ -type\ d\ -exec\ chmod\ 755\ \{\}\ +}
+  \item \texttt{chmod\ 755\ project/*}
+\end{enumerate}
+\item Which command changes the owner of \texttt{script.sh} to user \texttt{alice} and its group to \texttt{devs} in one step?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{chmod\ alice:devs\ script.sh}
+  \item \texttt{chown\ alice:devs\ script.sh}
+  \item \texttt{chgrp\ alice:devs\ script.sh}
+  \item \texttt{usermod\ -g\ devs\ alice\ script.sh}
+\end{enumerate}
+\item Which command grants user \texttt{bob} read and write access to \texttt{report.txt} through an ACL, keeping existing ACL entries?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{chmod\ u:bob:rw\ report.txt}
+  \item \texttt{setfacl\ -x\ u:bob:rw\ report.txt}
+  \item \texttt{getfacl\ -m\ u:bob:rw\ report.txt}
+  \item \texttt{setfacl\ -m\ u:bob:rw\ report.txt}
+\end{enumerate}
+\item Which command removes only the ACL entry for group \texttt{sales} from \texttt{budget.xls}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{setfacl\ -x\ g:sales\ budget.xls}
+  \item \texttt{setfacl\ -b\ budget.xls}
+  \item \texttt{setfacl\ -m\ g:sales:-\/-\/-\ budget.xls}
+  \item \texttt{chgrp\ -sales\ budget.xls}
+\end{enumerate}
+\item Which command removes all extended ACL entries from \texttt{data/}, keeping only the standard owner, group and other permissions?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{setfacl\ -x\ data/}
+  \item \texttt{setfacl\ -b\ data/}
+  \item \texttt{chmod\ a-rwx\ data/}
+  \item \texttt{getfacl\ -\/-remove-all\ data/}
+\end{enumerate}
+\item Which command makes every file later created in \texttt{project/} grant group \texttt{devs} read and write access by default?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{setfacl\ -m\ g:devs:rw\ project/}
+  \item \texttt{chmod\ g+s\ project/}
+  \item \texttt{setfacl\ -d\ -m\ g:devs:rw\ project/}
+  \item \texttt{setfacl\ -b\ project/}
+\end{enumerate}
+\item Directory \texttt{shared/} has the default ACL entry \texttt{default:group:devs:rw-}. A program running with \texttt{umask\ 077} creates \texttt{shared/new}, requesting mode \texttt{666}. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The umask applies as usual, so \texttt{new} is \texttt{rw-\/-\/-\/-\/-\/-\/-} and \texttt{devs} has no access
+  \item Default ACLs apply only to new subdirectories, not to files
+  \item \texttt{new} copies the directory\textquotesingle s own access ACL instead
+  \item The umask is not applied; \texttt{new} inherits the default ACL, so group \texttt{devs} can read and write it
+\end{enumerate}
+\item \texttt{getfacl\ notes.txt} shows the lines below. What access does user \texttt{joe} actually have?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rwx}, because named user entries ignore the mask
+  \item No access, because the mask overrides all entries
+  \item Read only, because the mask limits named users and groups
+  \item Read and execute, the default for named users
+\end{enumerate}
+\item A file has extended ACL entries. What does running \texttt{chmod\ g=r} on it change?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Only the owning group\textquotesingle s own ACL entry
+  \item The ACL mask, which can reduce named users\textquotesingle{} and groups\textquotesingle{} effective access
+  \item Nothing, because \texttt{chmod} is ignored on files with ACLs
+  \item It deletes all named ACL entries
+\end{enumerate}
+\item In the DN \texttt{uid=jdoe,ou=users,dc=example,dc=com}, what does \texttt{ou=users} represent?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The organizational unit (container) that holds the entry
+  \item The user\textquotesingle s login name
+  \item The domain the directory belongs to
+  \item The user\textquotesingle s group membership
+\end{enumerate}
+\item What is the conventional base DN for a directory serving the domain \texttt{example.com}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cn=example,cn=com}
+  \item \texttt{dc=example,dc=com}
+  \item \texttt{ou=example,ou=com}
+  \item \texttt{dn=example.com}
+\end{enumerate}
+\item Which TCP ports do plain LDAP and LDAP over SSL (LDAPS) use by default?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 389 and 636
+  \item 53 and 853
+  \item 88 and 464
+  \item 443 and 8443
+\end{enumerate}
+\item Which command searches the subtree \texttt{dc=example,dc=com} for the user \texttt{jdoe} using simple authentication?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ldapadd\ -x\ -b\ "dc=example,dc=com"\ "(uid=jdoe)"}
+  \item \texttt{ldapsearch\ -b\ "(uid=jdoe)"\ "dc=example,dc=com"}
+  \item \texttt{ldapsearch\ -x\ -b\ "dc=example,dc=com"\ "(uid=jdoe)"}
+  \item \texttt{ldapwhoami\ -x\ "dc=example,dc=com"\ "(uid=jdoe)"}
+\end{enumerate}
+\item Which LDAP filter matches entries that are of class \texttt{person} and have an email address?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{(\textbar{}(objectClass=person)(mail=*))}
+  \item \texttt{(objectClass=person,mail=*)}
+  \item \texttt{(!(objectClass=person)(mail=*))}
+  \item \texttt{(\&(objectClass=person)(mail=*))}
+\end{enumerate}
+\item Which file format is used to add, modify or export LDAP entries in bulk with tools such as \texttt{ldapadd} and \texttt{ldapmodify}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item JSON
+  \item CSV
+  \item YAML
+  \item LDIF
+\end{enumerate}
+\item A user entry in LDAP has only the \texttt{inetOrgPerson} object class, and \texttt{getent\ passwd\ jdoe} returns nothing. What is missing for Linux login?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The \texttt{posixAccount} class with \texttt{uidNumber}, \texttt{gidNumber}, \texttt{homeDirectory} and \texttt{loginShell}
+  \item A \texttt{mail} attribute holding the user\textquotesingle s email address
+  \item An \texttt{ou=groups} entry listing the user\textquotesingle s groups
+  \item The \texttt{organization} object class on the user\textquotesingle s entry
+\end{enumerate}
+\item On a host whose users come from LDAP through SSSD, \texttt{grep\ jdoe\ /etc/passwd} finds nothing. Which command shows whether the system can resolve \texttt{jdoe} as an account?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{grep\ jdoe\ /etc/shadow}
+  \item \texttt{getent\ passwd\ jdoe}
+  \item \texttt{ls\ -d\ /home/jdoe}
+  \item \texttt{awk\ -F:\ \textquotesingle{}\$1\ ==\ "jdoe"\textquotesingle{}\ /etc/passwd}
+\end{enumerate}
+\item \texttt{ldapsearch\ -x\ -b\ "dc=wrong,dc=com"\ "(uid=jdoe)"} ends with \texttt{result:\ 32\ No\ such\ object}. What does that tell you?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The client could not contact the LDAP server
+  \item The bind password was wrong
+  \item The server answered, but the search base DN does not exist
+  \item The search ran but no entry matched the filter
+\end{enumerate}
+\end{enumerate}

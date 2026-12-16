@@ -1,0 +1,410 @@
+\section{File Systems Quiz}\label{quiz:file_systems}
+Check your understanding of filesystem types and internals, the directory hierarchy, mounting, \texttt{/etc/fstab} and NFS.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which command creates an ext4 filesystem on the partition \texttt{/dev/sdb1}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mkfs\ -t\ ext3\ /dev/sdb1}
+  \item \texttt{mkfs.ext4\ /mnt/sdb1}
+  \item \texttt{format\ ext4\ /dev/sdb1}
+  \item \texttt{mkfs.ext4\ /dev/sdb1}
+\end{enumerate}
+\item What happens to the existing files on \texttt{/dev/sdb1} when you run \texttt{mkfs.ext4\ /dev/sdb1}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are lost, because a new empty filesystem replaces the old one
+  \item They are converted to the ext4 format
+  \item They are moved to a \texttt{lost+found} directory
+  \item They are kept, because \texttt{mkfs} only writes free space
+\end{enumerate}
+\item Which command sets the label \texttt{mydata} on an existing ext4 filesystem without reformatting it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mkfs.ext4\ -L\ mydata\ /dev/sdb1}
+  \item \texttt{blkid\ -L\ mydata}
+  \item \texttt{e2label\ /dev/sdb1\ mydata}
+  \item \texttt{findmnt\ -L\ mydata}
+\end{enumerate}
+\item In the \texttt{/etc/fstab} line below, which value is the mount options field?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{defaults}
+  \item \texttt{ext4}
+  \item \texttt{/mnt/external}
+  \item \texttt{2}
+\end{enumerate}
+\item In the \texttt{/etc/fstab} line below, what does the final \texttt{2} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Mount the filesystem two seconds after boot
+  \item Keep two backup copies with \texttt{dump}
+  \item Check the filesystem with \texttt{fsck} after the root filesystem
+  \item Allow two retries if mounting fails
+\end{enumerate}
+\item Why is \texttt{UUID=...} usually preferred over \texttt{/dev/sdb1} in \texttt{/etc/fstab}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item UUIDs make the filesystem mount faster at boot
+  \item Only UUIDs are accepted for ext4 filesystems
+  \item UUIDs encrypt the connection to the device
+  \item \texttt{/dev/sdX} names can change between boots, but the UUID does not
+\end{enumerate}
+\item Which command prints the UUID and filesystem type of \texttt{/dev/sdb1}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{blkid\ /dev/sdb1}
+  \item \texttt{df\ -h\ /dev/sdb1}
+  \item \texttt{e2label\ /dev/sdb1}
+  \item \texttt{fdisk\ -l\ /dev/sdb1}
+\end{enumerate}
+\item Which command mounts the filesystem with UUID \texttt{1234-abcd} on \texttt{/mnt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mount\ UUID=1234-abcd\ /mnt}
+  \item \texttt{mount\ /mnt\ UUID=1234-abcd}
+  \item \texttt{mount\ -t\ ext4\ 1234-abcd\ /mnt}
+  \item \texttt{mount\ /dev/1234-abcd\ /mnt}
+\end{enumerate}
+\item You just added a line to \texttt{/etc/fstab}. What should you run before rebooting to catch mistakes?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sync}
+  \item \texttt{sudo\ umount\ -a}
+  \item \texttt{sudo\ fsck\ /etc/fstab}
+  \item \texttt{sudo\ mount\ -a}
+\end{enumerate}
+\item Which \texttt{/etc/fstab} option mounts an external drive at boot when it is connected, but lets boot finish normally when it is not?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{noauto}
+  \item \texttt{ro}
+  \item \texttt{nofail}
+  \item \texttt{sync}
+\end{enumerate}
+\item Which mount option stops the kernel from updating a file\textquotesingle s access time every time it is read?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{nosuid}
+  \item \texttt{nodev}
+  \item \texttt{noatime}
+  \item \texttt{sync}
+\end{enumerate}
+\item You want to browse a disk taken from a damaged system without being able to change its files through the mount. Which command is appropriate?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sudo\ mount\ -o\ rw\ /dev/sdb1\ /mnt/external}
+  \item \texttt{sudo\ mount\ -o\ ro\ /dev/sdb1\ /mnt/external}
+  \item \texttt{sudo\ mount\ -o\ noexec\ /dev/sdb1\ /mnt/external}
+  \item \texttt{sudo\ mount\ -o\ remount\ /dev/sdb1\ /mnt/external}
+\end{enumerate}
+\item What does the \texttt{noexec} mount option do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Makes the filesystem read-only
+  \item Ignores device files on the filesystem
+  \item Hides executable files from directory listings
+  \item Prevents programs on the filesystem from being executed directly
+\end{enumerate}
+\item What does the \texttt{nosuid} mount option do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Ignores set-user-ID and set-group-ID bits on files in that filesystem
+  \item Prevents users other than root from mounting it
+  \item Removes all user ownership information
+  \item Disables symbolic links
+\end{enumerate}
+\item The root filesystem was mounted read-only during recovery. Which command makes it writable without rebooting?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mount\ -a\ /}
+  \item \texttt{umount\ -l\ /}
+  \item \texttt{mount\ -\/-bind\ /\ /}
+  \item \texttt{mount\ -o\ remount,rw\ /}
+\end{enumerate}
+\item Which command makes the contents of the image file \texttt{ubuntu.iso} browsable at \texttt{/mnt/iso}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sudo\ mount\ -\/-bind\ ubuntu.iso\ /mnt/iso}
+  \item \texttt{sudo\ cp\ ubuntu.iso\ /mnt/iso}
+  \item \texttt{sudo\ mount\ -o\ loop\ ubuntu.iso\ /mnt/iso}
+  \item \texttt{sudo\ tar\ -xf\ ubuntu.iso\ /mnt/iso}
+\end{enumerate}
+\item Which command makes the existing directory \texttt{/var/log} also accessible at \texttt{/mnt/logs}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mount\ -o\ loop\ /var/log\ /mnt/logs}
+  \item \texttt{mount\ -t\ tmpfs\ /var/log\ /mnt/logs}
+  \item \texttt{mount\ -o\ remount\ /var/log\ /mnt/logs}
+  \item \texttt{mount\ -\/-bind\ /var/log\ /mnt/logs}
+\end{enumerate}
+\item The directory \texttt{/mnt/external} contains \texttt{oldfile.txt}. What happens to it when you mount \texttt{/dev/sdb1} on \texttt{/mnt/external}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It is deleted
+  \item It is copied onto the USB drive
+  \item It is hidden until the filesystem is unmounted
+  \item It appears alongside the USB drive\textquotesingle s files
+\end{enumerate}
+\item \texttt{sudo\ umount\ /mnt/external} fails with "target is busy". What is a common cause?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The filesystem has errors that need \texttt{fsck}
+  \item A process has its working directory or an open file there
+  \item The device was mounted with \texttt{nofail}
+  \item The command must be spelled \texttt{unmount}
+\end{enumerate}
+\item Which command shows which processes are using the mount at \texttt{/mnt/external}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{findmnt\ /mnt/external}
+  \item \texttt{df\ -h\ /mnt/external}
+  \item \texttt{sudo\ fuser\ -vm\ /mnt/external}
+  \item \texttt{lsblk\ /mnt/external}
+\end{enumerate}
+\item What does \texttt{umount\ -l\ /mnt/external} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Lists processes that keep the mount busy
+  \item Forces the unmount and kills processes using it
+  \item Unmounts every filesystem listed in \texttt{/etc/fstab}
+  \item Detaches the mount point now and finishes cleanup once it is no longer busy
+\end{enumerate}
+\item Why should you unmount a USB drive before unplugging it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Linux caches writes, and unmounting ensures they are written to the device
+  \item Unmounting erases temporary files from the drive
+  \item The drive cannot be detected again otherwise
+  \item Unmounting checks the drive for viruses
+\end{enumerate}
+\item Which utility lists mounted filesystems as a tree with their sources, types and options?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{findmnt}
+  \item \texttt{blkid}
+  \item \texttt{fdisk\ -l}
+  \item \texttt{du\ -h}
+\end{enumerate}
+\item Which command shows the filesystem type, such as \texttt{ext4} or \texttt{nfs4}, of the filesystem that holds \texttt{/mnt/data/report.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{df\ -T\ /mnt/data/report.txt}
+  \item \texttt{file\ /mnt/data/report.txt}
+  \item \texttt{stat\ -c\ \%s\ /mnt/data/report.txt}
+  \item \texttt{ls\ -l\ /mnt/data/report.txt}
+\end{enumerate}
+\item In \texttt{/proc/filesystems}, what does \texttt{nodev} in front of \texttt{tmpfs} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item tmpfs is mounted with the \texttt{nodev} option
+  \item tmpfs is not backed by a block device
+  \item tmpfs is listed but not supported by the kernel
+  \item tmpfs cannot contain device files
+\end{enumerate}
+\item You rename the image \texttt{logo.png} to \texttt{logo.txt}. What does \texttt{file\ logo.txt} report?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ASCII\ text}, because the name ends in \texttt{.txt}
+  \item \texttt{data}, because the name and contents disagree
+  \item \texttt{PNG\ image\ data}, read from the file\textquotesingle s contents
+  \item An error, because the extension is not registered
+\end{enumerate}
+\item What should you do before running \texttt{fsck} to repair the ext4 filesystem on \texttt{/dev/sdb1}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Mount it read-write so changes can be saved
+  \item Run \texttt{mkfs.ext4} to reset its metadata
+  \item Delete its \texttt{lost+found} directory
+  \item Unmount it
+\end{enumerate}
+\item \texttt{e2fsck\ /dev/sdb1} reports a damaged superblock. The ext4 filesystem uses 4 KiB blocks. Which command checks it using the first backup superblock?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{e2fsck\ -b\ 32768\ /dev/sdb1}
+  \item \texttt{mkfs.ext4\ -b\ 32768\ /dev/sdb1}
+  \item \texttt{tune2fs\ -l\ 32768\ /dev/sdb1}
+  \item \texttt{e2label\ /dev/sdb1\ 32768}
+\end{enumerate}
+\item What does \texttt{tune2fs\ -l\ /dev/sdb1} display?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Live I/O statistics for the device
+  \item The files in the filesystem\textquotesingle s root directory
+  \item Superblock details such as block count, UUID and features
+  \item The options it is currently mounted with
+\end{enumerate}
+\item Which statement about resizing an ext4 filesystem with \texttt{resize2fs} is true?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It can shrink a mounted filesystem, but growing requires unmounting
+  \item It can grow a mounted filesystem, but shrinking requires unmounting
+  \item It also changes the size of the underlying partition
+  \item It only works on ext2, so ext4 must be converted first
+\end{enumerate}
+\item Which command converts an existing ext2 filesystem to ext3 by adding a journal?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{tune2fs\ -O\ has\_journal\ /dev/sdb1}
+  \item \texttt{mkfs.ext3\ /dev/sdb1}
+  \item \texttt{resize2fs\ -j\ /dev/sdb1}
+  \item \texttt{e2label\ /dev/sdb1\ ext3}
+\end{enumerate}
+\item Which filesystem added journaling to the ext family for the first time?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item ext2
+  \item ext3
+  \item ext4
+  \item FAT32
+\end{enumerate}
+\item An ext4 machine loses power in the middle of heavy writes. What happens when the filesystem is mounted again?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The journal is replayed to restore consistent metadata; uncommitted writes may be lost
+  \item Every file written since the last \texttt{fsck} is rolled back to its earlier content
+  \item The filesystem must be recreated with \texttt{mkfs.ext4} before it can be used
+  \item Nothing special happens, because ext4 writes all data synchronously
+\end{enumerate}
+\item Which Linux filesystem uses copy-on-write and natively supports snapshots and subvolumes?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item ext4
+  \item XFS
+  \item Btrfs
+  \item FAT32
+\end{enumerate}
+\item Which filesystem, originally developed by Silicon Graphics, is known for high performance with large files and parallel I/O?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item ext3
+  \item ReiserFS
+  \item JFS
+  \item XFS
+\end{enumerate}
+\item What is the role of the Virtual File System (VFS) in the Linux kernel?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It stores files in RAM instead of on disk
+  \item It shares files with other machines over a network
+  \item It gives programs one interface to many filesystem types
+  \item It encrypts data before it reaches the disk
+\end{enumerate}
+\item Copying a 6 GB video to a USB stick fails, although the stick has plenty of free space. The stick is most likely formatted with which filesystem?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item FAT32
+  \item exFAT
+  \item ext4
+  \item NTFS
+\end{enumerate}
+\item A FAT32 USB stick mounted by root shows every file owned by root, and \texttt{chown} on it fails. How do you let the user with UID 1000 write to it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Remount it with \texttt{-o\ uid=1000,gid=1000}
+  \item Run \texttt{chown\ -R\ 1000:1000} again with \texttt{sudo}
+  \item Run \texttt{tune2fs\ -o\ user\_xattr} on the device
+  \item Add \texttt{usrquota} to its mount options
+\end{enumerate}
+\item A program needs temporary files that survive a reboot. Which directory is intended for that?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/tmp}
+  \item \texttt{/var/tmp}
+  \item \texttt{/run}
+  \item \texttt{/proc}
+\end{enumerate}
+\item \texttt{/tmp} has mode \texttt{drwxrwxrwt} (1777). Why can\textquotesingle t user bob delete alice\textquotesingle s file \texttt{/tmp/a.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/tmp} is mounted with \texttt{noexec}
+  \item bob lacks write permission on \texttt{a.txt} itself
+  \item tmpfs does not allow files to be deleted
+  \item The sticky bit lets only a file\textquotesingle s owner, the directory owner or root remove it
+\end{enumerate}
+\item Where should an administrator install a program compiled from source so it does not clash with distribution-managed packages?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/usr/bin}
+  \item \texttt{/usr/local/bin}
+  \item \texttt{/bin}
+  \item \texttt{/etc}
+\end{enumerate}
+\item Why should you never store persistent files in \texttt{/proc} or \texttt{/sys}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are mounted read-only for all users
+  \item They are wiped and rebuilt by a nightly job
+  \item They are encrypted with a per-boot key
+  \item They are kernel-generated pseudo filesystems, not disk storage
+\end{enumerate}
+\item How do block device files differ from character device files under \texttt{/dev}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Block devices are virtual, while character devices are physical
+  \item Block devices move fixed-size blocks, while character devices move byte streams
+  \item Block devices are root-only, while character devices are world-readable
+  \item Block devices hold directories, while character devices hold files
+\end{enumerate}
+\item Which file on an NFS server defines which directories are shared and which clients may access them?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/fstab}
+  \item \texttt{/etc/hosts.allow}
+  \item \texttt{/etc/exports}
+  \item \texttt{/etc/idmapd.conf}
+\end{enumerate}
+\item After editing \texttt{/etc/exports}, which command applies the changes without restarting the NFS service?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sudo\ exportfs\ -u}
+  \item \texttt{sudo\ exportfs\ -v}
+  \item \texttt{showmount\ -e\ localhost}
+  \item \texttt{sudo\ exportfs\ -r}
+\end{enumerate}
+\item What does the \texttt{root\_squash} export option do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Gives client root full root access to the export
+  \item Prevents the server\textquotesingle s root user from reading the export
+  \item Forces all client users to log in as root
+  \item Maps requests from root on the client to an anonymous unprivileged user
+\end{enumerate}
+\item Which export option maps every client user, not just root, to the anonymous user?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{no\_root\_squash}
+  \item \texttt{all\_squash}
+  \item \texttt{no\_subtree\_check}
+  \item \texttt{async}
+\end{enumerate}
+\item What does the \texttt{sync} option in \texttt{/etc/exports} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The client caches all writes locally
+  \item The server commits changes to storage before replying to the client
+  \item Exports are re-read every minute
+  \item The export is mirrored to a second server
+\end{enumerate}
+\item Why is NFSv4 generally easier to put behind a firewall than NFSv3?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It uses UDP only
+  \item It needs no open ports at all
+  \item It uses a single main TCP port, 2049
+  \item It runs over HTTPS on port 443
+\end{enumerate}
+\item Which command mounts the export \texttt{/opt/shared} from the server \texttt{192.168.1.100} on \texttt{/mnt/nfs\_shared}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{sudo\ mount\ -t\ nfs\ /mnt/nfs\_shared\ 192.168.1.100:/opt/shared}
+  \item \texttt{sudo\ mount\ -t\ nfs\ 192.168.1.100:/opt/shared\ /mnt/nfs\_shared}
+  \item \texttt{sudo\ mount\ -t\ nfs\ 192.168.1.100\ /opt/shared\ /mnt/nfs\_shared}
+  \item \texttt{sudo\ mount\ -\/-bind\ 192.168.1.100:/opt/shared\ /mnt/nfs\_shared}
+\end{enumerate}
+\item From a client, which command lists the directories that the NFS server \texttt{192.168.1.100} advertises?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{exportfs\ -v\ 192.168.1.100}
+  \item \texttt{showmount\ -e\ 192.168.1.100}
+  \item \texttt{findmnt\ 192.168.1.100}
+  \item \texttt{nfsidmap\ -l\ 192.168.1.100}
+\end{enumerate}
+\item Mounting \texttt{192.168.1.100:/opt/shared} fails with \texttt{mount.nfs:\ access\ denied\ by\ server}, although port 2049 on the server is reachable. What is the most likely cause?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The client\textquotesingle s address is not covered by the export\textquotesingle s entry in \texttt{/etc/exports}
+  \item The server firewall is blocking TCP port 2049
+  \item The user\textquotesingle s UID differs between the client and the server
+  \item The client did not include \texttt{noatime} in its mount options
+\end{enumerate}
+\item The server exports \texttt{/opt/shared} with \texttt{ro}, and a client mounts it with default options. What happens when a client user runs \texttt{touch\ /mnt/nfs\_shared/new.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It succeeds, because the client mounted the share read-write
+  \item It succeeds locally, and the file is discarded at unmount
+  \item It fails with "Read-only file system"
+  \item It makes every NFS mount on the client read-only
+\end{enumerate}
+\item An NFS share is mounted with default options and the server crashes. What happens to client processes that read files on the share?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They receive an I/O error immediately
+  \item They block, and the client keeps retrying until the server returns
+  \item They read cached copies from the client\textquotesingle s local disk
+  \item The client unmounts the share automatically
+\end{enumerate}
+\item A laptop has an NFS share in \texttt{/etc/fstab} and hangs at boot when away from the office network. Which options fix this?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{defaults,sync}
+  \item \texttt{ro,noatime}
+  \item \texttt{hard,intr}
+  \item \texttt{\_netdev,nofail,x-systemd.automount}
+\end{enumerate}
+\item User alice has UID 1000 on an NFS client but UID 2000 on the server, and the export uses the default \texttt{sec=sys} authentication. Why does she get "Permission denied" on her own files in the share?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item NFS ignores file permissions for non-root users
+  \item The server always maps users to \texttt{nobody}
+  \item NFS sends the numeric UID 1000, which the server does not treat as alice
+  \item Usernames longer than four characters are not supported
+\end{enumerate}
+\item Files on an NFSv4 mount show the owner \texttt{nobody} even though the UIDs match. What is a likely cause?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The export uses \texttt{sync}
+  \item The NFSv4 ID-mapping domain in \texttt{/etc/idmapd.conf} differs between client and server
+  \item The client mounted the share with \texttt{noatime}
+  \item The server\textquotesingle s disk is full
+\end{enumerate}
+\item A client shows "Stale file handle" after the server\textquotesingle s exported directory was renamed and recreated. How do you fix it on the client?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Run \texttt{exportfs\ -r} on the client
+  \item Leave the directory, then unmount and remount the share
+  \item Run \texttt{fsck} on the NFS mount point
+  \item Delete and recreate the local mount point directory
+\end{enumerate}
+\end{enumerate}
