@@ -1,0 +1,83 @@
+\chapter{Why the 1969 Model Is Most of the Answer}\label{ch:containment_1969}\grade{6}
+
+This chapter expands Section~3 of \paperlinuxai{}. The paper's claim is short: AI is software; a running AI agent is a process; and the rules for what a process may do were settled when Unix was written \citep{ritchie1974,saltzer1975protection}. The rules are taught, one at a time and at length, in \cref{part:linux}. Here they are put back together for the one purpose the paper cares about: keeping an AI agent inside a box on your own machine.
+
+Nothing in this chapter is new to a system administrator. That is the point. The containment problem on the desktop is not unsolved; it is untaught.
+
+\section{Four rules}\label{sec:containment_1969-rules}
+
+\paragraph{Rule 1: every running program is a process, and every process belongs to a user.}
+When you start a program, the kernel creates a process and stamps it with the user ID of whoever started it (\cref{ch:processes}). The kernel checks that ID on every file open, every network socket, every signal sent to another process. A process cannot read a file its user may not read, and it cannot change its own user ID except through a small number of mechanisms that are themselves controlled by root (\cref{sec:permissions-setuid}).
+
+\begin{lstlisting}[language=bash]
+$ ps -o pid,user,cmd -p $$
+    PID USER     CMD
+  41233 alice    bash
+\end{lstlisting}
+
+An AI agent started from your shell is a process owned by you. It can do exactly what you can do. That is the problem.
+
+\paragraph{Rule 2: users are ordinary, and one user is not.}
+Root (user ID 0) may change the system itself: install software system-wide, alter other users' files, load kernel modules, open privileged ports. Every other user may not (\cref{ch:managing_users}). An ordinary user reaches root powers only through an explicit, logged, password-gated step, \texttt{sudo}, and only if an administrator has put that user in the sudoers configuration (\cref{sec:users-configuring-sudo-access}).
+
+On a typical home machine the sole account is in the sudo group, which means the gate is one password away for any process that user runs. An agent running as that user can be tricked, by a web page it reads or a file it opens, into asking for the password, or into waiting for a moment when the user has just typed it. The fix is not a better agent. The fix is a user that is not in the sudo group.
+
+\paragraph{Rule 3: a process inherits its parent's user and environment, and nothing more.}
+A program launched from a shell gets the shell's user ID, its environment variables, its open files, and its current directory (\cref{ch:shells_and_bash_configuration}). It does not get anything the shell did not have. If the shell belongs to an unprivileged user with no \texttt{sudo}, so does every program it starts, and every program those programs start, all the way down.
+
+This is why the whole scheme works from a single decision. Choose the user that starts the agent, and you have chosen what every descendant of the agent may touch.
+
+\paragraph{Rule 4: software enters the system through a package manager.}
+A package manager verifies what it installs against a signed index, records where every file went, and can remove it again cleanly (\cref{ch:package_managers}). Software installed by running whatever a web page offers does none of that. The paper's definition of a \emph{knowledgeable secure user} is someone who installs only through the package manager; the habit matters more for AI than for any previous kind of software, because an agent that can fetch and run code is only as safe as the rule it follows about where code comes from.
+
+\section{The box, in one listing}\label{sec:containment_1969-box}
+
+Put the four rules together and the containment of an AI agent on a Linux desktop is this:
+
+\begin{lstlisting}[language=bash]
+sudo useradd --create-home --shell /bin/bash agent   # rule 1: its own user
+sudo passwd -l agent                                 # no password login
+groups agent                                         # rule 2: not in sudo/wheel
+sudo chmod 700 /home/agent                           # its files are its own
+sudo -u agent -i                                     # rule 3: a shell as agent
+\end{lstlisting}
+
+Inside that shell the agent can create, read, and delete files under \texttt{/home/agent}, run programs already installed on the system, and (unless you take that away too, \cref{sec:agent_user-network}) talk to the network. It cannot read your home directory, your browser profile, or your SSH keys; it cannot install anything system-wide; it cannot become root; and it cannot escape to another user. \cref{ch:agent_user} walks through each step and the ways to tighten it.
+
+Modern Linux adds namespaces, control groups, seccomp filters, mandatory access control, and containers on top of this (\cref{ch:containers_and_docker}). They are worth having. But the 1969 model is already most of the answer, and it is the part that every Linux system has without installing anything.
+
+\section{What the rules do not cover}\label{sec:containment_1969-limits}
+
+The paper is careful about this and the book should be too. The Unix model bounds \emph{processes}, not \emph{weights}. It can say what an agent may touch. It cannot say what the model believes, whether it is being deceptive, or what several models on several machines will do in coordination. Three limits in particular:
+
+\begin{enumerate}
+  \item \textbf{Whatever the agent may touch, it may misuse.} If you give the agent user access to a shared directory, the agent can delete what is in it. If you let it reach the network, it can send what it has read. Containment decides the blast radius; it does not make the agent trustworthy inside that radius.
+  \item \textbf{The user is still in the loop.} An agent that cannot run \texttt{sudo} can still write a message asking you to. Indirect prompt injection, in which instructions hidden in a web page or document steer an agent that reads them, is a demonstrated attack \citep{greshake2023promptinjection}, and no file permission stops a person from doing what a convincing message asks.
+  \item \textbf{Kernel bugs exist.} An unprivileged process can, on rare occasions, exploit a kernel vulnerability to become root. Keeping the system updated through the package manager (rule~4 again) is the ordinary defense; namespaces and seccomp reduce the kernel surface an agent can reach.
+\end{enumerate}
+
+For the first two limits the paper proposes something outside the operating system: a contract language that bounds what an agent may \emph{mean}, not only what it may touch. \cref{ch:lean_contracts} takes that up.
+
+\section{The desktop landscape}\label{sec:containment_1969-landscape}
+
+Why does any of this need a chapter? Because the people who could apply it are few. The paper's rough figures: worldwide desktop share in late 2026 is roughly two-thirds to three-quarters Microsoft Windows, about a sixth to a quarter Apple, and under one in ten Linux, with the exact numbers moving month to month \citep{statcounter2026,wikipedia2026}. Of desktop Linux users, the paper estimates that fewer than half are knowledgeable secure users in the sense above. On that estimate the population able to contain an AI agent on its own machine could be as low as three percent of desktop users.
+
+The quantity that matters is therefore not the Linux share but the share of people who know the four rules. Windows and macOS both have user accounts and both have an administrator gate; what they lack is a population that was ever asked to think about them, and an installation culture built on package managers rather than downloaded installers. The paper's two paths out, education and industry, are the subject of its Section~9, and \cref{part:python,part:research,part:lean} are the education path in detail.
+
+\section{Exercises}\label{sec:containment_1969-exercises}
+
+\begin{exercise}
+On your own machine, run \texttt{groups} and \texttt{sudo -l}. Are you in the sudo or wheel group? If you are, then every program you run today could, in principle, ask you for the password that unlocks root. Write down one program you run that reads content from the internet.
+\end{exercise}
+
+\begin{exercise}
+Create the \texttt{agent} user as in \cref{sec:containment_1969-box}. As that user, try to read \texttt{/root}, \texttt{/home/\textit{you}/.ssh}, and \texttt{/etc/shadow}. Record what happens. Then try \texttt{sudo true}.
+\end{exercise}
+
+\begin{exercise}
+Rule~3 says a process inherits its parent's user. As \texttt{agent}, start a Python REPL and from it run \texttt{import os; os.system("id")}. Explain the output in terms of the rule.
+\end{exercise}
+
+\begin{exercise}
+List three things an agent running as \texttt{agent} could still do that you would not want it to. For each, say whether the fix is a file permission, a network rule, or something outside the operating system.
+\end{exercise}

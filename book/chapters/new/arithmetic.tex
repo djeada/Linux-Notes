@@ -1,0 +1,108 @@
+\chapter{Numbers, Typing, and the Four Operations}\label{ch:arithmetic}\grade{K}
+
+The K--6 proposal \citep{hartshorn2026k6} asks kindergarten to cover addition, subtraction, multiplication, and division in the first months, with a calculator and a computer, so that the rest of the year can go to typing and to the first ideas of programming. This chapter is the teaching material for that stretch. It is written for the sixth grader or adult who runs the lesson, not for the kindergartener, and it assumes the lesson is run at a computer with Python installed.
+
+\section{Why so fast?}\label{sec:arithmetic-why}
+
+The conventional sequence spends several years on arithmetic because it treats arithmetic as the destination. The proposal treats it as a tool, and tools are learned by use. A child who adds numbers in order to make a game character move, or who divides in order to share sweets in a program, practises more arithmetic in a week than a worksheet gives in a term, and does it with a reason.
+
+Two things make this possible that were not true when the conventional sequence was designed. The first is the calculator, which removes the need for fluency in long multiplication before any of its uses are available. The second is the programming language, which lets a five-year-old write \texttt{3 + 4} and see \texttt{7} appear, then change the \texttt{4} and see the answer change. The computer is a calculator whose buttons you can rearrange.
+
+``Fluent'' at this age does not mean fast mental arithmetic. It means knowing what each of the four operations does, being able to say which one a situation calls for, and being able to get the answer with a tool. The mastery check (\cref{sec:arithmetic-mastery}) tests exactly that.
+
+The constructionist tradition the proposal cites \citep{papert1980mindstorms} made the same argument fifty years ago with Logo: children learn mathematics by building things in which the mathematics does work for them. Python is the Logo of this book.
+
+\section{The calculator and the keyboard}\label{sec:arithmetic-keyboard}
+
+Open a terminal (\cref{ch:commands}) and type \texttt{python3}. The three angle brackets are Python waiting for you:
+
+\begin{lstlisting}[language=python]
+$ python3
+>>> 3 + 4
+7
+>>> 10 - 3
+7
+>>> 2 * 5
+10
+>>> 10 / 2
+5.0
+\end{lstlisting}
+
+This is the \emph{REPL}, which the student can call ``the calculator.'' Everything in this chapter happens here. The lesson's first goal is that the child can find the digits, the four operation keys, and Enter without looking for long; its second is that they type the sum rather than having it typed for them.
+
+\paragraph{Two kinds of division.}
+The last line above surprises adults as often as children. Python has two division operators. \texttt{/} always gives a decimal number (\texttt{5.0}, not \texttt{5}), because it is the division of measuring: ten metres shared between two people is five point zero metres each. \texttt{//} gives a whole number and throws the rest away, and \texttt{\%} gives the rest:
+
+\begin{lstlisting}[language=python]
+>>> 7 / 2
+3.5
+>>> 7 // 2
+3
+>>> 7 % 2
+1
+\end{lstlisting}
+
+The second kind is the division of sharing: seven sweets between two children is three each, with one left over. Kindergarten uses \texttt{//} and \texttt{\%} almost exclusively, because whole numbers are what a five-year-old counts, and because \cref{ch:long_division} is going to ask the child to build \texttt{//} and \texttt{\%} by hand.
+
+\paragraph{Typing.}
+A typing game is worth a few minutes of every session. There are many; the one requirement is that it runs in a terminal or a browser the student already uses, so that it does not become a reason to install software (\cref{sec:containment_1969-rules}, rule 4). \texttt{tt} and \texttt{ttyper} are terminal typing trainers available in most distributions' package managers. The target by the end of the year is that typing a line like \texttt{12 + 30} is not the slow part.
+
+\section{The four operations in Python}\label{sec:arithmetic-ops}
+
+The teaching order matters less than the habit of checking. Every operation is introduced with an object, a question, and the computer, in that order.
+
+\paragraph{Addition.} Two groups of blocks pushed together. ``How many?'' Count them; then type \texttt{5 + 3} and compare.
+
+\paragraph{Subtraction.} Take some away. ``How many left?'' Then \texttt{8 - 3}. Introduce the idea that \texttt{3 - 8} is also a question, and let the child see \texttt{-5} appear. Do not explain it yet; let it be strange.
+
+\paragraph{Multiplication.} Rows of blocks. ``Three rows of four: how many?'' Then \texttt{3 * 4}, and \texttt{4 * 3}, and the discovery that they match. The star takes a moment to accept as a times sign.
+
+\paragraph{Division.} Twelve blocks shared among three children. ``How many each?'' Then \texttt{12 // 3}. Then thirteen blocks: \texttt{13 // 3} and \texttt{13 \% 3}. The remainder is a block someone is holding, not a fraction.
+
+\paragraph{Names.}
+In the second half of the year, numbers get names:
+
+\begin{lstlisting}[language=python]
+>>> sweets = 13
+>>> children = 3
+>>> sweets // children
+4
+>>> sweets % children
+1
+>>> sweets = 20
+>>> sweets // children
+6
+\end{lstlisting}
+
+This is the first program the child writes, though nobody needs to call it that. The name is a box with a number in it; changing what is in the box changes every answer that uses it. That idea is most of what a variable is, and it carries straight into \cref{ch:long_division}.
+
+\paragraph{Mistakes.}
+A child will type \texttt{3 +} and press Enter and see \texttt{...} waiting, or type \texttt{3 x 4} and get an error. Both are good. The first teaches that the computer waits for a complete thought; the second teaches that the computer reads exactly what was typed. The tutor reads the error message aloud and asks what the computer did not understand. Reading error messages is a skill in the Python mastery gate (\cref{sec:mastery-python}), and it starts here.
+
+\section{Mastery check}\label{sec:arithmetic-mastery}
+
+By the end of kindergarten, at the REPL and without help, the student can:
+
+\begin{enumerate}
+  \item Start Python from a terminal and quit it (\texttt{exit()} or Ctrl-D).
+  \item Given a story (``four plates with three apples each''), say which operation it is and type it.
+  \item Say what \texttt{//} and \texttt{\%} give, and type a sharing problem with a remainder.
+  \item Give a number a name and use the name in a sum.
+  \item Type a short sum in a few seconds without hunting for keys.
+\end{enumerate}
+
+This is a gate in the sense of \cref{app:mastery}: a student who is not there yet gets more time and more sessions, not a repeated year.
+
+\section{Exercises for the tutor}\label{sec:arithmetic-exercises}
+
+\begin{exercise}
+Write five story problems for each operation using things in the classroom. For each, write the line of Python the student should type and what the REPL will print.
+\end{exercise}
+
+\begin{exercise}
+Type \texttt{7 / 2}, \texttt{7 // 2}, and \texttt{7 \% 2} and explain all three to a partner in words a five-year-old would use.
+\end{exercise}
+
+\begin{exercise}
+A student types \texttt{2 + 2 =} and presses Enter. What does Python say, and what do you say?
+\end{exercise}

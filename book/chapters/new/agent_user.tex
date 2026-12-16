@@ -1,0 +1,244 @@
+\chapter{Running an AI Agent as an Unprivileged User}\label{ch:agent_user}\grade{6}
+
+This is the practical core of \cref{part:ai}. \cref{ch:containment_1969} gave the rules; this chapter is the procedure. Every command here was run on a stock Linux system while the chapter was written. Commands prefixed with \texttt{sudo} need an administrator; everything else runs as the agent user.
+
+The goal is modest and exact: an agent that runs as its own user, with no \texttt{sudo}, a directory of its own, no access to your browser profile or keys, and, if you want, no network. Such an agent can do no more to the machine than any other unprivileged program.
+
+\section{Create the user}\label{sec:agent_user-create}
+
+\begin{lstlisting}[language=bash]
+sudo useradd --create-home --shell /bin/bash agent
+sudo passwd -l agent
+\end{lstlisting}
+
+\texttt{useradd} makes the account and its home directory (\cref{sec:users-adding-new-users}). \texttt{passwd -l} locks the password, so nobody, and nothing, can log in as \texttt{agent} with a password; the only way in is for an administrator to switch to it deliberately (\cref{sec:agent_user-run}). Check the result:
+
+\begin{lstlisting}[language=bash]
+$ id agent
+uid=1001(agent) gid=1001(agent) groups=1001(agent)
+$ groups agent
+agent : agent
+\end{lstlisting}
+
+The second line is the one that matters. The groups list must not contain \texttt{sudo}, \texttt{wheel}, \texttt{admin}, \texttt{docker}, or \texttt{disk}. Membership in \texttt{docker} is equivalent to root, because the Docker daemon runs as root and will mount any path a member asks for (\cref{ch:containers_and_docker}). If a distribution's \texttt{useradd} added a group you did not ask for, remove it with \texttt{gpasswd -d agent \textit{group}}.
+
+Also confirm that no sudoers rule mentions the user:
+
+\begin{lstlisting}[language=bash]
+sudo grep -r agent /etc/sudoers /etc/sudoers.d/ ; echo "exit $?"
+\end{lstlisting}
+
+An exit status of 1 from \texttt{grep} means no match, which is what you want (\cref{sec:users-configuring-sudo-access}).
+
+\section{Give it a workspace and nothing else}\label{sec:agent_user-workspace}
+
+By default a new home directory on many distributions is readable by every user on the system. Close it:
+
+\begin{lstlisting}[language=bash]
+sudo chmod 700 /home/agent
+ls -ld /home/agent
+# drwx------ 2 agent agent 4096 Dec 15 12:35 /home/agent
+\end{lstlisting}
+
+Now the agent's files are its own, and, just as important, your files are yours. Check from the agent's side that it cannot reach your home:
+
+\begin{lstlisting}[language=bash]
+sudo -u agent ls /home/alice
+# ls: cannot open directory '/home/alice': Permission denied
+\end{lstlisting}
+
+If that command succeeds, your own home directory is world-readable. Fix it with \texttt{chmod 750 /home/alice} (\cref{sec:permissions-numeric-file-permissions}). This is worth doing on every machine whether or not an agent is involved.
+
+\paragraph{One shared directory.}
+You will want to hand the agent some files and get results back. Make a directory for that and nothing else, owned by a group that both of you are in. The setgid bit (\cref{sec:permissions-setgid}) makes new files inherit the group:
+
+\begin{lstlisting}[language=bash]
+sudo groupadd agentshare
+sudo usermod -aG agentshare alice
+sudo usermod -aG agentshare agent
+sudo mkdir -p /srv/agentshare
+sudo chown root:agentshare /srv/agentshare
+sudo chmod 2770 /srv/agentshare
+\end{lstlisting}
+
+Log out and in again for the new group to take effect. From then on, anything either of you puts in \texttt{/srv/agentshare} is visible to the other, and nothing else is. If you prefer not to create a group, an access control list does the same for a single directory (\cref{sec:permissions-access-control-lists-acls}):
+
+\begin{lstlisting}[language=bash]
+sudo setfacl -m u:agent:rwx /srv/agentshare
+sudo setfacl -d -m u:agent:rwx /srv/agentshare   # default for new files
+\end{lstlisting}
+
+Resist the urge to share your whole home directory, or your projects directory, "just for now." The shared directory is the blast radius. Keep it small, and copy things into it rather than linking them.
+
+\section{Run it}\label{sec:agent_user-run}
+
+An interactive shell as the agent user:
+
+\begin{lstlisting}[language=bash]
+sudo -u agent -i
+\end{lstlisting}
+
+The \texttt{-i} asks for a login shell, which starts in \texttt{/home/agent} with the agent's own environment rather than yours (\cref{sec:users-using-the-su-command}). Inside it, \texttt{id} shows \texttt{agent}, \texttt{\$HOME} is \texttt{/home/agent}, and \texttt{sudo} does nothing useful:
+
+\begin{lstlisting}[language=bash]
+agent$ sudo true
+# agent is not in the sudoers file.  This incident will be reported.
+\end{lstlisting}
+
+To run a single command as the agent from a script, without an interactive shell:
+
+\begin{lstlisting}[language=bash]
+sudo -u agent -- some-agent --workdir /home/agent/work
+# or, on systems without sudo:
+sudo runuser -u agent -- some-agent --workdir /home/agent/work
+\end{lstlisting}
+
+\paragraph{Installing the agent itself.}
+Install the agent's software as the agent user, in the agent's home, never system-wide and never as root. A Python agent goes in a virtual environment (\cref{sec:game-install}):
+
+\begin{lstlisting}[language=bash]
+agent$ python3 -m venv ~/venv
+agent$ ~/venv/bin/pip install some-agent
+\end{lstlisting}
+
+The agent can then update, break, or corrupt only its own installation. If a vendor's instructions say \texttt{curl ... | sudo bash}, that is rule~4 of \cref{sec:containment_1969-rules} being broken; read the script first, and run it as \texttt{agent}, not as root, or find the package in your distribution's repository.
+
+\paragraph{Keys and tokens.}
+The agent will need an API key. Put it in a file in the agent's home with mode 600, and nowhere else:
+
+\begin{lstlisting}[language=bash]
+agent$ install -m 600 /dev/null ~/.config/agent.env
+agent$ editor ~/.config/agent.env     # API_KEY=...
+\end{lstlisting}
+
+Never put your own account's keys, SSH keys, or password-manager database in the agent's reach. The agent user cannot read \texttt{/home/alice/.ssh} (\cref{sec:agent_user-workspace}); keep it that way.
+
+\section{Watching it}\label{sec:agent_user-watch}
+
+Because the agent is a user, every tool in \cref{ch:processes} applies to it. What is it running right now?
+
+\begin{lstlisting}[language=bash]
+ps -u agent -o pid,ppid,etime,cmd
+\end{lstlisting}
+
+How much CPU and memory is it using? \texttt{top -u agent}. What files does it have open? \texttt{sudo lsof -u agent}. Stop everything it is doing:
+
+\begin{lstlisting}[language=bash]
+sudo pkill -u agent          # polite: SIGTERM
+sudo pkill -KILL -u agent    # if it does not stop
+\end{lstlisting}
+
+A process owned by \texttt{agent} cannot stop a process owned by you; the reverse is not true. That asymmetry is the whole relationship.
+
+\section{Cutting the network}\label{sec:agent_user-network}
+
+Whether the agent needs the network is a decision, not a default. An agent that writes code in a shared directory and has no network cannot leak what it reads, cannot fetch instructions from a web page, and cannot install anything you did not give it. Two ways to take the network away.
+
+\paragraph{Per command, with a network namespace.}
+\texttt{unshare} starts a command in a new network namespace that contains only a loopback interface and no route to anywhere:
+
+\begin{lstlisting}[language=bash]
+sudo -u agent -- unshare --user --net -- some-agent --workdir /home/agent/work
+\end{lstlisting}
+
+Inside, \texttt{ip link} (or \texttt{cat /proc/net/dev}) shows only \texttt{lo}, and any connection attempt fails at once. The \texttt{--user} flag lets an unprivileged user create the namespace on distributions that allow unprivileged user namespaces; if yours does not, run \texttt{unshare} through \texttt{sudo} and drop to the agent user inside it.
+
+\paragraph{For the whole user, with the firewall.}
+To block every outbound connection from processes owned by \texttt{agent}, whichever program makes it, use the firewall's owner match (\cref{ch:containment_1969} assumes \texttt{nftables}; the ported firewall note in the online repository covers \texttt{iptables} as well):
+
+\begin{lstlisting}[language=bash]
+sudo nft add table inet agentblock
+sudo nft add chain inet agentblock output '{ type filter hook output priority 0; }'
+sudo nft add rule inet agentblock output meta skuid agent oif != lo drop
+\end{lstlisting}
+
+To allow exactly one destination, say the model provider's API, add an \texttt{accept} rule for that address before the \texttt{drop}. Everything else the agent tries to reach is silently dropped, and \texttt{nft list table inet agentblock} shows the counters climbing when it tries.
+
+\section{Namespaces, bwrap, and firejail}\label{sec:agent_user-namespaces}
+
+The user account is the floor. Three tools raise it, in increasing order of effort.
+
+\paragraph{\texttt{unshare}} (part of \texttt{util-linux}, already installed) creates new namespaces for a single command: network, as above, but also mount (\texttt{--mount}), process IDs (\texttt{--pid --fork}), and others. It is enough for most purposes and needs no extra software.
+
+\paragraph{\texttt{bwrap}} (Bubblewrap, the sandbox underneath Flatpak) builds a fresh filesystem view for the command from an explicit list of what to bind in. Nothing not listed exists inside. A minimal agent sandbox:
+
+\begin{lstlisting}[language=bash]
+bwrap --ro-bind /usr /usr --ro-bind /etc/resolv.conf /etc/resolv.conf \
+      --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin \
+      --proc /proc --dev /dev --tmpfs /tmp \
+      --bind /home/agent/work /home/agent/work \
+      --unshare-all --share-net \
+      --die-with-parent \
+      -- some-agent --workdir /home/agent/work
+\end{lstlisting}
+
+Read it as a list of permissions: the system's programs read-only, one writable directory, a private \texttt{/tmp}, a network (drop \texttt{--share-net} to remove it), and nothing else, including no view of \texttt{/home/agent} beyond \texttt{work}. Run this as the \texttt{agent} user; the sandbox adds to the account, it does not replace it.
+
+\paragraph{\texttt{firejail}} wraps the same kernel features in profiles, so that
+\begin{lstlisting}[language=bash]
+firejail --net=none --private=/home/agent/work some-agent
+\end{lstlisting}
+does roughly what the \texttt{bwrap} line does, with a readable configuration file per program. It is the easiest of the three to hand to someone who does not want to learn namespace flags, and the hardest to be sure of, because the profile does the deciding.
+
+\paragraph{systemd.} If the agent should run as a service, \texttt{systemd-run} can start it as the agent user with sandboxing options in one line:
+
+\begin{lstlisting}[language=bash]
+sudo systemd-run --uid=agent --gid=agent \
+  -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
+  -p ReadWritePaths=/home/agent/work -p NoNewPrivileges=yes \
+  -p IPAddressDeny=any \
+  --unit=agent-job -- some-agent --workdir /home/agent/work
+\end{lstlisting}
+
+\texttt{journalctl -u agent-job} then shows everything it printed, and \texttt{systemctl stop agent-job} ends it (\cref{ch:processes}).
+
+\section{AI in a browser, in a VM}\label{sec:agent_user-browser}
+
+The K--6 proposal's rule for students is stricter than anything above: AI is used only through a browser, and the browser runs in its own virtual machine \citep{hartshorn2026k6}. The reasoning is that a child's machine should have no agent on it at all. A chat window in a browser cannot run commands on the machine; a browser in a VM cannot even see the machine's files. \cref{ch:containers_and_docker} covers containers and the difference between a container and a virtual machine; for the student rule, a VM is the right tool, because what is being contained is not a process but a whole browsing session.
+
+A minimal recipe on a Linux host is a stock distribution image in \texttt{virt-manager} (KVM) or GNOME Boxes with no shared folders and no clipboard sharing. The student uses AI in that window and types what they learn into their own machine by hand. That friction is deliberate: it is the line between using AI to understand and using it to produce, which the evidence says is the line that matters (\cref{ch:council_rules}).
+
+\section{Checklist}\label{sec:agent_user-checklist}
+
+Before an agent runs on a machine you care about:
+
+\begin{enumerate}
+  \item \texttt{id agent} shows a dedicated user with no membership in \texttt{sudo}, \texttt{wheel}, \texttt{admin}, \texttt{docker}, or \texttt{disk}.
+  \item \texttt{passwd -S agent} reports the password locked (\texttt{L}).
+  \item No line in \texttt{/etc/sudoers} or \texttt{/etc/sudoers.d/} names the user.
+  \item \texttt{/home/agent} is mode 700; your own home is at most 750.
+  \item Exactly one shared directory exists, and you can name every file in it.
+  \item The agent's software and virtual environment live under \texttt{/home/agent}.
+  \item Its API key is in a 600-mode file in its home, and none of your keys are reachable from it.
+  \item You have decided, in writing, whether it gets the network, and if so to which hosts.
+  \item You know the command that stops it (\texttt{sudo pkill -u agent}) and have run it once.
+  \item The system is updated through the package manager, and the agent was not installed with \texttt{curl | sudo bash}.
+\end{enumerate}
+
+None of this requires trusting the agent. It requires trusting the kernel, the same kernel every Linux user already trusts to keep one user out of another's files. That is what \paperlinuxai{} means when it says the box was designed in 1969 and most people have never opened it.
+
+\section{Exercises}\label{sec:agent_user-exercises}
+
+\begin{exercise}
+Work through \cref{sec:agent_user-create,sec:agent_user-workspace,sec:agent_user-run} on a machine or VM. At each step, write the command that would prove the step worked (for example, a command run as \texttt{agent} that should fail).
+\end{exercise}
+
+\begin{exercise}
+Create the shared directory with the group method, put a file in it as yourself, and modify it as \texttt{agent}. Then remove \texttt{agent} from the group and show that the modification now fails. Why was logging out needed after \texttt{usermod -aG}?
+\end{exercise}
+
+\begin{exercise}
+As \texttt{agent}, run
+\begin{lstlisting}[language=bash]
+python3 -c 'import urllib.request; print(urllib.request.urlopen("http://example.com").status)'
+\end{lstlisting}
+then run it again inside \texttt{unshare --user --net}. Explain both results.
+\end{exercise}
+
+\begin{exercise}
+The \texttt{bwrap} line in \cref{sec:agent_user-namespaces} binds \texttt{/etc/resolv.conf}. Remove that line and run the Python command from the previous exercise inside the sandbox with \texttt{--share-net}. What fails, and why is DNS a network question and not only a file question?
+\end{exercise}
+
+\begin{exercise}
+Write the checklist of \cref{sec:agent_user-checklist} as a shell script that prints PASS or FAIL for each item. Items 5 and 8 cannot be checked by a script; say why.
+\end{exercise}

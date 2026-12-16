@@ -1,0 +1,136 @@
+\chapter{Writing It Up: Greek Letters, \LaTeX{}, and a Short Report}\label{ch:writing_up}\grade{4}
+
+Grade~4 produces a short typeset report \citep{hartshorn2026k6}. This chapter teaches enough \LaTeX{} to write one: a title, a paragraph, an equation with Greek letters, a figure from \cref{ch:simulation}, and a reference. It ends by showing how this book and the two papers are built from source with the same tool, so that the student can see that what they are learning is what the authors used.
+
+\section{Why typeset?}\label{sec:writing_up-why}
+
+A report is a program whose output is a document. That is the honest reason to use \LaTeX{} with a nine-year-old rather than a word processor: the source is a text file, it lives next to the simulation in the same directory, it goes in the same repository, and when the simulation changes the figure can be rebuilt and the report rebuilt with one command. The student already runs programs from the shell and reads error messages; \LaTeX{} is one more.
+
+The other reason is the equations. The formula $t = \sqrt{2h/g}$ from \cref{sec:simulation-ball} is awkward to type anywhere else and natural here, and physics is written in Greek letters because the Latin ones ran out.
+
+\section{A minimal document}\label{sec:writing_up-minimal}
+
+Save this as \texttt{report.tex} in the directory with \texttt{falling\_ball.py}:
+
+\begin{lstlisting}[style=plain]
+\documentclass{article}
+\title{How Long Does a Ball Take to Fall?}
+\author{A. Student}
+\begin{document}
+\maketitle
+
+I dropped a ball from 10 metres in a simulation and measured
+how long it took to land. It took 1.43 seconds.
+
+\end{document}
+\end{lstlisting}
+
+Build it:
+
+\begin{lstlisting}[language=bash]
+$ latexmk -pdf report.tex
+$ ls
+report.pdf  report.tex  ...
+\end{lstlisting}
+
+\texttt{latexmk} runs \LaTeX{} as many times as needed (usually two or three, because page numbers and references settle on later passes) and stops when nothing changes. Open \texttt{report.pdf}. The student has typeset a document. Every \LaTeX{} document the student ever writes will have this shape: a class, a preamble, \texttt{\textbackslash begin\{document\}}, content, \texttt{\textbackslash end\{document\}}.
+
+\paragraph{Reading the errors.}
+Delete the \texttt{\textbackslash end\{document\}} line and build again. \LaTeX{} stops and prints a line number and a complaint. The habit from \cref{sec:arithmetic-ops} applies: read it aloud, find the line, fix it. \texttt{latexmk -pdf -interaction=nonstopmode} makes it stop asking questions and just report, which is what \texttt{build\_book.py} does for this book.
+
+\section{Greek letters and equations}\label{sec:writing_up-greek}
+
+Maths goes between dollar signs for inline, or in an \texttt{equation} environment for a displayed, numbered formula:
+
+\begin{lstlisting}[style=plain]
+The ball's height $h$ starts at 10 metres. Gravity $g$ is
+$9.8\,\mathrm{m/s^2}$. The time to fall is
+\begin{equation}
+  t = \sqrt{\frac{2h}{g}} \approx 1.43\ \mathrm{s}.
+  \label{eq:fall}
+\end{equation}
+My simulation agrees with Equation~\ref{eq:fall} to two decimal places.
+\end{lstlisting}
+
+which produces: The ball's height $h$ starts at 10 metres. Gravity $g$ is $9.8\,\mathrm{m/s^2}$. The time to fall is
+\begin{equation}
+  t = \sqrt{\frac{2h}{g}} \approx 1.43\ \mathrm{s}.
+  \label{eq:fall}
+\end{equation}
+My simulation agrees with \cref{eq:fall} to two decimal places.
+
+Greek letters are their names with a backslash: \texttt{\textbackslash alpha} $\alpha$, \texttt{\textbackslash theta} $\theta$, \texttt{\textbackslash pi} $\pi$, \texttt{\textbackslash omega} $\omega$, \texttt{\textbackslash Delta} $\Delta$. The orbit in \cref{sec:simulation-orbits} took $2\pi$ time units, so the student already needs one. A short table of the ones physics uses most:
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Letter & Command & Common use & Example \\
+\midrule
+$\alpha$ & \texttt{\textbackslash alpha} & an angle, a coefficient & $F = -\alpha v$ \\
+$\theta$ & \texttt{\textbackslash theta} & an angle & $\theta = 30^\circ$ \\
+$\pi$ & \texttt{\textbackslash pi} & 3.14159\ldots & $T = 2\pi$ \\
+$\omega$ & \texttt{\textbackslash omega} & how fast something turns & $\omega = 2\pi/T$ \\
+$\Delta$ & \texttt{\textbackslash Delta} & a change in something & $\Delta t = 0.01$ \\
+$\lambda$ & \texttt{\textbackslash lambda} & a wavelength; in Lean, a function & $\lambda = 500\,\mathrm{nm}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The \texttt{\textbackslash label} and \texttt{\textbackslash ref} pair is how a document refers to its own parts without the author counting. This book uses it on every section, which is why \cref{ch:simulation} is a link; \texttt{build\_book.py} adds a label to every heading it converts (\cref{sec:writing_up-latexmk}).
+
+\section{Figures from your simulation}\label{sec:writing_up-figures}
+
+\texttt{plot\_ball.py} wrote \texttt{ball.png}. Put it in the report:
+
+\begin{lstlisting}[style=plain]
+\usepackage{graphicx}     % in the preamble, before \begin{document}
+...
+\begin{figure}
+  \centering
+  \includegraphics[width=0.7\textwidth]{ball.png}
+  \caption{Height of the ball against time, from the simulation.}
+  \label{fig:ball}
+\end{figure}
+Figure~\ref{fig:ball} shows the height falling faster and faster.
+\end{lstlisting}
+
+\LaTeX{} decides where the figure goes, which annoys everyone the first time; it is placing it where it fits on the page, and the text should refer to it by number, not by ``below.'' Rebuild the figure by running the simulation again, rebuild the report with \texttt{latexmk}, and the new figure is in it. This is the whole reason for doing it this way.
+
+\section{Building with latexmk and Make}\label{sec:writing_up-latexmk}
+
+The student has now typed \texttt{python3 plot\_ball.py} and then \texttt{latexmk -pdf report.tex} several times. A \texttt{Makefile} says once how the pieces depend on each other:
+
+\begin{lstlisting}[language=make]
+report.pdf: report.tex ball.png
+	latexmk -pdf report.tex
+
+ball.png: plot_ball.py
+	python3 plot_ball.py
+
+clean:
+	latexmk -C
+	rm -f ball.png
+\end{lstlisting}
+
+(The indented lines must begin with a tab, not spaces; this is the most common first error.) Now \texttt{make} rebuilds only what changed: edit the simulation and \texttt{make} reruns it and the report; edit only the report and \texttt{make} skips the simulation. The papers this book accompanies are built this way (\texttt{papers/k6\_edu/Makefile} in the repository), and the book itself by \texttt{build\_book.py}, which does the same job in Python because it also has to convert chapters from Markdown and merge bibliographies.
+
+\paragraph{References.}
+A report that cites something uses a \texttt{.bib} file and \texttt{\textbackslash cite}. The student's first citation can be this book, or \citet{feynman1963lectures}, whose first chapters are readable at this grade with help. The mechanics are in any \LaTeX{} introduction; the habit is the thing to teach: a claim that came from somewhere says where.
+
+\section{Mastery}\label{sec:writing_up-mastery}
+
+The grade-4 capstone is a report of one to two pages with a title, an equation with at least one Greek letter, a figure produced by the student's own simulation, a reference, and a Makefile that builds it from scratch. It is presented to a younger student in five minutes. That is the ``short typeset report'' in Table~1 of the paper.
+
+\section{Exercises}\label{sec:writing_up-exercises}
+
+\begin{exercise}
+Write the orbit report: the simulation from \cref{sec:simulation-orbits}, a plot of the path, the equation $T = 2\pi r / v$, and a sentence comparing the simulated period with it.
+\end{exercise}
+
+\begin{exercise}
+Introduce three errors into your report, one at a time (a missing brace, a misspelled command, a figure file that does not exist), and write down what \LaTeX{} said for each.
+\end{exercise}
+
+\begin{exercise}
+Run \texttt{make} twice in a row. Why does the second run do nothing? Touch \texttt{plot\_ball.py} (\texttt{touch plot\_ball.py}, \cref{ch:files_and_dirs}) and run it again.
+\end{exercise}

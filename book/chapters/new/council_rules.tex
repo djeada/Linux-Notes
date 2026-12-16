@@ -1,0 +1,94 @@
+\chapter{The Council's AI-Use Rules}\label{ch:council_rules}\grade{6}
+
+In the K--6 proposal, a council of top sixth graders decides what and how the lower grades are taught, including whether and how AI is used, within a protected minimum curriculum that adults set and the council cannot vote away \citep{hartshorn2026k6}. The paper argues that this supplies the human mediation the evidence calls for, at the level of rules and norms rather than individual tutoring turns.
+
+This chapter is written for that council. It gives a starting set of rules, the evidence behind each, and the questions a council should ask before adopting, amending, or rejecting them. It is a draft to be argued with, which is the point of having a council.
+
+\section{What the evidence says}\label{sec:council_rules-evidence}
+
+The paper's reading of the literature reduces to three findings, and every rule below traces back to one of them.
+
+\paragraph{How AI is used matters more than whether it is used.}
+A review of 52 causal studies found that AI helps more when students use it to understand material than to produce work, and that producing work with it can lower later performance once it is removed \citep{walker2026scale}. The OECD makes the same point: completing a task with generative AI does not by itself produce learning \citep{oecd2026outlook}.
+
+\paragraph{Unsupervised help can harm; structured help can beat a human tutor.}
+In a field experiment with nearly a thousand high-school mathematics students, an unrestricted GPT-4 tutor improved practice performance but harmed later unassisted performance, while a version with learning safeguards largely avoided the harm \citep{bastani2025harm}. Socratic-style tools that prompt students with questions outperformed hint-giving chatbots \citep{young2026ies}. Human-supervised AI tutoring matched or beat human tutors in UK secondary schools \citep{learnlm2025eedi}, and a well-designed AI tutor produced more learning in less time than active learning in a university physics course \citep{kestin2025tutoring}.
+
+\paragraph{Offloading demanding work lowers engagement.}
+Outsourcing the hard part of a task to a general-purpose assistant can lower engagement and retention \citep{bastani2025harm,kosmyna2025brain}; the latter is a small preprint and should be weighed as such. The Institute of Education Sciences urges protecting productive struggle \citep{young2026ies}.
+
+\section{Starting rules}\label{sec:council_rules-rules}
+
+\subsection{Attempt first, then ask}\label{sec:council_rules-attempt}
+A student attempts every exercise without AI before asking AI anything about it. The attempt is kept (a file, a page, a screenshot) and shown alongside the AI's help.
+
+\emph{Why.} This is the single rule most directly supported by the evidence: it preserves productive struggle \citep{young2026ies} and keeps the student on the understanding side of the understand/produce distinction \citep{walker2026scale}. It also gives the teaching sixth grader something to look at. An attempt that is wrong in an interesting way is worth more to the tutor than a correct answer the AI produced.
+
+\emph{Questions for the council.} How long must an attempt be before asking is allowed? Does the rule apply to looking up a command's syntax, or only to solving the problem? Should the youngest grades have a shorter attempt window?
+
+\subsection{AI explains; the student produces}\label{sec:council_rules-explain}
+AI may explain a concept, explain an error message, explain a piece of code the student wrote, or ask the student questions. It may not write the program, the proof, the report, or the answer.
+
+\emph{Why.} The harm in \citet{bastani2025harm} came from the unrestricted condition, where the model would produce the answer; the safeguarded condition, which would not, avoided most of it. Socratic tools, which ask rather than tell, did best in the IES review \citep{young2026ies}.
+
+\emph{How to enforce it.} The attempt-first rule does most of the work. Beyond that, a student's final program should be typed by the student, not pasted. A council can make this physical: AI runs in a browser in a separate virtual machine with no clipboard sharing (\cref{sec:agent_user-browser}), so that anything that moves from the AI to the student's work moves through the student's hands.
+
+\emph{Questions for the council.} Is it acceptable for AI to write a test case? A line of boilerplate? Where is the line between explaining code and writing it?
+
+\subsection{Where AI may run}\label{sec:council_rules-where}
+On a student's own machine, AI is never installed as an agent, is never given the terminal or the mouse, and is reached only through a browser. The browser runs in its own virtual machine.
+
+\emph{Why.} This is the proposal's own rule and the subject of \cref{ch:containment_1969,ch:agent_user}. The reasoning is not only about safety. An agent that can run commands on the machine makes the produce side of the distinction frictionless; a chat window in a VM makes it costly. The rule is a learning rule as much as a security rule.
+
+\emph{Questions for the council.} At what grade, if any, may a student run a contained agent as in \cref{ch:agent_user}, as a lesson about containment itself? (The paper's answer is implicitly grade~6, as part of the Linux mastery gate.)
+
+\subsection{AI never grades the gate}\label{sec:council_rules-gate}
+Mastery-gate checks (\cref{app:mastery}) are done without AI, on paper or at a terminal with no network, and are observed by a person.
+
+\emph{Why.} The evidence for harm is specifically about what happens when the AI is removed \citep{bastani2025harm}. A gate that permits AI measures the pair, not the student. The pilot design in the paper calls for unassisted skill tests for the same reason.
+
+\subsection{The tutor is a person}\label{sec:council_rules-tutor}
+When a sixth grader is teaching, the sixth grader is the one who decides whether to open the AI, and does it in front of the student.
+
+\emph{Why.} Supervised AI tutoring is the condition that matched or beat human tutors \citep{learnlm2025eedi}; the supervision was the point. Teacher interviews warn that automating diagnosis and sequencing erodes professional judgment \citep{rind2026aimediated}; the council should expect the same for its own tutors and keep the judgment with them. It is also how tutors learn: tutors gain at least as much as tutees in cross-age tutoring \citep{chang2025crossage}, and they will not if the AI does the tutoring.
+
+\subsection{Rules are written down and have a date}\label{sec:council_rules-written}
+Every rule the council adopts is written in a file in a shared repository with the date, the vote, and the reasons. A rule can be changed by a later vote and the history stays.
+
+\emph{Why.} This is what a public, versioned, human-readable set of rules looks like, and it is a small version of what \paperlinuxai{} asks of the goals given to AI systems: that they live in a repository where anyone can read them and see when they changed. A council that keeps its own rules this way is practising the oversight the paper hopes a technically literate public will exercise. \cref{ch:lean_contracts} goes a step further and asks what it would mean for such rules to be checkable.
+
+\section{What adults keep}\label{sec:council_rules-adults}
+
+The council's authority is real but bounded, and it should know the bounds. Adults keep responsibility for safety, standards, and accountability. The protected minimum curriculum (civics, history, ethics, the arts, physical education, play) is set outside the council so that it cannot be voted away \citep{hartshorn2026k6,yogman2018play}. Anything that touches a child's wellbeing, data, or safety online is an adult decision, with the council consulted. If a rule above conflicts with an adult decision, the adult decision stands and the council records its disagreement.
+
+\section{Measuring whether the rules work}\label{sec:council_rules-measure}
+
+A council that sets rules should also want to know whether they work. The paper's pilot design gives the measures; here is how a council could run them at the scale of one school.
+
+\begin{itemize}
+  \item \textbf{Unassisted tests.} Each term, the same short Linux and Python test from \cref{app:mastery}, without AI. The number to watch is not the average but whether the gap between students who use AI heavily and those who do not is growing or shrinking.
+  \item \textbf{Attempt logs.} Under the attempt-first rule, every student has a record of attempts. A tutor can count how often the AI's help was about the attempt (understanding) versus a request for the answer (producing).
+  \item \textbf{Tutor outcomes.} The sixth graders who teach are tested too. If their own results drop, the teaching load is too high, which is one of the risks the paper names.
+  \item \textbf{A control.} Where possible, one class keeps the previous term's rules while another adopts a change, and the council compares. This is the after-school-module version of the paper's pilot, run by students.
+  \item \textbf{Wellbeing.} A short, anonymous survey each term on whether the rules feel fair and whether the council role is a burden. The paper's risk list includes pressure on eleven- and twelve-year-olds; the council should look for it in itself.
+\end{itemize}
+
+Results are written into the same repository as the rules, next to the vote they bear on.
+
+\section{Exercises}\label{sec:council_rules-exercises}
+
+\begin{exercise}
+Take one rule from \cref{sec:council_rules-rules} and write the strongest argument against it that you can, citing a finding from \cref{sec:council_rules-evidence}. Then say what you would need to measure to settle the disagreement.
+\end{exercise}
+
+\begin{exercise}
+A second grader is stuck on the game in \cref{ch:game}: the sprite moves but never stops at the edge of the window. Under the rules above, write what the AI is allowed to say to the student, and what it is not.
+\end{exercise}
+
+\begin{exercise}
+Set up a repository for the council's rules. Put the six rules above in it as separate files, each with a date and a placeholder vote. Make one change and show the history with \texttt{git log}.
+\end{exercise}
+
+\begin{exercise}
+The rule in \cref{sec:council_rules-where} forbids agents on student machines but \cref{ch:agent_user} teaches how to run one safely. Write a one-paragraph proposal to the council for a grade-6 lesson in which students run a contained agent, including what the lesson is meant to teach and what rule would need an exception.
+\end{exercise}

@@ -1,0 +1,62 @@
+\chapter{From Python Assertions to Lean: Contracts for Programs and Agents}\label{ch:lean_contracts}\grade{5--6}
+
+The second paper proposes a deterministic, human-readable \emph{contract language}, a restricted subset of Python built from assertions and translated to Lean~4, as the auditable core of an AI system, with neural networks confined to the role of fuzzy extensions that the core calls only when it must \citep{hartshorn2026linuxai,hartshorn2025nature}. The Unix sandbox of \cref{ch:agent_user} bounds what an agent may touch; the contract bounds what it may \emph{mean}. This chapter makes the idea concrete at the scale a student can check: one function, two assertions, one Lean structure.
+
+\section{What a contract is}\label{sec:lean_contracts-what}
+
+A contract is a promise between a function and whoever calls it. The caller promises the \emph{precondition}: the inputs make sense. The function promises the \emph{postcondition}: given sensible inputs, the output has a stated property. The student has been writing both since \cref{sec:long_division-check} without the names:
+
+\lstinputlisting[language=python]{code/clamp.py}
+
+The first \texttt{assert} is the precondition: a range whose low end is above its high end is nonsense, and the function refuses it. The second is the postcondition: whatever happens inside, the result is in the range. The body between them could be replaced by anything that keeps the promise.
+
+Python checks the two sentences every time the function runs, for the inputs it happens to get. If a bad input never arrives in testing, the bug ships. The \texttt{divide} trap in \cref{sec:long_division-subtraction} was exactly this: the precondition \texttt{b > 0} was never written down, and nothing failed until \texttt{b} was zero.
+
+\section{A restricted Python}\label{sec:lean_contracts-subset}
+
+The paper's contract language is not all of Python. It is the part that can be reasoned about: functions with explicit arguments and a single return, assertions at the top and bottom, integer and boolean arithmetic, \texttt{if}, loops with a stated reason for stopping, and no hidden state, no network, no files, no \texttt{eval}. That is roughly the Python of \cref{part:python}, and not by accident: the proposal's grades 1 and 2 teach the subset first because the subset is the part a person, or a proof checker, can read and be sure of.
+
+Everything outside the subset is where the ``fuzzy extensions'' live: a call to a neural network, a web request, a sensor reading. In the paper's design, the core calls them only when it must, treats what comes back as untrusted input, and checks it against a contract before using it, which is the software form of the attempt-first rule in \cref{sec:council_rules-attempt}: the model may suggest, the contract decides.
+
+\section{Translating to Lean}\label{sec:lean_contracts-translate}
+
+In Lean the two assertions stop being runtime checks and become part of the function's type:
+
+\lstinputlisting[language=lean]{code/Contract.lean}
+
+Read \texttt{Clamped lo hi} as ``a number together with proof that it is between \texttt{lo} and \texttt{hi}.'' The function \texttt{clamp} takes the precondition as an argument, \texttt{pre : lo $\leq$ hi}, exactly as \texttt{divide} took \texttt{h : b > 0} in \cref{sec:lean_intro-assert}, and it returns a \texttt{Clamped}, which it cannot construct without supplying the two proofs. The three branches each supply them: in the first, the result is \texttt{lo} itself, so \texttt{lo $\leq$ lo} is \texttt{Nat.le\_refl} and \texttt{lo $\leq$ hi} is the precondition; in the third, the proofs come from the two \texttt{if} tests having failed.
+
+Lean checks all of this once, when the file is compiled, for every possible \texttt{x}, \texttt{lo}, and \texttt{hi}. There is no input that reaches \texttt{clamp} without a proof of the precondition, and no output that leaves it without a proof of the postcondition. The Python version checks each run; the Lean version checks the program.
+
+The translation from one to the other was done by hand here, and the student should do it by hand for \texttt{divide}. The paper's proposal is that for the restricted subset the translation can be mechanical, which is what would let a contract written in readable Python be checked as Lean without anyone trusting the translator's judgment, only its correctness.
+
+\section{Where the sandbox ends and the contract begins}\label{sec:lean_contracts-boundary}
+
+Put the two halves of \cref{part:ai} side by side.
+
+The sandbox (\cref{ch:agent_user}) is enforced by the kernel. It answers: which files, which network, which other processes, how much CPU. It does not read the agent's code and does not care what the agent is trying to do. It is complete in its domain: if the agent user cannot read a file, no cleverness in the agent reads it.
+
+The contract (this chapter) is enforced by a proof checker. It answers: given these inputs, is this output one the rules allow. It reads the code and cares about nothing else. It is complete in its domain too: a function with a postcondition in its type cannot return a value that violates it.
+
+Neither covers the other. A contract cannot stop a process from opening a socket; a sandbox cannot stop a contained agent from returning a wrong answer inside its box. The paper's claim is that both are needed and that both already exist, one since 1969 and one in the form of modern proof assistants. The teaching claim of this book is that a student who has built the game, written the assertion, and proved \texttt{check\_all} understands the shape of both, and is the ``technically literate public'' the first paper hopes for: someone who, told that an AI's goals live in a public repository and are checked against a published contract, knows what that sentence means and what it does not guarantee.
+
+\paragraph{What it does not guarantee.}
+The paper lists the limits and so should the book. A proof about a program is only as good as the statement proved; a wrong postcondition is proved just as readily as a right one. A contract on the core says nothing about the neural network it calls, except that the network's output is checked before use. And a verified program running on an unverified kernel inherits that kernel's bugs. The contract moves the question from ``does the code do what it should'' to ``is the statement of what it should do correct,'' which is a better question, because people can read it.
+
+\section{Exercises}\label{sec:lean_contracts-exercises}
+
+\begin{exercise}
+Write \texttt{divide} from \cref{sec:long_division-subtraction} in the contract style in Python: precondition \texttt{b > 0}, postcondition \texttt{q * b + r == a and 0 <= r < b}. Then compare with \texttt{Division.lean}: which of the two assertions became the \texttt{h} argument, and which became the type of the result?
+\end{exercise}
+
+\begin{exercise}
+Change \texttt{Clamped} so that it also records that the result equals \texttt{x} whenever \texttt{x} was already in range. What new field does the structure need, and which branch of \texttt{clamp} can supply it?
+\end{exercise}
+
+\begin{exercise}
+The attempt-first rule (\cref{sec:council_rules-attempt}) can be written as a contract on a tutoring function: precondition, an attempt exists; postcondition, the reply contains no complete solution. Write both in plain English, then say which of them a proof checker could verify and which it could not, and why.
+\end{exercise}
+
+\begin{exercise}
+List three things the sandbox of \cref{ch:agent_user} prevents that no contract could, and three things a contract prevents that no sandbox could.
+\end{exercise}
