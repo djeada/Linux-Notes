@@ -1,0 +1,20 @@
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+
+This book is the supplementary material for two short papers. The first, \paperkvi{}, proposes a kindergarten-through-grade-six curriculum in which children learn arithmetic quickly and then program, simulate, and do research in a Linux environment, with the oldest students teaching the youngest. The second, \paperlinuxai{}, argues that the containment of AI on the desktop is, to first order, the problem Unix solved in 1969, and that it remains unsolved only because most people were never taught the solution. Condensed versions of both papers are in \cref{app:paper_k6,app:paper_linuxai}.
+
+The papers are deliberately short. They state a design and review the evidence for it, but they do not teach the material a sixth-grade council or an adult mentor would need in order to run it. That is what this book is for. It follows the sequence in Table~1 of the K--6 paper:
+
+\begin{itemize}
+  \item \cref{part:linux} is the Linux environment: the shell, files, users, permissions, processes, and package managers. It is the common mastery gate of the proposal and the floor of the containment argument. These chapters are ported, with edits, from Adam Djellouli's \emph{Linux Notes \& Guides} \citep{djeada2021linuxnotes}.
+  \item \cref{part:python} takes a child from the four arithmetic operations (kindergarten) through long division written in Python without the division operator (grade~1) to a playable game in pygame (grade~2).
+  \item \cref{part:research} covers physics simulation (grade~3) and writing a result up with Greek letters and \LaTeX{} (grade~4).
+  \item \cref{part:lean} introduces Lean~4 (grade~5) using only the core library, no Mathlib, and connects it to the contract-language idea in the second paper.
+  \item \cref{part:ai} is the containment material: why the 1969 model is most of the answer, how to run an AI agent as an unprivileged user, containers, and the rules a student council might set for AI use.
+\end{itemize}
+
+Every chapter can refer to any section of any other chapter, and the papers refer to the book by chapter, so the three documents form one set. Grade markers in the margin indicate where a chapter sits in the proposed sequence; they are proposals to be tested, not requirements.
+
+\paragraph{How to read the ported chapters.} The Linux chapters were written for adults and for students preparing for certification exams, and they go further than a grade-three student needs. A sixth-grade teaching council should treat them as the reference from which it builds lessons, not as the lessons themselves. The quizzes in \cref{app:quizzes} are suitable for checking a mastery gate.
+
+\paragraph{Conventions.} Shell examples assume Bash on Linux with GNU tools. A prompt of \texttt{\$} means an ordinary user; \texttt{\#} means root. Paths, user names, and device names are examples. Nothing in this book asks you to give an AI control of your terminal; see \cref{ch:agent_user} for how to let one run without that.
