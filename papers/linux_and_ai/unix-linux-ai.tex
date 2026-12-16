@@ -73,9 +73,10 @@ never opened it.
 % OS X 12.2% + macOS 7.6%, Linux 7.5%. The sketch's 76/16/6 is Windows-heavy
 % relative to both months.
 
-Worldwide desktop share in late 2026 is roughly three-quarters Microsoft
-Windows, about one-sixth Apple (macOS and OS~X combined), and well under one
-in ten Linux \cite{wikipedia2026,statcounter2026}. The exact figures move
+Worldwide desktop share in late 2026 is roughly two-thirds to
+three-quarters Microsoft Windows, between a sixth and a quarter Apple (macOS
+and OS~X combined), and under one in ten Linux
+\cite{wikipedia2026,statcounter2026}. The exact figures move
 from month to month and depend on how ``unknown'' user agents are counted,
 but the shape is stable: two commercial operating systems account for over
 ninety percent of home computers.
@@ -129,11 +130,16 @@ in doing so we keep control over the entire system.
 
 A public well educated in Linux and coding would therefore be able to contain
 AI without so much fear of it escaping. The question this paper is really
-about is: how do we get there from here? My previous proposal is for a
-computation-first, Linux-based K--6 education, in which AI runs only inside a
+about is: how do we get there from here? My previous proposal, a
+computation-first, Linux-based K--6 education in which AI runs only inside a
 sandbox that never controls the machine and humans set its goals
 \cite{hartshorn2026k6}, is one answer for the next generation. This paper is
-concerned with the present problem.
+concerned with the present problem. The procedure that the paragraph above
+compresses into four lines---a dedicated locked user, a closed home
+directory, one shared directory, no \texttt{sudo}, and the network cut with
+a namespace or a firewall rule---is written out step by step, with a
+checklist, in Chapters~20 and~21 of the companion book
+\cite{hartshorn2026book}.
 
 \section{The AI Containment Gap}
 \label{sec:gap}
@@ -248,12 +254,14 @@ understands and trusts. It is not a complete answer because the Unix model
 bounds \emph{processes}, not \emph{weights}. Permissions, namespaces, and
 firewalls can sandbox an agent's tools; they cannot tell you what the model
 believes, whether it is being deceptive, or what several models on several
-machines will do in coordination. Those are model-level and harness problems, 
+machines will do in coordination. Those are model-level and harness problems.
 My conceptual proposal for them is a deterministic, human-readable
 \emph{contract language}---a restricted subset of Python built from
-assertions and translated to LEAN4 \cite{demoura2021lean4}---as the auditable core of an AGI, with neural networks confined
+assertions and translated to Lean~4 \cite{demoura2021lean4}---as the auditable core of an AGI, with neural networks confined
 to the role of fuzzy-logic extensions that the core calls only when it must
-\cite{hartshorn2025nature}. The Unix sandbox bounds what the agent may touch;
+\cite{hartshorn2025nature}. Chapter~19 of the companion book works the idea
+at the smallest scale, turning a Python function's pre- and post-condition
+assertions into a Lean type \cite{hartshorn2026book}. The Unix sandbox bounds what the agent may touch;
 the contract language bounds what the agent may \emph{mean}. Both are needed.
 
 A global standard, then, means this: that every machine on which an AI acts
@@ -272,7 +280,9 @@ not exclusive.
 that teaches arithmetic quickly and then moves children into programming,
 simulation, and research in a Linux environment---where AI is available only
 inside a sandbox and humans set its goals---produces, in one generation, a
-public that can contain what it runs \cite{hartshorn2026k6}.
+public that can contain what it runs \cite{hartshorn2026k6}. The curriculum
+itself, from the four arithmetic operations to Lean~4, is Parts~II--IV of
+the companion book \cite{hartshorn2026book}.
 
 \paragraph{Industry.} The medium path. Vendors are now packaging the Unix
 model as ``AI control'' for enterprises that never learned it, and distributions are beginning to ship agents
