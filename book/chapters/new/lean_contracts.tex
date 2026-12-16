@@ -30,6 +30,10 @@ Lean checks all of this once, when the file is compiled, for every possible \tex
 
 The translation from one to the other was done by hand here, and the student should do it by hand for \texttt{divide}. The paper's proposal is that for the restricted subset the translation can be mechanical, which is what would let a contract written in readable Python be checked as Lean without anyone trusting the translator's judgment, only its correctness.
 
+\section{The contract that matters most}\label{sec:lean_contracts-matching}
+
+The clamp is a toy. The contract this book is really preparing the student for is in \cref{sec:local_ai-contract}: the rules under which a local AI may propose that four strangers meet in a park on Saturday. There the preconditions are what the person opted into and the postconditions are what may never leave the box, and the Lean version makes a forbidden category into a constructor that does not exist. Read that section after this one; it is the same move with higher stakes.
+
 \section{Where the sandbox ends and the contract begins}\label{sec:lean_contracts-boundary}
 
 Put the two halves of \cref{part:ai} side by side.

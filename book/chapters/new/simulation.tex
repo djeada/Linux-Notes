@@ -57,6 +57,23 @@ The proposal calls grades 4 and 5 ``physics research,'' which sounds grand for a
 
 The ethics clause in the paper applies at this scale too: the work is a way to learn inquiry, and nobody's result is owed to anyone.
 
+\section{A simulation of a city}\label{sec:simulation-blocks}
+
+Not every simulation is physics. Here is one with a budget in place of gravity, and it settles an argument that cities have been having for a century. A city has money $B$ each year and $N$ bad blocks. It can spread the money evenly, $B/N$ to each, or spend it on one block at a time. A block only changes visibly once it receives more than some threshold $T$; below that, the money is spent and nothing anyone can see happens.
+
+\lstinputlisting[language=python]{code/block_budget.py}
+
+Output:
+
+\begin{lstlisting}[style=plain]
+spread evenly: 5.0 per block per year -> 0 blocks fixed
+one at a time: 16 blocks fixed, each one finished
+\end{lstlisting}
+
+Spread evenly, five units per block never crosses the threshold of fifteen, so ten years of spending fix nothing, and the city's reports fill up with the phrase ``mixed results.'' One block at a time, the same money finishes sixteen blocks, and each finished block is a place the next block's residents can walk to and stand in. This is the arithmetic behind the block-by-block plan in \paperafterwork{} and \cref{sec:local_ai-block}: start with the worst block, finish it, move to the one next door. The student should change $T$, the budget, and the cost to fix, and find the point at which spreading starts to work (it is when $B/N > T$, which for a real city it never is).
+
+The lesson for the researcher is the same as for the falling ball: a loop with a threshold in it behaves differently from the same loop without one, and you cannot see that by thinking about averages. You have to run it.
+
 \section{Moving to the terminal}\label{sec:simulation-terminal}
 
 This is the grade in which the proposal introduces Linux, and the simulations are why. A simulation is a program that runs for a while and writes a file; it belongs in a terminal, not in a window. The student should by now be running everything from the shell (\cref{sec:long_division-shell}), and this is where \cref{part:linux} starts in earnest: \cref{ch:introduction} for what the system is, \cref{ch:commands} and \cref{ch:files_and_dirs} for moving around in it, \cref{ch:pipe_and_redirect} for sending a simulation's output into a file (\texttt{python3 orbit.py > result.txt}), and \cref{ch:processes} for the Ctrl-C the escaping planet needed.
@@ -64,6 +81,11 @@ This is the grade in which the proposal introduces Linux, and the simulations ar
 The target is the Linux mastery gate in \cref{sec:mastery-linux}, taken at the end of grade~3 or whenever the student is ready. The sixth-grade tutor should treat the ported chapters as a reference and build short lessons from them around the student's own simulations; a student who wants to see whether the orbit file grew is more interested in \texttt{ls -l} than one who is told to learn it.
 
 \section{Exercises}\label{sec:simulation-exercises}
+
+\begin{exercise}
+In \texttt{block\_budget.py}, make the threshold $T$ depend on how bad the block is (a list of twenty thresholds instead of one number). Does starting with the worst block or the easiest block fix more in ten years? Which would the residents of the worst block prefer, and why might the paper's plan choose it anyway?
+\end{exercise}
+
 
 \begin{exercise}
 Run \texttt{falling\_ball.py} with \texttt{dt} equal to 0.1, 0.01, and 0.001, and record the three answers next to the formula's. How does the error shrink as \texttt{dt} shrinks?

@@ -41,6 +41,8 @@ Then the program checks that sentence for every \texttt{a} up to 500 and every \
 
 This is the first assertion a student writes, and it is worth lingering on. A test is a claim about the program that the computer checks. It does not prove the program is right for numbers above 500; \cref{ch:lean_intro} shows a tool that can. But it catches almost every mistake a student actually makes, and it does so the moment the mistake is made rather than a week later.
 
+It is also, in miniature, the whole of what this book is for. \paperafterwork{} proposes an AI that may introduce neighbours to each other only under rules that are written down and checked by the computer; \cref{sec:local_ai-contract} shows those rules, and they are a list of \texttt{assert} statements of exactly this kind. A student who understands why \texttt{q * b + r == a} must hold understands what it means for a machine to be bound by a rule it cannot argue with.
+
 \section{Running it from the shell}\label{sec:long_division-shell}
 
 Until now everything has been typed at the REPL. A program this long lives in a file. Open an editor, paste the program into \texttt{long\_division.py}, and run it from the shell (\cref{ch:commands,ch:files_and_dirs}):

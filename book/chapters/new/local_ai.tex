@@ -1,0 +1,97 @@
+\chapter{The Local AI: What the Box Is For}\label{ch:local_ai}\grade{6}
+
+\cref{ch:agent_user} showed how to put an AI in a box. This chapter is about why anyone would want to, beyond safety, and it is the chapter in which the book's parts meet. The argument is from \paperafterwork{}, and it goes in four steps: work is going; what work gave people besides money cannot be replaced by money; the thing AI could replace it with requires the AI to know you; and the only acceptable way for an AI to know you is inside the box.
+
+\section{Work did three jobs}\label{sec:local_ai-work}
+
+Work paid people. It also gave them somewhere to be at nine in the morning, and it put them in rooms with people who were not family. Policy only ever counted the first, because it is the one that can be measured. The other two came free with the paycheck, and nobody designed them.
+
+AI is now taking the paycheck, beginning with the young. The first large study of payroll records after generative AI found that workers aged 22 to 25 in the occupations most exposed to it were being hired noticeably less, while experienced workers in the same jobs were not \citep{brynjolfsson2025canaries}. Those are the entry-level jobs that were always the way in. The common answer, an income without a job, is necessary; the evidence from the guaranteed-income pilot in Stockton, California, is that a monthly payment with no conditions made people more likely to find full-time work, not less \citep{west2021seed}. But the pilot could not test what happens when the income is permanent and the jobs above it are gone.
+
+What happens is known from a different literature. Social isolation raises the risk of early death by roughly a quarter to a third, comparable to the best-known risk factors and stronger in people under 65 \citep{holtlunstad2015loneliness}; the Surgeon General put the effect on a par with smoking fifteen cigarettes a day and found that one in two American adults already reported loneliness before the pandemic \citep{murthy2023loneliness}. For most adults, most of the people they see who are not family are people they work with. Remove the work and that set is empty.
+
+\section{Why not an AI therapist}\label{sec:local_ai-therapy}
+
+The reflex is to treat the lonely, and treatment is now free: a language model will talk to anyone, at any hour. The paper declines that path for two reasons, and students should be able to state both.
+
+The first is that the models are not good at it, and the failures are dangerous. Tested against the standards that define a competent human therapist, popular therapy chatbots showed stigma toward some conditions and, given an indirect suicidal prompt about tall bridges, listed the bridges \citep{moore2025therapy}. That may improve with training.
+
+The second will not. The missing ingredient in a lonely person's life is other people. A machine that supplies conversation in their place does not restore the ingredient; it substitutes for it, and the better it is at being talked to, the easier it makes not leaving the room. So the rule is that AI should not try to be a therapist in the traditional sense, directly giving advice as if it were a person. It should do what no therapist can: find the other people and get them into the same room.
+
+\section{An AI that knows you}\label{sec:local_ai-knows}
+
+To introduce you well, an AI has to know what you care about, when you are free, where you are, and who you would like to meet. A child born this year will have, by adulthood, an AI that has seen every conversation she has had with a machine, and if AI is integrated into the operating system, every file, message, and journey as well. Run the way AI is run today, with that history on a vendor's servers, this is the most complete surveillance apparatus ever built, and the fact that it is helpful does not change what it is.
+
+There is one architecture under which that knowledge is tolerable, and the student has already built it. The AI that knows a person runs on that person's machine, as an unprivileged user (\cref{sec:agent_user-create}), with the person's data in a directory that user owns and no other user can read (\cref{sec:agent_user-workspace}). It does not send the data anywhere; if it needs a larger model than the machine can run, it sends a question, not the file. When it wants to act in the world, it emits a \emph{proposal}, and the proposal is the only thing that leaves the box, and only after the person says yes. The rules by which it decides what to propose are written in the contract language of \cref{ch:lean_contracts}, published, and checkable.
+
+Call this the \emph{local AI}. Every piece of it is in this book: the user and the permissions in \cref{part:linux}, the network cut in \cref{sec:agent_user-network}, the contract in \cref{part:lean}. Its one novelty is the insistence that the thing which knows you is a process you own, on hardware you own, under rules you can read.
+
+\section{Matching for presence}\label{sec:local_ai-matching}
+
+What the local AI does with what it knows is the proposal of the paper, and it is stated as rules rather than a product, because products come and go.
+
+Matching is a negotiation between local AIs, not a query against a central database. Alice's AI, knowing that Alice said she would help with a park cleanup and is free on Saturday morning, broadcasts a proposal to nearby AIs: one person, Saturday 9--11, park cleanup, interests overlap on gardening. It carries no name and no address. Bob's AI, holding a compatible yes, replies in kind. Only when both sides have a group of three to eight does either AI show its person anything, and what it shows is one sentence: \emph{Four people who said they'd help at Weber Point want to clean it up Saturday at nine; two of them also garden. Go?} A yes sends a first name and a meeting point. A no sends nothing.
+
+The rules, which a council (\cref{ch:council_rules}) can adopt, amend, or reject:
+
+\begin{enumerate}
+  \item \textbf{Opt-in per category.} Volunteering, shared interests, and nothing the person did not switch on.
+  \item \textbf{Nothing inferred is shared without a yes.} The AI may notice a person is lonely. It may not tell anyone.
+  \item \textbf{Every match is explainable in one sentence.} If it cannot say why these people and this place, it does not propose it.
+  \item \textbf{Small groups first.} Three to eight. A pair is a date; a crowd is an audience; the group between is where friendships form and a stranger is safe.
+  \item \textbf{The rules are public.} Written in the contract language, kept in a repository with dates, checkable by anyone.
+  \item \textbf{Presence, not engagement.} The only number the system may optimise is hours people spent in the same room who would not otherwise have met. There is no app worth being in.
+\end{enumerate}
+
+\subsection{A proposal as a contract}\label{sec:local_ai-contract}
+
+Rules 1, 3, and 4 can be written down in the style of \cref{ch:lean_contracts} and run. This is the program a sixth grader writes to show that the rules are not slogans:
+
+\lstinputlisting[language=python]{code/proposal.py}
+
+Output:
+
+\begin{lstlisting}[style=plain]
+4 people free 9:00--11:00 for volunteer at Weber Point; shared: birds, gardening.
+refused: not a category this person opted into
+\end{lstlisting}
+
+Every \texttt{assert} is a rule. The first block says what the person agreed to and what makes sense; the second says what may never leave the box. The second call, a pair at a bar in a category the person never opted into, is refused before anything is built. The same shape in Lean puts the rules into the type, so that a proposal which breaks one cannot be constructed at all:
+
+\lstinputlisting[language=lean]{code/Proposal.lean}
+
+The \texttt{Category} type \emph{is} the opt-in list: there is no \texttt{dating} constructor, so no proposal of that kind exists. The commented-out \texttt{pair} does not compile, because \texttt{by decide} cannot prove $3 \leq 2$. And \texttt{never\_a\_crowd} is a theorem about every proposal there will ever be, proved in one line from the field that carries the rule. This is what ``the rules are public and checkable'' means, at the scale of a classroom.
+
+\section{Needs, not crimes}\label{sec:local_ai-needs}
+
+A game once proved the hard part. In the summer of 2016, Pok\'emon Go sent tens of millions of people out of their houses to the same parks and plazas, and a study of wearable-sensor data found that players walked substantially more and that the game, unlike every fitness app, reached people who had been sedentary \citep{althoff2016pokemon}. It brought people to the same place and gave them no reason to speak. The local AI is the missing feature.
+
+There is a tempting next step that students will think of and should learn to reject. A game that knows where everyone is could be connected to a city's cameras and direct a crowd to a crime in progress. The paper gives three reasons not to. A crowd summoned by a machine to a crime is a mob with a push notification, and the first bad outcome ends every program like it. The camera networks it would ride on are themselves contested: since 2025, dozens of American cities, including several in California, have cancelled licence-plate-camera contracts over who could access the data \citep{npr2026flock}. And it breaks the rule of \cref{sec:local_ai-knows}: a system that pushes people toward crimes must know where everyone is, now, centrally, which is the architecture the box exists to refuse.
+
+What survives is the mechanism with the danger removed. Replace \emph{crimes} with \emph{needs} and \emph{a camera} with \emph{a verified request}: a tree down across a street, a flooded underpass, an elder who needs a ride, a park that needs twenty people with bags on Saturday. Each goes into a channel of the 311 kind, not the 911 kind, and the matching system routes it to nearby people who said yes to that kind of thing. Nobody is sent toward danger or anywhere they did not opt into. The police are peacekeepers; they stop the worst and cannot make neighbours of strangers. That vacuum is the exact shape of a system that knows who is free and what they offered to do.
+
+\section{From tribe size up}\label{sec:local_ai-block}
+
+A system that produces rooms of three to eight people has produced the unit from which every larger human structure is built, and the paper's plan for what the units do is the subject of \cref{sec:simulation-blocks} in its arithmetic and of the paper itself in detail: start with the worst block in the city, fix it completely by published criteria, move only to the adjoining block, and count progress in \emph{openings}, the standing arrangements between neighbours (a spare key, a shared school pickup, a gate between two yards) that turn a fence into a watched street. The AI's job at every larger scale is scheduling and deconfliction, never leadership. It does not run anything. It knows who is free.
+
+\section{Exercises}\label{sec:local_ai-exercises}
+
+\begin{exercise}
+List what your own computer's AI assistant, if you use one, can see: which files, which accounts, which locations. Then list which of those a local AI in the box of \cref{ch:agent_user} could see. Where is the difference, in terms of users and permissions?
+\end{exercise}
+
+\begin{exercise}
+Add rule 2 (nothing inferred is shared without a yes) to \texttt{proposal.py}: give \texttt{make\_proposal} an argument \texttt{confirmed} listing the tags the person has confirmed, and refuse any overlap tag that is not in it.
+\end{exercise}
+
+\begin{exercise}
+Write the \texttt{explain} function's guarantee as a postcondition: the sentence must be under 160 characters and must mention the category, the window, and the place. Then write it as a Lean structure field.
+\end{exercise}
+
+\begin{exercise}
+Take the Weber Point example and trace the messages: what leaves Alice's box, what leaves Bob's, what the relay sees, and what each person is shown. For each message, say which rule from \cref{sec:local_ai-matching} it satisfies and which it would break if it carried a name.
+\end{exercise}
+
+\begin{exercise}
+A classmate proposes connecting the school's matching system to the city's traffic cameras to send students to help at accidents. Write the three-reason reply from \cref{sec:local_ai-needs} in your own words, and the version of the idea that survives.
+\end{exercise}

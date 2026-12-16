@@ -114,6 +114,9 @@ clean:
 
 (The indented lines must begin with a tab, not spaces; this is the most common first error.) Now \texttt{make} rebuilds only what changed: edit the simulation and \texttt{make} reruns it and the report; edit only the report and \texttt{make} skips the simulation. The papers this book accompanies are built this way (\texttt{papers/k6\_edu/Makefile} in the repository), and the book itself by \texttt{build\_book.py}, which does the same job in Python because it also has to convert chapters from Markdown and merge bibliographies.
 
+\paragraph{A repository with dates.}
+Put the report, the simulation, and the Makefile in a \texttt{git} repository and commit after every change with a message saying what changed. Now every number in the report can be traced to the version of the simulation that produced it, and anyone can see when a claim entered the document and when it was corrected. This is a research habit, and it is also the habit \paperafterwork{} asks of the rules an AI runs by: written down, in a public repository, with the date and the reasons for every change, so that anyone who can read can check them (\cref{sec:local_ai-matching}, rule 5; \cref{sec:council_rules-written}). A fourth grader who keeps their physics report this way already knows how to keep those rules.
+
 \paragraph{References.}
 A report that cites something uses a \texttt{.bib} file and \texttt{\textbackslash cite}. The student's first citation can be this book, or \citet{feynman1963lectures}, whose first chapters are readable at this grade with help. The mechanics are in any \LaTeX{} introduction; the habit is the thing to teach: a claim that came from somewhere says where.
 
