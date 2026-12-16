@@ -1,4 +1,4 @@
-%% build_book.py source-hash: f7f49b7f40e4ea08
+%% build_book.py source-hash: 17e4230ec1bd8306
 % Generated from notes/permissions.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -8,7 +8,9 @@
 \cref{ch:agent_user}: numeric modes (\texttt{700} for the agent's home, \texttt{600} for its key
 file), the setgid bit on a shared directory, and access control lists as the alternative to a group.
 The setuid section explains the one way an unprivileged process can run with another user's rights,
-which is why \cref{ch:agent_user} keeps the agent's home free of such binaries.}
+which is why \cref{ch:agent_user} keeps the agent's home free of such binaries. A directory with
+mode \texttt{700} is the whole of what ``your data stays in your box'' means in
+\cref{ch:local_ai}: not a policy, a bit the kernel checks.}
 
 File permissions are crucial in any Unix-like operating systems, including Linux, which employ several mechanisms for controlling access to files and directories. These mechanisms include standard permissions, special permissions, and access control lists (ACLs).
 

@@ -1,4 +1,4 @@
-%% build_book.py source-hash: a22b18bf34d032f8
+%% build_book.py source-hash: 261298a6856c6436
 % Generated from notes/pipe_and_redirect.md by build_book.py port.
 % Edit freely: once edited, `port` will not overwrite this file.
 % Original text (c) Adam Djellouli, MIT License, see front matter.
@@ -8,7 +8,8 @@ book is \texttt{python3 orbit.py > result.txt} in \cref{sec:simulation-terminal}
 piping the output of a long run through \texttt{tail} to watch it. Standard input, output, and error
 are also the whole interface between a contained agent and the person running it
 (\cref{sec:agent_user-run}): an agent that runs as another user can still be read from and written to
-through a pipe, and nothing else.}
+through a pipe, and nothing else. In \cref{ch:local_ai} the one thing that leaves the box is a
+proposal, and a proposal is a line on standard output that a person reads before anything acts on it.}
 
 Input redirection (\passthrough{\lstinline!<!}) allows a command to read from a file, while output redirection (\passthrough{\lstinline!>!}) sends a command\textquotesingle s output to a file. Streams like stdin, stdout, and stderr control the flow of data between commands and the system, where stdin is the input, stdout is the standard output, and stderr is the error output. Pipes (\passthrough{\lstinline!|!}) connect the output of one command directly into the input of another, enabling you to chain commands together seamlessly. Filters, such as \passthrough{\lstinline!grep!} and \passthrough{\lstinline!awk!}, process these data streams, allowing you to search, manipulate, and extract information efficiently.
 
