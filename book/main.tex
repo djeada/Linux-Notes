@@ -17,6 +17,7 @@
 \mainmatter
 
 \part{Foundations of the Machine}\label{part:linux}
+\partintro{\textbf{Why learn Linux.} Every program you run is a process, and every process belongs to a user. The kernel checks that user on every file it opens and every connection it makes, and nothing the program says can change the answer. That rule was written in 1969 and it is the whole reason an AI can be trusted with a person's history, files, and whereabouts: run the AI as a user that owns one directory and nothing else, and it can know you without being able to tell anyone. Most people have never been shown this. The chapters in this part show it, one command at a time, from the shell to the package manager. By the end you should be able to read a permission string, create a user who cannot become root, and say which of the two was invented first (\cref{ch:containment_1969}).}
 \input{chapters/ported/introduction}
 \input{chapters/ported/commands}
 \input{chapters/ported/files}
@@ -31,21 +32,26 @@
 \input{chapters/ported/grep}
 
 \part{Python from Arithmetic to Games}\label{part:python}
+\partintro{\textbf{Why learn Python.} Arithmetic is a tool, and tools are learned by use; a child who adds numbers to move a game character practises more arithmetic in a week than a worksheet gives in a term. But the deeper reason is in the three things this part builds. A function with a loop is the first algorithm a child owns. An \texttt{assert} is the first rule a child writes down for a computer to check, and the rules that bound an AI (\cref{ch:local_ai}) are built from nothing more. And a game loop---look at the world, change it a little, draw it, repeat, sixty times a second---is the same loop an AI agent runs, and the same loop a system runs when it looks for four people who would like to clean a park on Saturday. A student who has written one knows what a running program is doing when it seems to be doing nothing.}
 \input{chapters/new/arithmetic}
 \input{chapters/new/long_division}
 \input{chapters/new/game}
 
 \part{Simulation and Research}\label{part:research}
+\partintro{\textbf{Why simulate, and why write it up.} A simulation is a game whose rules are not invented, and whose answer can be checked against the world. A third grader can drop a ball in ten lines of code and find it agrees with Galileo to two decimal places. The same ten lines, with a budget in place of gravity, show why a city that spreads its money across every bad block fixes none of them, and why one block at a time works (\cref{sec:simulation-blocks}). Writing the result up is the other half of research, and the tool for it, \LaTeX{} in a repository with a date on every change, is the same tool \paperafterwork{} proposes for the rules an AI must follow: written down, public, and checkable by anyone who can read.}
 \input{chapters/new/simulation}
 \input{chapters/new/writing_up}
 
 \part{Lean 4}\label{part:lean}
+\partintro{\textbf{Why learn Lean.} In \cref{ch:long_division} the student checks a division ten thousand times with an \texttt{assert}. Lean checks it for every input there will ever be, once, before the program exists. That step, from testing to proving, is the step that separates a rule an AI is \emph{trusted} to follow from a rule it \emph{cannot break}. The AI that introduces neighbours to each other (\cref{ch:local_ai}) must run by rules that are public and checkable, and ``checkable'' means exactly this: a precondition and a postcondition that a proof assistant has accepted. A fifth grader who has proved that $0 + n = n$ by induction understands what that sentence means and what it does not guarantee, which is more than most adults who will vote on it.}
 \input{chapters/new/lean_intro}
 \input{chapters/new/lean_contracts}
 
 \part{Containing AI}\label{part:ai}
+\partintro{\textbf{Why this is the point of the book.} The next generation will grow up with an AI that has seen every conversation, file, and journey of their lives. Run the way AI is run today, that is a surveillance apparatus with a friendly face. Run as an unprivileged user on the person's own machine, inside the box \cref{part:linux} taught, under rules written in the language \cref{part:lean} taught, it is something else: the one institution that could put the right people in the same room, on the worst street in town, on Saturday at nine. This part gives the procedure for the box, the design of what runs in it, and the rules a council of sixth graders might set for both.}
 \input{chapters/new/containment_1969}
 \input{chapters/new/agent_user}
+\input{chapters/new/local_ai}
 \input{chapters/ported/containers}
 \input{chapters/new/council_rules}
 
@@ -60,6 +66,7 @@
 \chapter{Quiz Answers}\label{app:answers}
 \input{chapters/quizzes/answers}
 \input{chapters/appendix/mastery_gates}
+\input{chapters/appendix/paper_afterwork_short}
 \input{chapters/appendix/paper_k6_short}
 \input{chapters/appendix/paper_linuxai_short}
 

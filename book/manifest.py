@@ -65,7 +65,8 @@ book is \texttt{python3 orbit.py > result.txt} in \cref{sec:simulation-terminal}
 piping the output of a long run through \texttt{tail} to watch it. Standard input, output, and error
 are also the whole interface between a contained agent and the person running it
 (\cref{sec:agent_user-run}): an agent that runs as another user can still be read from and written to
-through a pipe, and nothing else.""",
+through a pipe, and nothing else. In \cref{ch:local_ai} the one thing that leaves the box is a
+proposal, and a proposal is a line on standard output that a person reads before anything acts on it.""",
         "drop": ['example-2-sending-email-with-current-date', 'viii-handling-buffering-issues'],
     },
     {
@@ -76,7 +77,9 @@ through a pipe, and nothing else.""",
 change the system. The practical procedure in \cref{ch:agent_user} is built from the commands here:
 \texttt{useradd}, \texttt{passwd -l}, \texttt{groups}, \texttt{usermod -aG}, \texttt{sudo -u}, and
 the sudoers configuration. Read the section on the superuser with the question ``what would an agent
-running as me be able to do?'' in mind.""",
+running as me be able to do?'' in mind. The answer to that question is why \paperafterwork{} can
+propose an AI that knows a person's whole history: it runs as a user that is not you
+(\cref{ch:local_ai}).""",
     },
     {
         "key": "permissions", "source": "permissions",
@@ -85,7 +88,9 @@ running as me be able to do?'' in mind.""",
 \cref{ch:agent_user}: numeric modes (\texttt{700} for the agent's home, \texttt{600} for its key
 file), the setgid bit on a shared directory, and access control lists as the alternative to a group.
 The setuid section explains the one way an unprivileged process can run with another user's rights,
-which is why \cref{ch:agent_user} keeps the agent's home free of such binaries.""",
+which is why \cref{ch:agent_user} keeps the agent's home free of such binaries. A directory with
+mode \texttt{700} is the whole of what ``your data stays in your box'' means in
+\cref{ch:local_ai}: not a policy, a bit the kernel checks.""",
     },
     {
         "key": "processes", "source": "processes",
