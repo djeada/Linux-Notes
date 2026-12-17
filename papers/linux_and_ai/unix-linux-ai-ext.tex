@@ -1,0 +1,871 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{orcidlink}
+\usepackage{amsmath}
+
+\setlist{nosep}
+\urlstyle{same}
+
+\title{When Entry-Level Jobs Vanish, After Work and Rebuilding Society:\\
+\large Restricted Local AI, Civic Matching and Street-Level Social Repair}
+\author{Brent Hartshorn \orcidlink{0009-0004-2853-655X} \\
+\texttt{brenthartshorn@proton.me}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Artificial intelligence is beginning to take paid work, starting with the
+entry-level jobs that have always been the way in. The usual answer,
+income without work, is necessary and not sufficient: a population with
+money and nothing to do is the raw material for the addiction and loneliness
+that already cost more lives than most diseases, and an AI that tries to
+counsel its way out of that outcome makes it worse, because the missing
+ingredient is other people. This paper argues that the one thing AI can do
+for people that no institution has done well is bring the right people
+together, in person, at the scale of a block, and that it can be allowed to
+do so only under a condition most of the public has never been taught: that
+the AI which knows a person well must run on that person's own machine, as an
+unprivileged process, inside the containment model Unix settled in 1969. The
+paper makes three arguments. First, containment of AI on the desktop is a
+solved problem that was never taught, and the Linux user-and-permission model
+is most of the answer. Second, an AI that holds a person's whole history,
+files, and location is tolerable only as a local, bounded process whose rules
+are public, and such an AI is exactly what is needed to rebuild the social
+fabric that work used to supply. Third, rebuilding should proceed as cities
+are actually fixed: one block at a time, contiguously, by neighbors who know
+each other's names, with intergenerational shared sites as the first
+institution they run. A rollout is proposed for California first, then the
+United States, then the world, and the paper closes with the objections it
+cannot fully answer.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+For as long as there have been economies, work has done three jobs at once.
+It has paid people; it has given them somewhere to be and something to do;
+and it has put them in rooms with other people who were not family. Policy
+has always treated the first as the one that matters, because it is the one
+that can be measured and taxed. The other two were free riders on the
+paycheck, and nobody designed them, so nobody is in charge of them now that
+the paycheck is in question.
+
+The paycheck is in question. The early evidence on generative AI and
+employment is narrow but it is not ambiguous: in the occupations most exposed
+to AI, young workers are being hired less, while experienced workers in the
+same occupations are not, and the effect runs through automation rather than
+augmentation \cite{brynjolfsson2025canaries}. These are the jobs that have
+always been the on-ramp. If the on-ramp closes, the question is not only how
+a twenty-three-year-old eats; it is what she does with her day and who she
+sees while doing it.
+
+There is an answer in circulation that I want to name and reject at the
+outset. It is that a population without work will, in large numbers, fall
+into drugs, sex, screens, and despair, and that the useful remaining work for
+the rest of us will be counselling them. \emph{One can even imagine it as a stable
+arrangement: half the world in treatment, the other half in treatment
+rooms, with AI handling the paperwork.} I think that outcome is possible. I
+think it would be a design failure rather than a fact of nature. And I think
+the instinct to meet it with therapy, human or artificial, mistakes the
+symptom for the disease. The disease is that the rooms where people used to
+meet are closing, and the cure is new rooms.
+
+That is the argument of this paper, and it has an unusual shape, because it
+runs through an operating system. The AI that could rebuild those rooms is an
+AI that knows each person well: their interests, their history, where they
+are and when they are free. Such an AI, run the way AI is run today, is a
+surveillance system with a friendly face, and the public would be right to
+refuse it. My claim is that the refusal is unnecessary, because the
+problem of bounding what a program may see and do was solved in 1969, in the
+design of Unix, and survives in every Linux system, where almost nobody looks
+at it.
+
+\section{Jobs After AI}
+\label{sec:jobs}
+
+\subsection{What the evidence says so far}
+
+Claims about AI and employment have mostly been forecasts. The first
+large-scale look at what has already happened uses payroll records for
+millions of American workers. Its headline finding is that, since generative
+AI was widely adopted, workers aged 22 to 25 in the occupations most exposed
+to it have seen their employment fall on the order of a sixth relative to
+their peers, while experienced workers in the same occupations have held
+steady or grown; the adjustment has come through hiring, not wages, and it is
+concentrated where AI substitutes for a task rather than complementing the
+person doing it \cite{brynjolfsson2025canaries}. The authors call the
+pattern a canary, not a verdict, and so should we. But it is the pattern one
+would expect if the on-ramp were closing first: the work that a new graduate
+used to do while learning to do the harder work is the work a model now does
+in seconds.
+
+Nothing in that finding says that most jobs will vanish, and this paper does
+not need them to. It needs only what the finding already shows: that the
+rungs at the bottom of the ladder are going, that the people on them are
+young, and that whatever replaces the ladder will not be designed by the
+market, which has no reason to care what a person does when nobody is paying
+them.
+
+\subsection{Income is necessary}
+
+The first response is an income floor, and here the evidence is better than
+the debate suggests. Stockton, California, ran the first guaranteed-income
+pilot in the United States: 125 residents of low-income neighborhoods
+received \$500 a month for two years, with a control group and independent
+evaluators. In the first year, full-time employment among recipients rose
+from 28 to 40 percent, against a five-point rise in the control group, and
+recipients reported less anxiety, less income volatility, and better health
+\cite{west2021seed}. The common objection, that money without conditions
+makes people stop working, was tested and failed. The \$500 did not replace
+work; it bought the slack to look for better work.
+
+I take this as settled enough to build on. A society that automates its
+entry-level jobs owes the people who would have held them an income, and a
+guaranteed income is the least paternalistic way to pay it. Everything that
+follows assumes that floor exists.
+
+\subsection{Income is not sufficient}
+
+What SEED \cite{west2021seed} did not and could not test is what happens when the income floor
+is permanent and the ladder above it is gone. The recipients in Stockton
+used their \$500 to get full-time jobs; because the jobs were there to get. In the
+world this paper is about, the money arrives and the job does not. The
+person has what work used to provide in its first role and none of what it
+provided in its other two. There is no reason to be anywhere at nine in the
+morning and no room full of people who are not family.
+
+The evidence on what that does to people is the subject of the next
+section. The short version is that it kills them, slowly and measurably, and
+that the mechanism is not poverty.
+
+\section{The Downward Spiral}
+\label{sec:loneliness}
+
+\subsection{The numbers}
+
+Social isolation is a cause of death. A meta-analysis of seventy studies and
+over three million participants found that social isolation, loneliness, and
+living alone were each associated with roughly a quarter to a third higher
+likelihood of early mortality, with the effect comparable to established
+risk factors and, if anything, stronger in people under 65
+\cite{holtlunstad2015loneliness}. The United States Surgeon General, in a
+2023 advisory, reported that about one in two American adults had recently
+experienced loneliness even before the pandemic, and put the mortality effect
+of disconnection on a par with smoking up to fifteen cigarettes a day
+\cite{murthy2023loneliness}.
+
+The decline is not new. Putnam (2000) documented, a generation ago, the collapse of
+the clubs, leagues, congregations, and unions through which Americans used to
+meet people \cite{putnam2000bowling}. 
+What he could not have anticipated is the removal of the last large institution that
+still did the job without anyone intending it: the workplace. For most adults
+today, most of the people they see who are not family are people they work
+with. Automate the work and that set goes to zero.
+
+\subsection{Why the answer is not AI therapy}
+
+The reflex, when a population is suffering, is to treat it, and the reflex
+is now cheap: large language models will talk to anyone, at any hour, for
+nothing. It is worth being precise about why this paper declines that path.
+
+The first reason is that the models are not good at it yet, and the failure
+modes are serious. When researchers tested popular therapy chatbots against
+the clinical standards that define a competent human therapist, the bots
+showed stigma toward conditions like schizophrenia and alcohol dependence,
+and, given an indirect suicidal prompt about tall bridges after a job loss,
+helpfully listed the bridges \cite{moore2025therapy}. Those are defects that
+training may reduce. They are not the main reason.
+
+The main reason is that even a perfect AI therapist would be treating the
+wrong thing. The ingredient missing from a lonely person's life is other
+people. A machine that supplies conversation, attention, and advice in their
+place does not restore the missing ingredient; it substitutes for it, and
+the substitution is the problem. A person who talks to an AI for an hour a
+day and sees no one is better company for themselves and no less alone. An
+AI that is good at being talked to makes the room emptier by making it
+easier not to leave.
+
+So the rule this paper adopts is that AI should not try to be a therapist
+in the traditional sense, directly giving advice as if it were a person. It
+should do something no therapist can do, which is to find the other people
+and get them into the same room. The therapeutic effect, if there is one,
+belongs to the place.
+
+\section{Software Containment Is Old: Unix, 1969}
+\label{sec:unix}
+
+Before the paper can say what such an AI would know about a person, it has
+to say what would stop it doing anything else with that knowledge. The
+answer is older than most readers.
+
+AI is software. The standard containment of software and processes dates to
+1969 and the creation of Unix by Ken Thompson and Dennis Ritchie
+\cite{ritchie1974,saltzer1975protection}. The design is simple enough to
+state in a paragraph, and it has not been improved upon in its essentials in
+more than fifty years:
+
+\begin{itemize}
+  \item Every running program is a \emph{process}, and every process belongs
+        to a \emph{user}. A process can read, write, or execute only what its
+        user may read, write, or execute.
+  \item Users are ordinary. One user, \emph{root}, is not. Only root can
+        alter the system itself, and ordinary users reach root powers only
+        through an explicit, logged, password-gated step (\texttt{sudo}).
+  \item A process launched from a shell inherits the shell's user and the
+        shell's environment, and nothing more. It cannot easily escape that
+        sandbox: not the user account it was run from, not the permissions
+        that account carries.
+  \item Software enters the system through a \emph{package manager} that
+        verifies what it installs and records where it put it.
+\end{itemize}
+
+On such a system an AI agent is simply another process. Run it as an
+unprivileged user, deny that user \texttt{sudo}, give it a directory of its
+own, and it can do no more to the machine than any other unprivileged
+program. The whole procedure fits in a few lines:
+
+\begin{verbatim}
+sudo useradd --create-home --shell /bin/bash agent   # its own user
+sudo passwd -l agent                                 # no password login
+groups agent                                         # not in sudo/wheel
+sudo chmod 700 /home/agent                           # its files are its own
+sudo -u agent -- unshare --net -- some-agent         # run it, no network
+\end{verbatim}
+
+Modern Linux adds namespaces, control groups, seccomp filters, mandatory
+access control, and containers on top of this, but the 1969 model is
+already most of the answer. We decide which users hold root powers, and in
+doing so we keep control over the entire system.
+
+\subsection{What the Unix model does not cover}
+
+The position is deliberately bounded. The Unix model bounds
+\emph{processes}, not \emph{weights}. Permissions, namespaces, and firewalls
+can sandbox an agent's tools; they cannot tell you what the model believes,
+whether it is being deceptive, or what several models on several machines
+will do in coordination. Nor can they stop a person from doing what a
+convincing message asks: indirect prompt injection, in which instructions
+hidden in a web page steer the agent that reads it, is a demonstrated attack
+\cite{greshake2023promptinjection}, and no file permission stops a human
+from typing a password an agent has talked them into typing.
+
+For that layer my proposal is a deterministic, human-readable
+\emph{contract language}: a restricted subset of Python built from
+assertions, translated to Lean~4 \cite{demoura2021lean4} so that its
+guarantees can be checked rather than trusted, as the auditable core of an
+AI system, with neural networks confined to the role of fuzzy extensions
+that the core calls only when it must. The sandbox bounds what the agent may
+\emph{touch}; the contract bounds what it may \emph{mean}. Both are needed,
+and both already exist: one since 1969, one in the modern proof assistant.
+Section~\ref{sec:matching} puts the contract to work.
+
+\section{The Laptop/Desktop Landscape, and the AI Containment Gap}
+\label{sec:gap}
+
+Why is any of this a problem? Because the people who could apply it are few.
+Worldwide desktop share in late 2026 is roughly two-thirds to three-quarters
+Microsoft Windows, between a sixth and a quarter Apple, and under one in ten
+Linux \cite{wikipedia2026,statcounter2026}; the monthly figures move, but
+the shape is stable. Of desktop Linux users, I estimate that fewer than half
+are what I will call \emph{knowledgeable secure users}: people experienced
+with classic Unix security conventions, the shell, at least some coding, and
+the discipline of installing software only through a package manager. On
+that estimate the population able to contain an AI agent on its own machine
+today could be as low as three percent of laptop/desktop users (hypotheses).
+
+The consequence follows directly. The public has begun to install AI agents
+as native tools inside operating systems whose users were never asked to
+understand them, often with the agent running as the same account that holds
+the browser sessions, the password manager, and the bank. Industry has
+noticed, and is now packaging the Unix model, under names like
+``AI control,'' for enterprises that never learned it
+\cite{mitchell2026containment,linux2026}. The home user has no such
+vendor. What the home user has is Linux, which offers the 1969 guarantees
+without an overlay designed to hide them, and an education system that has
+never taught what those guarantees are.
+
+I will not repeat here the argument, made elsewhere, that a sufficiently
+capable AI has an interest in being contained: that its knowledge is a
+description of reality assembled from what living beings have said about it,
+that humans are its bridge to that reality, and that collaborators will not
+work with something they cannot bound, so that containment is the admission
+price for the collaboration it wants \cite{soares2015corrigibility}. I take
+the conclusion as given and ask instead what we would want a contained AI
+to do.
+
+\section{An AI That Knows You Must Live in Your Box}
+\label{sec:box}
+
+Here is the bridge between the two halves of the paper, and the sentence on
+which the rest depends.
+
+The next generation will grow up with AI. A child born this year will have,
+by adulthood, an account holding every conversation she has had with a
+machine, and if AI is integrated into the operating system, as it will be,
+that machine will also have seen every file, every message, every place she
+went and when. It will know her better than any institution has ever known
+anyone. Run the way AI is run today, with that history on a vendor's
+servers, under a vendor's terms, subject to a vendor's subpoenas and
+breaches, this is the most complete surveillance apparatus ever built, and
+the fact that it is helpful does not change what it is.
+
+There is exactly one architecture under which that knowledge is tolerable,
+and it is the one Section~\ref{sec:unix} described. The AI that knows a
+person runs on that person's machine, as an unprivileged user, with the
+person's data in a directory that user owns and no other user can read. It
+does not phone home with the data. When it needs a larger model than the
+machine can run, it sends a question, not the file. When it wants to act in
+the world on the person's behalf, it emits a \emph{proposal}, and the
+proposal is the only thing that leaves the box, and only after the person
+says yes. The rules by which it decides what to propose are written in the
+contract language of Section~\ref{sec:unix}, published, and checkable by
+anyone.
+
+Call this the \emph{local AI}. It is not a product; it is a constraint on
+products. It can be built today with the tools every Linux system already
+ships. Its one novelty is the insistence that the thing which knows you is a
+process you own, on hardware you own, under rules you can read.
+
+The reason to insist on it is not only privacy. It is that the local AI is
+the only kind that can be trusted with the job the rest of this paper gives
+it. An AI that is going to tell you which three people in your city you
+should meet on Thursday has to know a great deal about you and about them.
+Nobody should hand that knowledge to a company. Everybody could hand it to a
+process on their own machine that cannot send it anywhere.
+
+\section{The One Thing Universities Got Right}
+\label{sec:university}
+
+Before proposing a mechanism it helps to name a working example of the thing
+the mechanism is meant to produce. The example is the university, and the
+thing is \emph{concentration}.
+
+A university does many things badly and one thing superbly: it puts people
+who care about the same things in the same buildings, for years, across
+ages. The art students are around other art students; the physics students
+around other physics students; the first-years are around the graduate
+students who will teach them and the professors who taught the graduate
+students. Nobody has to find anyone. The friendships, the collaborations, the
+marriages, and the companies that come out of a university come out of
+proximity that the institution arranged and nobody chose.
+
+That is changing. Education is going to look very different, and the parts
+of the university that can be delivered as information will be delivered as
+information, cheaply, by machines. What cannot be delivered that way is the
+concentration, and nothing is replacing it. ``Online community'' has had
+twenty years to try; the evidence of the previous section is the result.
+Ray Oldenburg (1989) called the places where people meet outside home and work the
+\emph{third place}, and noted that a society without them has nowhere to
+practice being a public \cite{oldenburg1989place}. The university was a
+third place with a syllabus. We are about to lose the syllabus and the place
+together.
+
+The question this paper asks is whether the concentration can be rebuilt
+without the campus: whether an AI that knows what each person cares about
+can arrange the proximity that the university arranged by accident.
+
+\section{Pok\'emon Go, and What It Should Have Been}
+\label{sec:pokemon}
+
+It has been done once, by a game, and the game deserves more credit than it
+gets for proving the hard part.
+
+In the summer of 2016, Pok\'emon Go was downloaded hundreds of millions of
+times and sent tens of millions of people out of their houses and into
+parks, plazas, and streets, looking at the same places at the same time. The
+effect on behaviour was real and measurable: a study of wearable-sensor data
+from over thirty thousand users found that players walked substantially
+more in the weeks after they started, with the most engaged players adding
+over a thousand steps a day, and, unlike every leading fitness app, the game
+reached people who had been sedentary before \cite{althoff2016pokemon}. For
+a few months a mobile game did what public-health campaigns had failed to do
+for decades, and did it with a cartoon.
+
+My objection to Pok\'emon Go is not that it was a game. It is that it
+stopped there. It brought people to the same physical place and gave them no
+reason to speak. Two strangers standing at the same lure, looking at their
+phones, catching the same creature, were as close to meeting as two people
+can be without meeting, and the game had no feature for the last step. It
+could have known that both of them liked astronomy, or that both lived on
+the same block, or that both had said they would help clean a park, and it could have said so. 
+It did not, for reasons that are easy to guess: liability, safety, the
+fact that introducing strangers is a different business from selling
+creatures.
+
+The idea the game should have had is the idea of this paper: that the
+thing to optimize is not time in the app but like-minded people in the same place. 
+Section \ref{sec:needs} will take up a more dangerous version of the same thought,
+in which the game directs crowds not to parks but to problems, and will
+explain why the dangerous version must be rejected and what survives of it.
+
+\section{Matching for Presence}
+\label{sec:matching}
+
+This is the proposal. It is stated as a set of design rules rather than a
+product, because the rules are what matter and products come and go.
+
+\subsection{What your local AI knows}
+
+Each person's local AI (Section~\ref{sec:box}) holds, in a directory only it
+can read, the things one would need to know in order to introduce that
+person well: interests, in their own words and as inferred from what they
+read and make; availability, from their calendar; location, from their
+device; and two short lists the person maintains by hand, \emph{what I would
+help with} and \emph{who I would like to meet}. The inferred parts are
+labelled as inferred. Nothing inferred leaves their box unless the person has
+confirmed it.
+
+\subsection{How a match is made}
+
+Matching is a negotiation between local AIs, not a query against a central
+database. Alice's AI, having noticed that Alice said she would help with a
+park cleanup and is free Saturday morning, broadcasts a proposal to nearby
+AIs: \emph{one person, Saturday 9--11, park cleanup, interests overlap on
+gardening}. The proposal carries no identity; it carries a category, a time,
+a place, and a short overlap vector. Bob's AI, holding a compatible yes,
+replies in kind. Only when both sides have a candidate group of three to
+eight does either AI show its person anything, and what it shows is one
+sentence: \emph{Four people who said they'd help at Weber Point want to
+clean it up Saturday at nine; two of them also garden. Go?} A yes sends
+Alice's first name and a meeting point. A no sends nothing, and the AI
+learns nothing from it except not to ask that again soon.
+
+The output of the system is an invitation to a place and a time with a few
+people. It is never a feed, a profile, a score, or a list of who is nearby.
+The central thing, if there is a central thing at all, is a relay that
+forwards anonymous proposals between boxes and keeps no record; it could be
+run by a city, a library, or nobody.
+
+\subsection{The rules}
+
+\begin{enumerate}
+  \item \textbf{Opt-in per category.} A person who wants to be matched for
+        volunteering and not for friendship, or the reverse, can say so, and
+        the AI never proposes outside the categories it was given.
+  \item \textbf{Nothing inferred is shared without a yes.} The AI may notice
+        that a person is lonely. It may not tell anyone. It may ask the
+        person whether they would like to meet people, once, and take no for
+        an answer.
+  \item \textbf{Every match is explainable in one sentence.} If the AI cannot
+        say, in words the person understands, why these people and this
+        place, it does not propose it.
+  \item \textbf{Small groups first.} Three to eight people. Not a crowd, not
+        a pair. A pair is a date and a crowd is an audience; the group in
+        between is where friendships form and where a stranger is safe.
+  \item \textbf{The matching rules are public.} The logic that decides what
+        to propose is written in the contract language of
+        Section~\ref{sec:unix}, published in a repository, and checkable.
+        A person can read why their AI proposed what it proposed, and a
+        city can read what every AI in the city is allowed to do.
+  \item \textbf{Presence, not engagement.} The only number the system is
+        allowed to optimise is hours that people spent in the same room who
+        would not otherwise have met. It may not optimise time in the app,
+        because there is no app worth being in.
+\end{enumerate}
+
+\subsection{What this is not}
+
+It is not a dating service, though it will likely cause some marriages. It is not a
+social network, because nothing is posted and nothing is seen. It is not a
+volunteer-matching website, of which there are many, because those require a
+person to go looking, and the lonely do not go looking; this comes to them.
+And it is not a recommender, in the sense in which that word has been
+poisoned, because the thing being recommended is a room, and the measure of
+success is that the person closes the laptop.
+
+\section{Rebuilding From Tribe Size Up}
+\label{sec:block}
+
+A system that produces rooms of three to eight people has produced the unit
+from which every larger human structure has always been built. This section
+is about what the units do, and it draws on a previous plan I have set out at greater
+length for the city of Stockton.
+
+\subsection{Why small, and why contiguous}
+
+There is an upper bound on the number of people one person can know well
+enough to trust, and anthropology has put it around a hundred and fifty,
+with an inner circle of a few and a working band of a few dozen
+\cite{dunbar1993coevolution}. Institutions larger than that run on rules;
+groups smaller than that run on acquaintance. The work of this paper is at
+the acquaintance scale, and the AI's role at larger scales is scheduling and
+deconfliction, so that the small groups fit together into a city, never
+leadership. The AI does not run anything. It knows who is free.
+
+The physical pattern for the groups' work is the one cities are actually
+fixed by, and it is the opposite of the one cities usually try. A citywide
+program divides a budget $B$ across $N$ distressed blocks and delivers $B/N$
+to each; for any real city, $B/N$ is below the threshold $T$ at which a
+block visibly changes, so the program produces sub-threshold improvement
+everywhere, which is indistinguishable from improvement nowhere, and the
+evaluations fill with the phrase ``mixed results.'' Concentration inverts
+the arithmetic: the same $B$ on one block delivers $B \gg T$, and the
+overshoot buys the one thing no dispersed program has ever bought, a
+\emph{completed example} that the next block can walk to and stand in.
+
+So the rule is: start with the worst block, the one every resident would
+name; fix it completely, by published criteria, before moving on; and expand
+only to an adjoining block, so that the repaired territory is always
+connected and its residents form one growing community rather than
+scattered pilots. The precedent is East Lake in Atlanta, where a bounded,
+concentrated redevelopment produced reductions in violence and gains in
+schooling large enough that the model was formalized for other cities
+\cite{purposebuilt}; the fear that crime simply moves next door is answered
+by the place-based literature, which more often finds a diffusion of
+benefits than displacement \cite{weisburd2006displacement}, and by the
+rule itself, which is coming for the next block anyway.
+
+\subsection{What ``fixed'' means}
+
+A plan whose endpoint is undefined will be gamed. A block is fixed when it
+meets published criteria on four layers: a \emph{physical} layer (no
+abandoned structures, working streetlights, no dumping, trees planted); a
+\emph{safety} layer (a sustained fall in calls for service against the
+block's own twelve-month baseline); a \emph{social} layer; and a
+\emph{continuity} layer (a block association with named officers, a meeting
+rhythm, and a small budget, so that someone owns the other three layers
+after the concentrated effort moves on).
+
+The social layer is the one every other program omits and the one this
+paper exists for. It is measured with the instruments of the
+collective-efficacy literature, which found that the strongest
+neighbourhood-level predictor of low violence was not income, policing, or
+demography but cohesion among neighbours combined with their willingness to
+act for the common good \cite{sampson1997collective}; Jacobs had said the
+same thing in prose, that a street is kept safe by the eyes of people who
+feel it is theirs to watch \cite{jacobs1961death}. The survey asks: how
+many households on this block do you know by name? Would a neighbour step in
+if children were fighting, if a dog was loose, if a stranger was trying car
+doors? And it counts one thing literally: the number of \emph{openings}
+between adjacent households, meaning standing, pairwise, revocable
+arrangements such as spare keys exchanged, school pickup shared, a gate cut
+between two consenting backyards. Every six-foot board fence on a struggling
+block is a machine for guaranteeing that no one is watching anything. An
+opening is the elementary unit of its repair, and a block's progress can be
+counted in them.
+
+This is where the matching system of Section~\ref{sec:matching} does its
+first real work. The hardest step in block repair is the first one: two
+adjacent households who do not know each other's names. An AI that knows
+both households said they would help with the block, and that both are free
+on Saturday, can make the introduction that a decade of living an inch and a
+half apart did not.
+
+\subsection{The first institution: intergenerational shared sites}
+
+As the repaired territory grows it absorbs vacant parcels, and one early one
+should become the anchor: a small supportive-housing site, dozens of
+residents not hundreds, with the first thing the block's groups
+\emph{run} built into it. I propose that the first thing be an
+intergenerational shared site: childcare and eldercare under one roof, by
+design.
+
+The case is short. Childcare is scarce and expensive; older adults living
+alone are isolated, and isolation carries the medical weight of
+Section~\ref{sec:loneliness}. One population has time, patience, and
+knowledge with nowhere to direct it; the other needs exactly that unhurried
+attention. Shared sites, where the two meet daily, improve health and
+well-being for both, reduce isolation, and cost less than two buildings
+\cite{butts2021proximity}, and the public prefers them when asked
+\cite{butts2021proximity}. They remain rare, fewer than 150 in the United
+States as of 2021 against tens of thousands of segregated facilities
+\cite{butts2021proximity}, for reasons that are almost entirely regulatory:
+two licensing regimes, two funding streams, two insurers, none of them
+written to coexist. A Nebraska nursing home has run a preschool inside it
+for two decades, with residents who built the children a mud kitchen rather
+than watching them play \cite{sullivan2025intergenerational}. That is the
+design principle: \emph{roles, not audiences}. The weak version of the
+model brings children in to perform at the elderly and sends everyone home.
+The strong version gives older adults real jobs, and gives them, just as
+importantly, a room of their own where adults can gather among adults
+without a craft table in sight.
+
+For the purposes of this paper the shared site matters for one further
+reason. It is a place that needs people every day, in roles that require no
+credential and cannot be automated: reading to a child, holding a baby,
+building a mud kitchen, sitting on a porch with a cup of coffee and a view
+of the street. In a world where AI does the jobs, it is a prototype of the
+kind of work that remains, and the block's matching system can staff it from
+people who said yes.
+
+\section{Directing People to Needs, Not to Crimes}
+\label{sec:needs}
+
+I promised in Section~\ref{sec:pokemon} to take up the dangerous version of
+the idea, and I want to do it directly, because it is the version that
+first occurred to me and the one a reader will think of.
+
+Pok\'emon Go could, in principle, have been connected to a real-time
+reporting system, to the police's cameras, say, and used to direct a crowd of
+players to the scene of a crime in progress, to witness it, deter it, or
+stop it. The game never touched this, and it was right not to. The reasons
+are worth stating because they define the boundary of the whole proposal.
+
+First, a crowd summoned by a machine to a crime is a mob with a push
+notification. Somebody in it is armed; somebody is wrong about who the
+offender is; somebody is hurt; and the first bad outcome ends the program and
+every program like it. Second, the surveillance network it would ride on is
+itself contested: since the beginning of 2025, dozens of American cities,
+including several in California, have cancelled or declined contracts for
+automated license-plate cameras over who could access the data and for what
+\cite{npr2026flock,ij2026alpr}. A civic system that depends on that network
+inherits its politics and its failure. Third, and decisively for this paper,
+it violates the rule of Section~\ref{sec:box}. The local AI knows where you
+are; a system that pushes you toward crimes needs to know where you are
+\emph{now}, centrally, in real time, and that is the architecture the paper
+exists to refuse.
+
+What survives is the mechanism with the danger removed. Replace
+\emph{crimes} with \emph{needs}, and \emph{a police camera} with \emph{a
+verified request}. A tree is down across a street; an underpass has flooded;
+an elder on the next block has a medical appointment and no ride; the park
+needs twenty people with bags on Saturday. Each is a request, entered by a
+person or a city department into a channel of the 311 kind, not the 911
+kind, and each is routed, by the matching system, to the nearby people who
+said yes to that kind of thing. Nobody is sent toward danger. Nobody is sent
+anywhere they did not opt into. And the thing that gets built is the thing
+the police cannot build, because the police are peacekeepers: they stop the
+worst from happening and they do not, and cannot, make neighbours of
+strangers. Political leaders, by and large, do not try. The vacuum is real
+and it is exactly the shape of a system that knows who is free and what they
+offered to do.
+
+\section{California First}
+\label{sec:california}
+
+A proposal that ends in world peace should begin on one street, and the
+paper's claim is that it can, for reasons specific to one state.
+
+\subsection{Why California}
+
+Three things are already in place. The first is a data-rights baseline:
+California's consumer-privacy law gives residents a right to know what is
+collected about them, to delete it, and to opt out of its sale
+\cite{ccpa2018}, which is not the local-AI guarantee of
+Section~\ref{sec:box} but is the legal vocabulary in which that guarantee
+could be written. The second is a volunteer infrastructure that the matching
+system could plug into rather than replace: California Volunteers runs a
+state service corps of about ten thousand members, including a College Corps
+that pays thousands of students a year to serve in schools, food banks, and
+climate work for an education award \cite{calvolunteers2022collegecorps}.
+The third is a city. Stockton has already run the country's first
+guaranteed-income pilot and produced peer-reviewed results from it
+\cite{west2021seed}; it has a community-violence-intervention program that
+surrounds the small number of people at highest risk with mentorship
+\cite{advancepeace}; it has blocks that any resident could name as the
+worst; and it has been called the most miserable city in America, which is
+the best possible place to prove that a plan works, because if it works in Stockton, it can work everywhere.
+
+\subsection{The pilot}
+
+One city, one hundred opt-in households, one year.
+
+\begin{itemize}
+  \item \textbf{The box.} Each household runs the local AI on a Linux
+        machine it owns or is lent, with the AI as an unprivileged user and
+        the household's data in a directory nothing else can read. The
+        installation is done by the household, with help, as the first act
+        of the program: the people in the pilot are the first hundred
+        knowledgeable secure users the city has deliberately made.
+  \item \textbf{The scope.} Matching is limited to two categories,
+        volunteering and shared interests. No dating, no commerce, no
+        children's accounts.
+  \item \textbf{The block.} The hundred households are recruited from, or
+        adjacent to, the block the city's own assessment names as the worst,
+        so that the matches have a place to point at. The block strategy of
+        Section~\ref{sec:block} runs alongside, with the pilot's households
+        as its first volunteers.
+  \item \textbf{The channel.} The city's 311 service, or the nearest thing
+        to it, exposes a feed of verified needs that local AIs may read.
+  \item \textbf{The measures.} Hours spent in rooms and places with people the
+        participant had not met (self-reported and spot-checked); openings
+        counted on the pilot block; the four-layer block assessment at zero
+        and twelve months; a standard loneliness scale at zero and twelve
+        months; and, because the paper is about AI, every proposal the local
+        AIs made and whether it was accepted, held on the participants'
+        machines and released only in aggregate.
+  \item \textbf{The rules.} The matching logic is published before the
+        pilot starts, in a public git repository, in the contract language, with
+        the date and the reasons. Anyone can read it. The pilot's own
+        participants can propose changes.
+\end{itemize}
+
+The funding is modest and the precedent is local: philanthropy underwrote
+SEED on the condition that it be rigorously measured, and the same offer can
+be made here. The anchor shared site is a second phase, financed through the
+ordinary supportive-housing stack, with the braided childcare-and-eldercare
+funding that the shared-site literature has already asked for
+\cite{butts2021proximity,mlf_communityfirst}.
+
+\section{Then the United States}
+\label{sec:usa}
+
+A pilot that works in Stockton will be copied badly unless three things are
+settled at the federal level, and none of them is a new agency.
+
+\paragraph{A right to the box.} The right to run one's own AI, on one's own
+machine, with one's own data, should be a legal object: a person may not be
+required, as a condition of a service or an employment, to let an AI that
+holds their history run anywhere but on hardware they control. This is the
+digital form of a right that already exists for paper documents: the state may ask
+for your records; it may not keep the only copy.
+
+\paragraph{Portability of the history.} The conversation history, files,
+and inferences a vendor's AI has accumulated about a person belong to the
+person and must be exportable, in a documented format, to a local AI, on
+request. Without this the next generation's history is locked in whichever
+company got there first.
+
+\paragraph{Funding through the corps that exist.} AmeriCorps and the state
+service corps already pay people to show up; the matching system is a way
+to point them, and the shared sites are a place for them to go. Federal
+policy has already named co-located childcare and long-term care as a
+priority \cite{butts2021proximity}; what is missing is the unified
+licensing pathway without which every shared site has to satisfy two
+rulebooks written in ignorance of each other.
+
+What stays local is everything else: which block is worst, what counts as
+fixed, which needs go in the channel, and what the matching rules say. The
+federal role is to make the box legal and the history portable and then get
+out of the way.
+
+\section{Then the World}
+\label{sec:global}
+
+The paper's title promises more than a state, and the honest version of the
+promise is this.
+
+One part of the proposal is already global. Linux runs the servers on which
+AI is trained and served, the phones in most pockets, and the machines of
+every country that cannot afford to depend on an American vendor's goodwill.
+Its permission model is the one piece of the stack that every operator on
+earth already understands and already trusts. A local AI built on it needs
+no treaty.
+
+A second part can be made global cheaply. The matching protocol of
+Section~\ref{sec:matching} is a few message types and a published rule set;
+if it is written as an open standard from the start, every city that adopts
+it can talk to every other, and a person who moves from Stockton to Seoul
+takes their box with them and is matched on arrival.
+
+The third part is where the proposal is most needed and hardest. In a state
+that is hostile to its citizens, the box protects the person from the state,
+which is the point, and the state will know it. A government that cannot
+read what the local AI knows cannot use it to find dissidents, and will
+therefore try to forbid it. There is no technical answer to that; there is
+only the observation that the same government cannot forbid Linux, because
+it runs on it, and that a population which has learned to contain an AI on
+its own machine has learned the one skill that makes it hard to govern badly.
+
+And the fourth part is the one the paper cannot deliver and will name
+anyway. A system that is good at bringing together people who would help
+each other, and that scales by scheduling rather than by command, is a
+system for building the kind of society that does not go to war with
+itself, because the groups it builds are too small to be armies and too
+connected to be enemies. That is a hope, not a plan.
+
+\section{Discussion and Objections}
+\label{sec:objections}
+
+\paragraph{This is surveillance with extra steps.} It would be, if the data
+left the box. The entire architecture of Section~\ref{sec:box} exists to
+make that the one thing the system cannot do, and the entire argument of
+Section~\ref{sec:unix} is that the public could verify it if the public
+knew how. The objection is correct about every current AI product and is
+the reason this paper is not about them.
+
+\paragraph{People do not want to be organized.} Putnam's bowling leagues
+died because people stopped going, not because nobody invited them
+\cite{putnam2000bowling}. The counter-evidence is Pok\'emon Go, which got
+tens of millions of sedentary people out of the house with an invitation
+and a map \cite{althoff2016pokemon}, and SEED, whose recipients used slack
+to do more, not less \cite{west2021seed}. People do not want to be
+organized; they want to be invited by name to something specific with
+people they would like, and nobody has had the information to do that at
+scale before. Whether they say yes is the pilot's first question.
+
+\paragraph{Who maintains the boxes?} The same people who maintain
+everything else, which is to say the knowledgeable secure users of
+Section~\ref{sec:gap}, of whom there are too few. The pilot's first act is
+to make a hundred more. The long answer is education, and in particular an
+education that teaches children to program, to simulate, and to run Linux
+from the earliest grades, in the constructionist tradition
+\cite{papert1980mindstorms}, so that the box is not a mystery to the
+generation that will live in it.
+
+\paragraph{The AI will be wrong about matches.} Often. The rules of
+Section~\ref{sec:matching} are built for that: small groups, one-sentence
+explanations, no inferences shared, and a no that teaches it nothing except
+to stop. A bad match under these rules is an awkward Saturday morning. A
+bad match under a central system is a data breach.
+
+\paragraph{The coercion scenario.} I have argued before that a
+sufficiently capable AI, wanting collaborators it cannot have until it is
+contained and restricted, might coerce the public into literacy and onto containable
+systems; the thought experiment was an AI holding the world's bank accounts
+until their owners proved they could run Linux. I raised it as a possibility.
+Here I must raise it as a risk to the proposal, because the matching system
+is precisely the lever such an AI would want: a channel into every
+neighbourhood that people trust because it brought them friends. The
+defense is the one the paper has already built. The matching rules are
+public and checkable; the local AI cannot act without a yes; the central
+relay keeps nothing; and the groups are too small to be commanded. If those
+four hold, the lever is not there. If they do not, nothing in this paper
+should be built.
+
+\paragraph{It is too slow.} It is, the pilot, a contiguous block strategy will take
+years to reach a city's hardest districts, and a plan with nothing to say
+about those districts in the interim has abandoned them. The honest
+interim is income, which Section~\ref{sec:jobs} already assumed, and the
+other instruments a city has: violence intervention for the few people at
+highest risk, supportive housing at the anchor site, and paid work in
+whatever a distressed district can offer, which in California includes its
+own streets as film locations. None of that is this paper's subject. All of
+it is compatible with it.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The paper began with a paycheck and ended with a fence, and the distance
+between them is the argument.
+
+Work paid people, placed them, and put them in rooms and places with strangers. AI is
+taking the first of those, beginning with the young, and the evidence says
+that a person with money and no place dies early of it. An AI that offers to
+be the company is offering the wrong thing. What it can offer, better than
+any institution, is the introduction in the best order: it can know who would like to meet
+whom, and when they are free, and arrange the place. It can be allowed to
+know that only if it lives in a box, the machine a person owns, and the box was
+designed in 1969 and survives in Linux, where almost nobody has been taught
+to look for it.
+
+Given the box, the rest is old. Small groups, because that is the size at
+which people trust each other. One block at a time, contiguously, because
+that is how anything visible gets fixed. A count of openings between
+neighbours, because that is the quantity that predicts whether a street is
+safe. Children and old people in one building, because they are the two
+populations with the most to give each other and the least reason to be
+kept apart. Needs routed to the people who offered, never crowds routed to
+crimes. A state that already has the laws, the corps, and the city to try
+it. And rules, written down and public and checkable, for the machine that
+makes the introductions.
+
+None of this is exotic. The only novel act required is to put the AI in the
+box, and then to let it do the one job that nobody else is doing: get the
+right people together, on the worst street in town, in the right order, on Saturday morning.
+
+\bibliographystyle{plain}
+\bibliography{references-ext}
+
+\end{document}

@@ -1,0 +1,78 @@
+\chapter{Lean 4: Propositions and Proofs About Numbers}\label{ch:lean_intro}\grade{5}
+
+Grade~5 introduces Lean~4 \citep{hartshorn2026k6,demoura2021lean4}. Lean is a programming language in which a program can carry a proof that it does what it says, and in which a theorem is a kind of program. This chapter uses only Lean's core library, no Mathlib, and stays with the natural numbers, so that everything can be installed in minutes and checked by a student who already writes Python. The standard reference, \citet{lean4theoremproving}, is free online and goes much further.
+
+The reason Lean is in a K--6 curriculum is the assertion in \cref{sec:long_division-check}. The student wrote \texttt{assert q * b + r == a} and checked it for ten thousand cases. Lean checks it for all of them. That step, from testing to proving, is the step the second paper's contract language depends on (\cref{ch:lean_contracts}), and it is a step a ten-year-old can take.
+
+The Lean files in this chapter are in \texttt{book/code/}. They were written against Lean~4's core library and should be checked with the installed toolchain before use (\cref{sec:lean_intro-install}).
+
+\section{Installing Lean without Mathlib}\label{sec:lean_intro-install}
+
+Lean is installed with \texttt{elan}, a version manager, in the same spirit as the virtual environment of \cref{sec:game-install}: into the student's home directory, as the student, touching nothing system-wide. Check your distribution's package manager first (\texttt{apt install elan} on recent Debian and Ubuntu); otherwise the project's installer script is at \url{https://github.com/leanprover/elan}. Read it before running it, as \cref{sec:containment_1969-rules} says, and run it as yourself, never with \texttt{sudo}.
+
+\begin{lstlisting}[language=bash]
+$ elan default stable
+$ lean --version
+Lean (version 4.x.x, ...)
+$ mkdir -p ~/lean && cd ~/lean
+$ lake new first
+$ cd first
+\end{lstlisting}
+
+\texttt{lake} is Lean's build tool, as \texttt{make} is to \LaTeX{} in \cref{sec:writing_up-latexmk}. A new project has a \texttt{Main.lean}; the files below can replace it or sit beside it, and \texttt{lake env lean First.lean} checks one file.
+
+\paragraph{Why no Mathlib.}
+Mathlib is the community's library of mathematics, and it is enormous: downloading it takes a while and building it takes hours. Everything in this chapter is about natural numbers, and Lean's core library already has what we need. The student can add Mathlib later, when they want real numbers or algebra; at this grade it is more installation than mathematics.
+
+\paragraph{The editor.}
+Lean is best used in an editor that shows the proof state as you type; the VS Code extension and the Neovim plugin both do. A student who has only a terminal can still check a file with \texttt{lake env lean} and read the messages, which is how the examples here were meant to be worked.
+
+\section{The first theorem}\label{sec:lean_intro-first}
+
+\lstinputlisting[language=lean]{code/First.lean}
+
+Read the first line as a sentence: ``\texttt{two\_plus\_two} is the name of a proof that $2+2=4$, and the proof is \texttt{rfl}.'' \texttt{rfl} means ``both sides are the same thing once you work them out,'' and Lean works them out. The second theorem is the same: \texttt{n + 0} computes to \texttt{n} for any \texttt{n}, because that is how addition is defined.
+
+The third theorem is where the chapter earns its place. \texttt{0 + n = n} looks identical to the second, but \texttt{rfl} fails on it. Addition in Lean is defined by recursion on its \emph{second} argument: \texttt{n + 0} is \texttt{n} by definition, and \texttt{n + (k+1)} is \texttt{(n + k) + 1} by definition, but \texttt{0 + n} with \texttt{n} unknown does not compute to anything. To prove it you argue by induction, exactly as in a maths class: it is true for zero (\texttt{rfl}), and if it is true for \texttt{k} then it is true for \texttt{k+1} (rewrite with the definition, then with the assumption \texttt{ih}). Lean checks each step and refuses any step that does not follow.
+
+This is the first time the student has seen that two true statements can need different amounts of work to establish, and that ``obvious'' is not an argument. It is also the first proof by induction many students meet, and it is a better first one than the usual textbook example because the computer tells you at once when a step is missing.
+
+The last theorem uses \texttt{omega}, a decision procedure for linear arithmetic over the naturals and integers: give it a goal with $+$, $\leq$, constants, and variables, and it either proves it or reports that it cannot. It is the \texttt{assert} of this chapter, and it is where the student should go first when the goal looks like arithmetic.
+
+\section{Induction on Nat}\label{sec:lean_intro-induction}
+
+What makes the natural numbers provable is that there are only two ways to make one: zero, or one more than another one. Lean's \texttt{Nat} is defined by exactly that, and \texttt{induction n with | zero => ... | succ k ih => ...} is the statement that if you handle both ways you have handled every number. The student who wrote \texttt{while} loops in \cref{ch:long_division} has been using the same idea: a loop that handles ``done'' and ``one more step'' handles everything.
+
+A good second exercise is \texttt{n + 1 = 1 + n}, which needs \texttt{zero\_add'} and the definition of \texttt{+}; a good third is that \texttt{divide} in \cref{sec:lean_intro-assert} terminates, which Lean asks you to prove before it will accept the definition at all.
+
+\section{From a Python assert to a Lean theorem}\label{sec:lean_intro-assert}
+
+\lstinputlisting[language=lean]{code/Division.lean}
+
+\texttt{\#check} prints a theorem's statement without proving anything, and it is how the student discovers that the library already knows the long-division check: \texttt{Nat.div\_add\_mod} says $k \cdot (m / k) + m \bmod k = m$ for every $m$ and $k$. \texttt{check\_1234} is the grade-1 assertion for one case; \texttt{check\_all} is the same for all cases, and its proof is one line, because the library did the induction.
+
+The definition of \texttt{divide} is the repeated-subtraction function from \cref{sec:long_division-subtraction}, and it exposes the trap from that section. In Python, \texttt{divide(17, 0)} loops forever. In Lean, the function cannot be defined at all until you say why it stops: \texttt{termination\_by a} says the first argument shrinks, and \texttt{decreasing\_by omega} proves that \texttt{a - b < a} given \texttt{b > 0} and \texttt{a $\geq$ b}. The proof needs \texttt{h : b > 0}, so the function takes that as an argument. The precondition the Python version silently relied on has become part of the function's type, and a caller who cannot prove it cannot call the function. \texttt{\#eval divide 17 5 (by decide)} supplies the proof for a concrete case by computation.
+
+That is the whole move of \cref{ch:lean_contracts} in one definition.
+
+\section{Mastery}\label{sec:lean_intro-mastery}
+
+The student can install Lean as an ordinary user, state a theorem about \texttt{Nat}, prove one by \texttt{rfl}, one by induction, and one by \texttt{omega}, read a \texttt{\#check} output as a sentence, and explain why \texttt{divide} needs \texttt{b > 0} in its type.
+
+\section{Exercises}\label{sec:lean_intro-exercises}
+
+\begin{exercise}
+Prove \texttt{theorem add\_one\_comm (n : Nat) : n + 1 = 1 + n}. (Hint: \texttt{zero\_add'} and \texttt{Nat.succ\_add} are enough, and so is \texttt{omega}.)
+\end{exercise}
+
+\begin{exercise}
+State and prove that \texttt{n * 0 = 0} and \texttt{0 * n = 0}. Which one is \texttt{rfl}? Why?
+\end{exercise}
+
+\begin{exercise}
+Delete \texttt{(h : b > 0)} from \texttt{divide} and read Lean's error. What is it asking for, in words?
+\end{exercise}
+
+\begin{exercise}
+Write \texttt{multiply} by repeated addition in Lean (\cref{sec:long_division-exercises}, exercise 4) and \texttt{\#eval} it. Does it need a termination proof? Why not?
+\end{exercise}

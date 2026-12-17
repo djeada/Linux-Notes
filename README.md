@@ -1,3 +1,8 @@
+# 🐧 Linux & Beyond: Sandboxing AI, Education and Society
+
+- When Entry-Level Jobs Vanish, After Work and Rebuilding Society: Restricted Local AI, Civic Matching and Street-Level Social Repair https://doi.org/10.31235/osf.io/xyp2v_v1
+- A Student-Led, Computation-First K—6 Model for the Age of AI: A Proposal, Its Evidence Base, and a Pilot Design https://ai.vixra.org/abs/2611.0051
+
 # 🐧 Linux Notes & Guides
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](https://choosealicense.com/licenses/mit/)

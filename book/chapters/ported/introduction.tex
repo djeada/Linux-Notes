@@ -1,0 +1,289 @@
+%% build_book.py source-hash: c8c99933e6f42b07
+% Generated from notes/introduction.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Introduction to Linux}\label{sec:introduction-introduction-to-linux}\label{ch:introduction}
+\bookintro{The proposal introduces Linux in grade~3, alongside the first simulations
+(\cref{sec:simulation-terminal}). This chapter is the background a tutor needs before that: what an
+operating system is, what Linux is, and why the proposal picks it. The reason, in one sentence, is
+\cref{ch:containment_1969}: Linux is the widely deployed system that shows the student its own
+processes, users, and permissions rather than hiding them. The history sections are for interest;
+the mastery gate (\cref{sec:mastery-linux}) does not test them.}
+
+Linux is a versatile and powerful open-source operating system that forms the backbone of countless technological infrastructures, from servers and desktops to mobile devices and embedded systems. Known for its stability, security, and flexibility, Linux provides a robust platform that can be customized to suit a wide range of applications. It is supported by a vibrant global community of developers and users, which contributes to its continuous evolution and ensures a rich ecosystem of software and tools. Whether for personal use, enterprise environments, or innovative tech projects, Linux offers a reliable and adaptable solution for modern computing needs.
+
+More precisely, Linux is the kernel. A Linux distribution combines that kernel with user-space tools, libraries, a package manager, and usually an installer. These notes use "Linux" for both the kernel and the wider operating-system environment when the context is clear.
+
+\section{What is Operating System?}\label{sec:introduction-what-is-operating-system}
+
+\begin{lstlisting}[style=plain]
+# OS tree:
+                      +-------+
+                      | User  |
+                      +-------+
+                          |
+          -----------------------------------
+          |                |               |
+   +-------------+  +-------------+  +-------------+
+   | Application |  | Application |  | Application |
+   +-------------+  +-------------+  +-------------+
+          \             |              /
+           \            |             /
+            \           |            /
+             +-----------------------+
+             |   Operating System    |
+             +-----------------------+
+                |       |        |
+     +----------+-------+--------+----------+
+     |          |       |        |          |
+   +-----+   +-----+  +---------+  +------+
+   | RAM |   | CPU |  | Input/  |  |  ... |
+   |     |   |     |  | Output  |  |      |
+   +-----+   +-----+  +---------+  +------+
+\end{lstlisting}
+
+OS manages:
+
+\begin{itemize}
+\tightlist
+\item
+  Memory (MMU)
+\item
+  Process
+\item
+  Devices (Drivers)
+\item
+  Storage
+\item
+  CPU (Scheduling)
+\item
+  Networking
+\end{itemize}
+
+Operating systems are the fundamental layer that enables communication between computer hardware and user applications, evolving over time through a rich interplay of design philosophies and technological innovations. The Unix family, known for its modularity and robust design principles, has given rise to a diverse range of systems that embody both traditional and modern approaches to computing. Alongside this evolution, systems like Linux have emerged, driven by community collaboration and adaptability, offering a dynamic platform that continuously reshapes the computing landscape. In parallel, alternative paradigms, such as those seen in the Windows ecosystem, highlight different methodologies and priorities, collectively creating a broad and intricate tapestry of technologies that support everything from personal devices to complex enterprise infrastructures.
+
+\begin{lstlisting}[style=plain]
+Operating Systems
+├── Unix & Unix-like Systems
+│   ├── Original Unix
+│   │   ├── AT&T Unix (System V)
+│   │   │   ├── Solaris (SunOS)
+│   │   │   ├── AIX (IBM)
+│   │   │   └── HP-UX (HP)
+│   │   └── BSD Unix
+│   │       ├── FreeBSD
+│   │       ├── NetBSD
+│   │       ├── OpenBSD
+│   │       └── Darwin (forms the core of macOS)
+│   └── Linux (Unix-like)
+│       ├── Debian Family
+│       │   ├── Ubuntu
+│       │   └── Others (e.g., Linux Mint)
+│       ├── Red Hat Family
+│       │   ├── Fedora
+│       │   ├── CentOS
+│       │   └── RHEL (Red Hat Enterprise Linux)
+│       └── Other Distributions (e.g., Arch, SUSE)
+└── Non-Unix Systems
+    ├── Windows Family (NT-based and earlier)
+    └── Others (e.g., DOS, AmigaOS)
+\end{lstlisting}
+
+\section{Why Learn Linux?}\label{sec:introduction-why-learn-linux}
+
+\begin{itemize}
+\tightlist
+\item
+  Linux has demonstrated \textbf{consistent growth} over the past three decades, affirming its enduring relevance in the technology industry and maintaining its popularity among professionals and enthusiasts.
+\item
+  The \textbf{versatility} of Linux is showcased by its use in web servers, supercomputers, IoT devices, and vehicle systems. Android uses a Linux-based kernel. Other Unix-like systems have different ancestry: macOS (formerly OS X) uses Darwin/XNU with Mach and BSD components, and PlayStation system software has used BSD-derived components. Sharing Unix concepts does not make these systems Linux distributions.
+\end{itemize}
+
+For the distinction, see \href{https://source.android.com/docs/core/architecture/kernel}{Android\textquotesingle s kernel overview} and \href{https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/KernelProgramming/Architecture/Architecture.html}{Apple\textquotesingle s Darwin architecture overview}.
+
+\begin{itemize}
+\tightlist
+\item
+  The \textbf{Linux kernel} is engineered to support a vast array of hardware types, from personal computers and servers to mobile devices and embedded systems, making it a highly adaptable operating system for various applications.
+\item
+  Linux offers a rich selection of \textbf{native software}, and many popular applications from Windows and Mac platforms have been ported to run on it, ensuring a broad spectrum of software availability for users.
+\item
+  Due to its \textbf{open-source} and modular nature, Linux can be tailored to meet a wide range of requirements, facilitating diverse applications across different sectors.
+\item
+  The \textbf{Linux community} is robust and continuously contributes to its development and improvement. This community, along with an extensive ecosystem that includes forums, educational resources, tools, and conferences, provides ample support for users seeking to learn and solve problems.
+\item
+  For businesses, especially startups, Linux is a \textbf{cost-effective} solution. It enables the efficient running of websites, databases, and applications without the hefty licensing fees associated with other operating systems. Its ease of installation, use, upgrade, deployment, and maintenance makes it an attractive choice for optimizing operational efficiency.
+\end{itemize}
+
+\section{Before Linux}\label{sec:introduction-before-linux}
+
+\begin{lstlisting}[style=plain]
+       Multics          Unix            GNU           Linux
+        (1960s)         (1970s)         (1983)         (1991)
+          |               |               |               |
+          |               |               |               |
+-----------------------------------------------------------------
+\end{lstlisting}
+
+I. \textbf{Multics (Multiplexed Information and Computer Services):}
+
+An early time-sharing operating system.
+
+II. \textbf{Unix (Uniplexed Information and Computer Services, or Unics):}
+
+\begin{itemize}
+\tightlist
+\item
+  Developed to overcome many of Multics' problems.
+\item
+  Provides a hierarchical file system
+\item
+  Manages processes
+\item
+  Offers a command-line interface
+\item
+  Includes a wide range of utilities
+\end{itemize}
+
+III. \textbf{POSIX (Portable Operating System Interface):}
+
+\begin{itemize}
+\tightlist
+\item
+  An IEEE 1003.1 standard from the 1980s
+\item
+  Defines the language interface between application programs and the UNIX operating system, ensuring portability
+\item
+  Specifies the C library, system interfaces and headers, as well as various commands and utilities
+\end{itemize}
+
+IV. \textbf{GNU (GNU's Not Unix):}
+
+\begin{itemize}
+\tightlist
+\item
+  Introduced in 1983 to promote the Free Software concept
+\item
+  Embodies the freedoms to run, study, modify, and redistribute software
+\item
+  Uses the GNU General Public License (GPL) to protect these freedoms
+\item
+  Aims to create a complete free-software operating system, including projects such as the shell, core utilities (e.g., ls), compilers, and libraries (e.g., the C library)
+\end{itemize}
+
+V. \textbf{Linux Kernel:}
+
+\begin{itemize}
+\tightlist
+\item
+  Introduced by Linus Torvalds
+\item
+  Licensed under GPL version 2 (GPLv2)
+\item
+  Compiled using GNU GCC
+\item
+  Provides a Unix-like operating system with advantages such as low cost, full control, and strong community support
+\item
+  Serves as the kernel that the GNU project required
+\end{itemize}
+
+\section{The History of Linux}\label{sec:introduction-the-history-of-linux}
+
+\begin{itemize}
+\tightlist
+\item
+  In \textbf{1971}, UNIX was released by Ken Thompson and Dennis Ritchie, serving as a pioneering operating system that laid the foundation for many future systems, including Linux.
+\item
+  The GNU Project was established in \textbf{1983} by Richard Stallman with the goal of creating a completely free and open-source operating system, setting the stage for the development of Linux.
+\item
+  In \textbf{1987}, Andrew S. Tanenbaum introduced MINIX, a simplified UNIX-like system designed for academic purposes, which later inspired Linus Torvalds in the creation of Linux.
+\item
+  \textbf{1991} marked the release of the first version of the Linux kernel by Linus Torvalds, a student at the University of Helsinki, as a small, experimental project initially compatible only with his own computer.
+\item
+  In \textbf{1992}, Linus Torvalds agreed to license the Linux kernel under the GNU General Public License (GPL), ensuring that it would remain free and open-source as part of the Free Software ecosystem.
+\item
+  The release of Red Hat Linux in \textbf{1994} became a pivotal moment, as it emerged as one of the most popular and influential Linux distributions, contributing significantly to the growth of Linux in the enterprise market.
+\item
+  The Linux Foundation was formed in \textbf{2007}, bringing together various organizations supporting Linux and sponsoring the work of Linus Torvalds, while also leading collaborative development on the Linux kernel and other open-source projects.
+\item
+  In \textbf{2008}, the Android operating system, based on the Linux kernel, was officially released by Google. Android quickly became the dominant operating system for smartphones and tablets, significantly expanding the use and visibility of Linux in the consumer market.
+\item
+  \textbf{2011} saw the release of the Linux 3.0 kernel, a major milestone in Linux development that introduced significant advancements in process and network management, file systems, and driver support.
+\item
+  The Linux 4.0 kernel was released in \textbf{2015}, featuring live kernel patching and numerous enhancements that made Linux more suitable for cloud-based applications.
+\item
+  In \textbf{2017}, the Linux 4.14 kernel introduced improved security features, broader hardware support, and enhanced file system handling, further advancing the operating system\textquotesingle s capabilities.
+\item
+  The release of \textbf{Ubuntu 18.04 LTS} in \textbf{2018} marked a significant moment for one of the most popular Linux distributions. This version included support for the GNOME desktop environment by default, replacing Unity, and emphasized improvements in security and stability.
+\item
+  The Linux 5.10 kernel, released in \textbf{2020} as a long-term support (LTS) version, brought several major improvements, including enhanced system security, hardware support, and overall performance enhancements.
+\item
+  In \textbf{2023}, the Linux kernel reached version 6.0, representing a new phase in the evolution of the kernel with major updates in hardware support, security features, and optimizations for modern computing environments, including cloud and edge computing.
+\end{itemize}
+
+\section{Understanding a Linux Distribution}\label{sec:introduction-understanding-a-linux-distribution}
+
+A Linux distribution, often simply referred to as a "distro," is a particular variant of Linux that packages together the Linux kernel and a variety of additional software to create a fully functional operating system.
+
+Each distribution includes:
+
+\begin{itemize}
+\tightlist
+\item
+  The \textbf{Linux Kernel}, which is the core component responsible for managing hardware, processes, memory, and peripherals.
+\item
+  \textbf{Libraries} are included in each distribution, providing standard functions like input/output processing, mathematical computations, and other functionalities that various programs can use.
+\item
+  \textbf{System Daemons} are background services that start up during boot time to offer essential system functionalities, such as logging, task scheduling, and network management.
+\item
+  The inclusion of \textbf{Development and Packaging Tools} is essential for compiling and managing software packages, facilitating software installation and updates.
+\item
+  Each distribution also comes with \textbf{Life-cycle Management Utilities} that help manage system updates, configure system settings, and monitor the overall health of the system.
+\end{itemize}
+
+Before a distribution is released, all of these components are thoroughly tested together for compatibility and interoperability. This ensures a seamless user experience and functionality.
+
+Linux distributions can be installed and run on a wide range of hardware, including servers, desktops, laptops, and more. They come in numerous variants each tailored for specific user groups or usage scenarios.
+
+Examples of popular Linux distributions include:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Ubuntu} is known for its user-friendly nature, making it a popular recommendation for Linux beginners.
+\item
+  The \textbf{Debian} distribution is renowned for its stability, often used in server environments and serving as the base for other distributions like Ubuntu.
+\item
+  As a cutting-edge distribution, \textbf{Fedora} includes the latest software technologies and is sponsored by Red Hat.
+\item
+  \textbf{openSUSE} is recognized for its robustness and versatility, making it suitable for both server and desktop environments.
+\item
+  \textbf{Cumulus Linux} is a specialized Linux distribution designed specifically for networking hardware.
+\end{itemize}
+
+\section{Exercises}\label{sec:introduction-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Understand the distinction between a Linux distribution and a Linux kernel. What role does each one play and how do they interact within the overall Linux operating system?
+\item
+  Where can you find various Linux distributions for download? Explore the different platforms that offer reliable and safe Linux distro downloads.
+\item
+  Is Linux the same as UNIX? Investigate the relationship and differences between these two operating systems. Consider their histories, similarities, differences, and the reasons behind the development of Linux.
+\item
+  Are all Linux distributions free? Examine the various Linux distributions and their pricing models. Consider factors like the availability of professional support, additional services, and enterprise features.
+\item
+  Explore how well Linux operates with various hardware configurations. What are the key considerations when installing Linux on different devices?
+\item
+  The Linux community and ecosystem are vast and vibrant. Where can you find resources, forums, tutorials, and other forms of support that can help you navigate the Linux world?
+\item
+  Linux operates under the GNU General Public License (GPL). What is the significance of this license? How does it affect how Linux can be used, modified, and redistributed?
+\item
+  Linux is often lauded for its security features. What are these features and how do they work to maintain system security?
+\item
+  Linux often involves using a command line interface. What are some of the basic commands that every Linux user should know?
+\item
+  Compare and contrast at least three different Linux distributions (e.g., Ubuntu, Fedora, Arch Linux). Evaluate each based on factors such as ease of installation, package management, community support, and target audience. Which distribution would you recommend for a beginner, and why?
+\end{enumerate}

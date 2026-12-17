@@ -1,0 +1,104 @@
+\chapter{Physics Simulations}\label{ch:simulation}\grade{3}
+
+Grade~3 moves from games to simulations and introduces Linux \citep{hartshorn2026k6}. A simulation is a game whose rules are the laws of physics. The game loop of \cref{sec:game-loop} becomes a \emph{time step}: look at the world, apply the rules for a short interval, draw or record the result, repeat. The student already knows the loop; what is new is that the rules are not invented, and that the answer can be checked against the world.
+
+The programs here are in \texttt{book/code/} and were run before being printed; the numbers in the text are their output.
+
+\section{A falling ball}\label{sec:simulation-ball}
+
+Drop a ball from ten metres. How long until it lands? The rule is that gravity changes the ball's speed by $9.8$ metres per second every second, and the speed changes the height.
+
+\lstinputlisting[language=python]{code/falling_ball.py}
+
+Output:
+
+\begin{lstlisting}[style=plain]
+hit the ground after 1.43 seconds
+formula says         1.43 seconds
+\end{lstlisting}
+
+Read it next to \cref{sec:game-player}. There, the player's \texttt{x} changed by 6 every frame, which was a speed. Here the ball's \texttt{y} changes by \texttt{v * dt} every step, which is the same thing with units, and \texttt{v} itself changes by \texttt{g * dt}, which is an acceleration. The student has been simulating physics since grade~2 without the name.
+
+The second output line is the point of the chapter. There is a formula, $t = \sqrt{2h/g}$, and the simulation agrees with it to two decimal places. Make \texttt{dt} bigger (\texttt{0.1}) and the agreement gets worse; make it smaller and it gets better but the program takes longer. That trade-off, between how fine the step is and how long the computation takes, is the central fact about every simulation the student will ever write, and it is available to a third grader in one afternoon.
+
+\paragraph{Questions worth asking.}
+What happens if the ball starts with an upward speed (\texttt{v = 5.0})? If gravity is the Moon's (\texttt{g = -1.6})? Why does the loop stop at \texttt{y > 0} and not \texttt{y == 0}? (Because \texttt{y} steps past zero and never lands on it exactly; floating-point equality is a lesson in itself.)
+
+\section{Orbits}\label{sec:simulation-orbits}
+
+The falling ball has one rule and one direction. A planet has the same rule, gravity, in two directions at once, and the direction of the pull changes as the planet moves because it always points at the Sun. Everything else is the same loop.
+
+\lstinputlisting[language=python]{code/orbit.py}
+
+Output:
+
+\begin{lstlisting}[style=plain]
+one orbit took 6.284 time units
+theory says     6.283
+\end{lstlisting}
+
+Units are chosen so that the Sun's pull is 1 at distance 1, which is what physicists do when the real numbers are inconvenient; the real Sun and Earth differ only by scale. The pull is \texttt{-GM * x / r**3}, which is a strength of $1/r^2$ pointed at the origin; the student can check that \texttt{x / r} is a direction of length one, so the whole thing has size $GM/r^2$. The orbit is a circle because the starting speed was chosen to make it one. Change \texttt{vy} to \texttt{1.2} and it becomes an ellipse; to \texttt{1.5} and the planet escapes, and the loop never ends (Ctrl-C again, \cref{ch:processes}).
+
+The theory line is $2\pi$, the circumference of a circle of radius 1 at speed 1. The simulation gets it to three decimals with \texttt{dt = 0.001}. This is Kepler, Newton, and a loop, and nothing in it is beyond a student who has written the game.
+
+\section{Plotting results}\label{sec:simulation-plot}
+
+A number is an answer; a picture is an argument. The falling ball again, recording the height at every step and plotting it:
+
+\lstinputlisting[language=python]{code/plot_ball.py}
+
+\texttt{matplotlib} is installed like pygame, into the virtual environment with \texttt{pip install matplotlib} (\cref{sec:game-install}). The result, \texttt{ball.png}, is a curve that starts at 10, bends downward, and reaches zero at 1.43 seconds. The student should recognise that it is the same shape as the parabola they will meet in algebra, and should be told that the simulation drew it before the formula did. \cref{ch:writing_up} puts this figure into a report.
+
+For the orbit, record \texttt{x} and \texttt{y} instead of \texttt{t} and \texttt{y}, plot one against the other with \texttt{plt.plot(xs, ys)} and \texttt{plt.axis("equal")}, and the circle appears.
+
+\section{Research}\label{sec:simulation-research}
+
+The proposal calls grades 4 and 5 ``physics research,'' which sounds grand for a nine-year-old and is not. Research here means a question the student chose, a simulation that bears on it, a figure, and a paragraph that says what was found and what was checked. The ball and the orbit are two such projects already done. Others at the same level: a ball with air resistance (add \texttt{-k * v} to the acceleration and see that it stops speeding up); a bouncing ball (reverse \texttt{v} at the floor and lose a fraction each bounce); two planets, or a moon; a pendulum. Each has a formula or a known behaviour to compare with, and each has a \texttt{dt} to get wrong.
+
+The ethics clause in the paper applies at this scale too: the work is a way to learn inquiry, and nobody's result is owed to anyone.
+
+\section{A simulation of a city}\label{sec:simulation-blocks}
+
+Not every simulation is physics. Here is one with a budget in place of gravity, and it settles an argument that cities have been having for a century. A city has money $B$ each year and $N$ bad blocks. It can spread the money evenly, $B/N$ to each, or spend it on one block at a time. A block only changes visibly once it receives more than some threshold $T$; below that, the money is spent and nothing anyone can see happens.
+
+\lstinputlisting[language=python]{code/block_budget.py}
+
+Output:
+
+\begin{lstlisting}[style=plain]
+spread evenly: 5.0 per block per year -> 0 blocks fixed
+one at a time: 16 blocks fixed, each one finished
+\end{lstlisting}
+
+Spread evenly, five units per block never crosses the threshold of fifteen, so ten years of spending fix nothing, and the city's reports fill up with the phrase ``mixed results.'' One block at a time, the same money finishes sixteen blocks, and each finished block is a place the next block's residents can walk to and stand in. This is the arithmetic behind the block-by-block plan in \paperafterwork{} and \cref{sec:local_ai-block}: start with the worst block, finish it, move to the one next door. The student should change $T$, the budget, and the cost to fix, and find the point at which spreading starts to work (it is when $B/N > T$, which for a real city it never is).
+
+The lesson for the researcher is the same as for the falling ball: a loop with a threshold in it behaves differently from the same loop without one, and you cannot see that by thinking about averages. You have to run it.
+
+\section{Moving to the terminal}\label{sec:simulation-terminal}
+
+This is the grade in which the proposal introduces Linux, and the simulations are why. A simulation is a program that runs for a while and writes a file; it belongs in a terminal, not in a window. The student should by now be running everything from the shell (\cref{sec:long_division-shell}), and this is where \cref{part:linux} starts in earnest: \cref{ch:introduction} for what the system is, \cref{ch:commands} and \cref{ch:files_and_dirs} for moving around in it, \cref{ch:pipe_and_redirect} for sending a simulation's output into a file (\texttt{python3 orbit.py > result.txt}), and \cref{ch:processes} for the Ctrl-C the escaping planet needed.
+
+The target is the Linux mastery gate in \cref{sec:mastery-linux}, taken at the end of grade~3 or whenever the student is ready. The sixth-grade tutor should treat the ported chapters as a reference and build short lessons from them around the student's own simulations; a student who wants to see whether the orbit file grew is more interested in \texttt{ls -l} than one who is told to learn it.
+
+\section{Exercises}\label{sec:simulation-exercises}
+
+\begin{exercise}
+In \texttt{block\_budget.py}, make the threshold $T$ depend on how bad the block is (a list of twenty thresholds instead of one number). Does starting with the worst block or the easiest block fix more in ten years? Which would the residents of the worst block prefer, and why might the paper's plan choose it anyway?
+\end{exercise}
+
+
+\begin{exercise}
+Run \texttt{falling\_ball.py} with \texttt{dt} equal to 0.1, 0.01, and 0.001, and record the three answers next to the formula's. How does the error shrink as \texttt{dt} shrinks?
+\end{exercise}
+
+\begin{exercise}
+Add air resistance: \texttt{v = v + (g - 0.5 * v) * dt}. What happens to the speed over a long fall? Plot it.
+\end{exercise}
+
+\begin{exercise}
+Change the orbit's starting \texttt{vy} to 0.8, 1.2, and 1.5 and plot each path with \texttt{plt.axis("equal")}. Describe the three shapes.
+\end{exercise}
+
+\begin{exercise}
+Send the output of \texttt{orbit.py} to a file with \texttt{>} and read it back with \texttt{cat}. Then run it with \texttt{time python3 orbit.py} and halve \texttt{dt}. What does \texttt{time} tell you?
+\end{exercise}

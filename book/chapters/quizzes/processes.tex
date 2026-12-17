@@ -1,0 +1,179 @@
+\section{Processes Quiz}\label{quiz:processes}
+Check your understanding of process inspection, signals, job control, priorities, process states and the memory and load figures that go with them.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which command prints a one-time snapshot of every process on the system, with user, PID, CPU and memory columns?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ps}
+  \item \texttt{top}
+  \item \texttt{ps\ aux}
+  \item \texttt{jobs\ -l}
+\end{enumerate}
+\item Which \texttt{ps} option selects every process on the system in standard (UNIX) syntax, as in \texttt{ps\ -ef}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{-e}
+  \item \texttt{-u}
+  \item \texttt{-p}
+  \item \texttt{-a}
+\end{enumerate}
+\item Which command lists only the processes owned by the user \texttt{alice}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ps\ -e\ alice}
+  \item \texttt{ps\ -u\ alice}
+  \item \texttt{ps\ -p\ alice}
+  \item \texttt{ps\ -\/-forest\ alice}
+\end{enumerate}
+\item Which command prints only the parent PID of process 1234, with no header line?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{pgrep\ -P\ 1234}
+  \item \texttt{ps\ -p\ 1234}
+  \item \texttt{ps\ -u\ 1234\ -o\ pid}
+  \item \texttt{ps\ -o\ ppid=\ -p\ 1234}
+\end{enumerate}
+\item Which command shows processes as a tree, making parent-child relationships easy to see?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ps\ aux}
+  \item \texttt{pgrep\ -l}
+  \item \texttt{pstree\ -p}
+  \item \texttt{jobs\ -l}
+\end{enumerate}
+\item Which command prints the PIDs and names of all running processes called \texttt{nginx}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ps\ nginx}
+  \item \texttt{pidof\ -l\ nginx}
+  \item \texttt{jobs\ nginx}
+  \item \texttt{pgrep\ -l\ nginx}
+\end{enumerate}
+\item On Linux, \texttt{pgrep\ systemd-journald} prints a warning and finds nothing, although the daemon is running. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{pgrep} matches the process name, which the kernel cuts to 15 characters (\texttt{systemd-journal})
+  \item \texttt{pgrep} only lists processes owned by the current user unless you add \texttt{-u\ root}
+  \item \texttt{pgrep} needs the full path, such as \texttt{/usr/lib/systemd/systemd-journald}
+  \item \texttt{pgrep} skips daemons that have no controlling terminal
+\end{enumerate}
+\item Why does \texttt{ps\ -ef\ \textbar{}\ grep\ firefox} often include an extra line that is not Firefox?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ps} lists each Firefox thread as a separate process
+  \item \texttt{ps\ -ef} prints a header line containing the search term
+  \item The \texttt{grep\ firefox} process itself matches the pattern
+  \item Firefox starts a watchdog process with the same name
+\end{enumerate}
+\item Which command writes a single, non-interactive \texttt{top} snapshot that you can redirect into a log file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{top\ -b\ -n\ 1}
+  \item \texttt{top\ -d\ 1}
+  \item \texttt{top\ -p\ 1}
+  \item \texttt{top\ -H}
+\end{enumerate}
+\item While \texttt{top} is running, which key sorts the process list by memory usage?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{P}
+  \item \texttt{k}
+  \item \texttt{r}
+  \item \texttt{M}
+\end{enumerate}
+\item In \texttt{htop}, what is the difference between pressing F4 and F3?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item F4 kills the selected process and F3 stops it
+  \item F4 sorts by memory and F3 sorts by CPU
+  \item F4 filters out non-matching rows and F3 searches while keeping every row
+  \item F4 shows threads and F3 hides them
+\end{enumerate}
+\item What is PID 1 on a systemd-based distribution?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The kernel\textquotesingle s scheduler, running as a special thread
+  \item \texttt{systemd}, the first user-space process, which starts services and adopts orphans
+  \item The login shell of the first user who logs in
+  \item \texttt{kthreadd}, the parent of every process on the system
+\end{enumerate}
+\item A parent process exits while its child keeps running. What becomes the child\textquotesingle s parent?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item PID 1, or the nearest ancestor registered as a child subreaper, such as \texttt{systemd\ -\/-user}
+  \item Nobody: the child\textquotesingle s PPID is set to 0 until the child exits
+  \item Nothing changes, because the child is killed together with its parent
+  \item The child turns into a zombie until a new parent calls \texttt{wait()}
+\end{enumerate}
+\item How many \texttt{hi} lines does this program print, assuming both \texttt{fork()} calls succeed?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 2
+  \item 4
+  \item 3
+  \item 8
+\end{enumerate}
+\item A child process calls \texttt{execl("/bin/ls",\ "ls",\ (char\ *)NULL)} and it succeeds. What happens to the child\textquotesingle s PID?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It stays the same, because \texttt{exec} replaces the program in the same process
+  \item The kernel assigns a new PID for \texttt{ls}
+  \item It becomes the parent\textquotesingle s PID
+  \item It becomes 1, because \texttt{exec} re-parents the process to \texttt{init}
+\end{enumerate}
+\item In Bash, which command normally runs without the shell creating a new process?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/bin/echo\ "Hello,\ world!"}
+  \item \texttt{ls\ -l}
+  \item \texttt{echo\ "Hello,\ world!"}
+  \item \texttt{sleep\ 1}
+\end{enumerate}
+\item What is the main difference between a process and a thread?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Threads always run on a different CPU core from their process
+  \item A process can contain only one thread at a time
+  \item Threads have their own PIDs and memory, while processes share memory
+  \item Each process has its own address space, while threads in one process share memory
+\end{enumerate}
+\item Which command sends \texttt{SIGTERM}, asking process 1234 to shut down cleanly?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{kill\ -9\ 1234}
+  \item \texttt{kill\ 1234}
+  \item \texttt{kill\ -STOP\ 1234}
+  \item \texttt{kill\ -0\ 1234}
+\end{enumerate}
+\item Which signal cannot be caught, blocked or ignored, so the program gets no chance to clean up before it dies?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{SIGTERM}
+  \item \texttt{SIGINT}
+  \item \texttt{SIGHUP}
+  \item \texttt{SIGKILL}
+\end{enumerate}
+\item What happens when you press Ctrl+C while a command runs in the foreground?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The terminal sends \texttt{SIGKILL} to the command
+  \item The terminal sends \texttt{SIGINT} to the foreground process group
+  \item The shell sends \texttt{SIGTSTP} and parks the job
+  \item The terminal sends \texttt{SIGHUP} and closes the session
+\end{enumerate}
+\item Which command terminates every process named \texttt{firefox} without looking up PIDs first?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{kill\ firefox}
+  \item \texttt{pgrep\ -k\ firefox}
+  \item \texttt{pkill\ firefox}
+  \item \texttt{kill\ -n\ firefox}
+\end{enumerate}
+\item How can you pause process 1234 and later let it continue from where it stopped?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Send \texttt{SIGSTOP}, then \texttt{SIGCONT}
+  \item Send \texttt{SIGTERM}, then \texttt{SIGHUP}
+  \item Send \texttt{SIGINT}, then \texttt{SIGUSR1}
+  \item Send \texttt{SIGKILL}, then \texttt{SIGCONT}
+\end{enumerate}
+\item You run these commands in an interactive Bash shell. What does the last one print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{T}, because the \texttt{SIGTERM} stays pending until the process is continued
+  \item \texttt{Z}, because the process was killed but not yet reaped
+  \item Nothing, because the process has already exited
+  \item \texttt{S}, because \texttt{SIGTERM} resumed the stopped process
+\end{enumerate}
+\item Many daemons, such as \texttt{nginx}, do what when they receive \texttt{SIGHUP}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Exit immediately without cleanup
+  \item Pause until they receive \texttt{SIGCONT}
+  \item Reload their configuration files without a full restart
+  \item Dump their memory to a core file
+\end{enumerate}
+\item What does \texttt{kill\ -s\ TERM\ -\/-\ -2345} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Sends \texttt{SIGTERM} to the process with PID 2345
+  \item Sends \texttt{SIGTERM} to every process in process group 2345
+  \item Sends \texttt{SIGTERM} to every process the user may signal
+  \item Sends \texttt{SIGTERM} to process 2345 and its parent
+\end{enumerate}
+\end{enumerate}

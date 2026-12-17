@@ -1,0 +1,531 @@
+%% build_book.py source-hash: 17e4230ec1bd8306
+% Generated from notes/permissions.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{File Permissions}\label{sec:permissions-file-permissions}\label{ch:permissions}
+\bookintro{Reading a permission string and changing it with \texttt{chmod} is in the mastery gate
+(\cref{sec:mastery-linux}). Beyond that, three parts of this chapter are used directly in
+\cref{ch:agent_user}: numeric modes (\texttt{700} for the agent's home, \texttt{600} for its key
+file), the setgid bit on a shared directory, and access control lists as the alternative to a group.
+The setuid section explains the one way an unprivileged process can run with another user's rights,
+which is why \cref{ch:agent_user} keeps the agent's home free of such binaries. A directory with
+mode \texttt{700} is the whole of what ``your data stays in your box'' means in
+\cref{ch:local_ai}: not a policy, a bit the kernel checks.}
+
+File permissions are crucial in any Unix-like operating systems, including Linux, which employ several mechanisms for controlling access to files and directories. These mechanisms include standard permissions, special permissions, and access control lists (ACLs).
+
+\section{Standard Permissions}\label{sec:permissions-standard-permissions}
+
+The primary set of file permissions, commonly known as standard permissions, governs the fundamental access levels for files and directories. These permissions fall into three categories:
+
+\begin{itemize}
+\tightlist
+\item
+  Read (\passthrough{\lstinline!r!})
+\item
+  Write (\passthrough{\lstinline!w!})
+\item
+  Execute (\passthrough{\lstinline!x!})
+\end{itemize}
+
+Each permission category confers specific capabilities for users, as detailed in the following table:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.317}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.584}}@{}}
+\toprule\noalign{}
+Permission & Effect on Files & Effect on Directories \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Read (\passthrough{\lstinline!r!}) & Allows viewing and reading the contents of files. & Enables the listing of directory contents. \\
+Write (\passthrough{\lstinline!w!}) & Permits modification or deletion of file contents. & Allows adding, deleting, or renaming files in the directory. \\
+Execute (\passthrough{\lstinline!x!}) & Enables running the file as a program or script. & Allows searching/traversing the directory, including looking up a known filename within it. \\
+\end{longtable}
+
+Directory operations often need permissions in combination: listing names needs \passthrough{\lstinline!r!}, accessing an entry needs \passthrough{\lstinline!x!}, and creating, deleting, or renaming entries normally needs both \passthrough{\lstinline!w!} and \passthrough{\lstinline!x!} on the parent directory. Deleting a file removes a directory entry; it does not require write permission on the file itself. The sticky bit and other access controls can impose further restrictions.
+
+These permissions can be set for different classes of users, each with varying levels of access:
+
+\begin{itemize}
+\tightlist
+\item
+  User (\passthrough{\lstinline!u!}): The owner of the file.
+\item
+  Group (\passthrough{\lstinline!g!}): Users who are part of the file\textquotesingle s group.
+\item
+  Others (\passthrough{\lstinline!o!}): All other users.
+\end{itemize}
+
+The arrangement of these permissions is typically presented as follows:
+
+\begin{lstlisting}[style=plain]
+Owner     Group      Others
+r w x     r w x      r w x
+| | |     | | |      | | |
+| | |     | | |      | | +--- Execute
+| | |     | | |      | +----- Write
+| | |     | | |      +------- Read
+| | |     | | |
+| | |     | | +--- Execute
+| | |     | +----- Write
+| | |     +------- Read
+| | |
+| | +--------- Execute
+| +----------- Write
++------------- Read
+\end{lstlisting}
+
+\section{Symbolic File Permissions}\label{sec:permissions-symbolic-file-permissions}
+
+Symbolic permissions use a set of specific symbols to represent different types of permissions, and who they apply to. The symbols used include:
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Symbol & Meaning \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+u & user (file\textquotesingle s owner) \\
+g & group (members of the file\textquotesingle s owning group) \\
+o & others (users not in the file\textquotesingle s owning group) \\
+a & all (equivalent to ugo) \\
+r & read \\
+w & write \\
+x & execute \\
++ & add the specified permission \\
+- & remove the specified permission \\
+= & assign the specified permission exactly \\
+\end{longtable}
+
+For instance, the command \passthrough{\lstinline!chmod u+x file!} adds execute (\passthrough{\lstinline!+x!}) permissions to the user (\passthrough{\lstinline!u!}) who owns the file named \passthrough{\lstinline!file!}.
+
+\section{Numeric File Permissions}\label{sec:permissions-numeric-file-permissions}
+
+Numeric or octal permissions, on the other hand, use a three-digit numeric representation for each permission type. Each digit (ranging from 0 to 7) corresponds to a unique combination of read (r), write (w), and execute (x) permissions, as outlined in the table below:
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Permission Combination & Numeric Representation \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+-\/-\/- & 0 \\
+-\/-x & 1 \\
+-w- & 2 \\
+-wx & 3 \\
+r-\/- & 4 \\
+r-x & 5 \\
+rw- & 6 \\
+rwx & 7 \\
+\end{longtable}
+
+The first digit represents permissions for the file\textquotesingle s owner (user), the second digit represents permissions for the owning group, and the third digit represents permissions for others.
+
+Here\textquotesingle s how it works:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  For the user, group, and others, calculate the numeric value of the permissions you want to assign. For example, read, write, and execute permissions correspond to 7 (rwx = 4+2+1 = 7).
+\item
+  Write these values in the order: user, group, others.
+\end{enumerate}
+
+For example, the octal permission mode \passthrough{\lstinline!771!} means:
+
+\begin{itemize}
+\tightlist
+\item
+  The user (file\textquotesingle s owner) has read, write, and execute permissions (7 = rwx).
+\item
+  The owning group members have read, write, and execute permissions (7 = rwx).
+\item
+  Other users have execute permissions only (1 = -\/-x).
+\end{itemize}
+
+You can assign these permissions using the \passthrough{\lstinline!chmod!} command as follows:
+
+\begin{lstlisting}[language=bash]
+chmod 771 path/to/file.txt
+\end{lstlisting}
+
+This command sets the permissions of the file path/to/file.txt to 771, as explained above.
+
+\section{Default Permissions}\label{sec:permissions-default-permissions}
+
+In Linux, when you create a new file or directory, it is assigned a set of default permissions. These permissions define what types of access are allowed for the owner of the file, members of the group that owns the file, and all other users.
+
+\subsection{Default File and Directory Permissions}\label{sec:permissions-default-file-and-directory-permissions}
+
+Programs commonly request \passthrough{\lstinline!rw-rw-rw-!} (\passthrough{\lstinline!0666!}) when creating ordinary files. This is a starting mode, before the process\textquotesingle s umask is applied; it is not normally the final permission mode.
+
+Programs commonly request \passthrough{\lstinline!rwxrwxrwx!} (\passthrough{\lstinline!0777!}) for new directories. With a umask of \passthrough{\lstinline!0022!}, the usual final modes are \passthrough{\lstinline!0644!} for files and \passthrough{\lstinline!0755!} for directories. A program can request a stricter mode, such as \passthrough{\lstinline!0600!}, and a parent directory\textquotesingle s default ACL can also affect the result.
+
+\subsection{Using Umask to Change Default Permissions}\label{sec:permissions-using-umask-to-change-default-permissions}
+
+The \passthrough{\lstinline!umask!} command is used to determine the default permissions for newly created files and directories. It\textquotesingle s a three-digit number that specifies which permissions should be removed or "masked" when new files and directories are created.
+
+For example, a \passthrough{\lstinline!umask!} value of \passthrough{\lstinline!0022!} clears write permission for group and others from the requested mode, resulting in \passthrough{\lstinline!rw-r--r--!} (\passthrough{\lstinline!644!}) for files requested as \passthrough{\lstinline!666!} and \passthrough{\lstinline!rwxr-xr-x!} (\passthrough{\lstinline!755!}) for directories requested as \passthrough{\lstinline!777!}. This is bit masking, not arithmetic subtraction: without a default ACL, \passthrough{\lstinline!final\_mode = requested\_mode \& \~umask!}.
+
+To view the current \passthrough{\lstinline!umask!} value, simply use the \passthrough{\lstinline!umask!} command:
+
+\begin{lstlisting}[language=bash]
+umask
+\end{lstlisting}
+
+To change the umask value, use the umask command followed by the desired octal value:
+
+\begin{lstlisting}[language=bash]
+umask 0022
+\end{lstlisting}
+
+This will set the umask value to 0022, and new files and directories will be created with the corresponding default permissions. It\textquotesingle s important to note that the umask value only affects new files and directories, not existing ones.
+
+\subsection{Examples of Umask Values and Their Effects}\label{sec:permissions-examples-of-umask-values-and-their-effects}
+
+Here are some common umask values and the resulting default permissions for files and directories:
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+Umask & Default File Permissions & Default Directory Permissions \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+022 & rw-r-\/-r-\/- & rwxr-xr-x \\
+027 & rw-r-\/-\/-\/-\/- & rwxr-x-\/-\/- \\
+077 & rw-\/-\/-\/-\/-\/-\/- & rwx-\/-\/-\/-\/-\/- \\
+\end{longtable}
+
+You can also set the umask value symbolically. For instance, if we want to:
+
+\begin{itemize}
+\tightlist
+\item
+  Remove execute permissions from the owner (user) of a new file while preserving other permissions (u-x).
+\item
+  Limit the group to only having read permissions (g=r).
+\item
+  Add write permissions for others without changing their other permissions (o+w).
+\end{itemize}
+
+The umask command would look like this:
+
+\begin{lstlisting}[language=bash]
+umask u-x,g=r,o+w
+\end{lstlisting}
+
+Symbolic \passthrough{\lstinline!umask!} operands describe allowed permissions, the complement of the mask. The relative operations above depend on the current mask. They cannot add permissions that the creating program did not request; in particular, normal file creation still does not gain execute bits. Use \passthrough{\lstinline!umask -S!} to inspect the resulting symbolic setting.
+
+\section{Special Permissions: setuid, setgid, and the Sticky Bit}\label{sec:permissions-special-permissions-setuid-setgid-and-the-sticky-bit}
+
+In addition to standard permissions, Linux offers special permissions known as setuid, setgid, and the sticky bit. These permissions provide additional control over access to files and directories and can be used to enhance both functionality and security.
+
+\begin{lstlisting}[style=plain]
+Owner   Group   Others
+rws     rws     rwt
+|||     |||     |||
+|||     |||     ||+---- Sticky Bit
+|||     |||     |+----- Execute
+|||     |||     +------ Write
+|||     |||
+|||     ||+------ Set Group ID (setgid)
+|||     |+------- Execute
+|||     +-------- Write
+|||
+||+-------- Set User ID (setuid)
+|+--------- Execute
++---------- Read
+\end{lstlisting}
+
+\subsection{Setuid}\label{sec:permissions-setuid}
+
+The setuid (``set user ID'') bit causes a program to run with the file owner's user permissions, rather than with the permissions of the user who launched it. In practice, this allows ordinary users to execute specific tasks with elevated privileges---most commonly, root-level privileges---without giving them full root access.
+
+\textbf{Why it matters:}
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!passwd!} command needs to modify \passthrough{\lstinline!/etc/shadow!}, which is owned by root. By marking \passthrough{\lstinline!/usr/bin/passwd!} as setuid root, any user can change their own password despite not having write access to the shadow file.
+\item
+  If a setuid binary is vulnerable (e.g., buffer overflow), an attacker might exploit it to gain root. Always audit and minimize setuid programs.
+\end{itemize}
+
+On Linux, setuid and setgid execution changes apply to executable binaries; the kernel ignores these bits on interpreter scripts. A \passthrough{\lstinline!nosuid!} mount or \passthrough{\lstinline!no\_new\_privs!} can also prevent the privilege change. An uppercase \passthrough{\lstinline!S!} in \passthrough{\lstinline!ls -l!} means the special bit is set but the corresponding execute bit is absent.
+
+\textbf{How to set the setuid bit:}
+
+\begin{lstlisting}[language=bash]
+chmod u+s /path/to/program
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  This adds the ``s'' in the owner's execute field.
+\item
+  Octal equivalent: \passthrough{\lstinline!chmod 4755 /path/to/program!}.
+\end{itemize}
+
+\textbf{How to remove the setuid bit:}
+
+\begin{lstlisting}[language=bash]
+chmod u-s /path/to/program
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Removes the ``s'', reverting to a normal execute bit.
+\item
+  Octal equivalent: \passthrough{\lstinline!chmod 0755 /path/to/program!}.
+\end{itemize}
+
+\textbf{How to verify if setuid is in place:}
+
+\begin{lstlisting}[language=bash]
+ls -l /path/to/program
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Set:} \passthrough{\lstinline!-rwsr-xr-x!} → the owner's \passthrough{\lstinline!x!} is replaced by \passthrough{\lstinline!s!}.
+\item
+  \emph{Not set (counter-example):} \passthrough{\lstinline!-rwxr-xr-x!}.
+\end{itemize}
+
+\textbf{Find all setuid files:}
+
+\begin{lstlisting}[language=bash]
+find / -perm /4000 -type f 2>/dev/null
+\end{lstlisting}
+
+Lists every file on the system with the setuid bit.
+
+\subsection{Setgid}\label{sec:permissions-setgid}
+
+The setgid (``set group ID'') bit causes an executable to run with the group permissions of the file's group owner, or on a directory, causes newly created files within to inherit the directory's group. This facilitates controlled collaboration among group members.
+
+\textbf{Why it matters:}
+
+\begin{itemize}
+\tightlist
+\item
+  A compiled backup program with setgid and an owning group of \passthrough{\lstinline!backup!} can run with that effective group, subject to the execution restrictions above. Setting setgid on a shell script does not have this effect on Linux.
+\item
+  On \passthrough{\lstinline!/srv/shared!}, setgid makes new files inherit the directory\textquotesingle s group. It does not grant group write permission: use a suitable umask or default ACL as well. Newly created subdirectories also inherit setgid.
+\item
+  A setgid program with flaws could let a non-group member escalate privileges to that group, potentially accessing sensitive group-owned resources.
+\end{itemize}
+
+\textbf{How to set the setgid bit:}
+
+\begin{lstlisting}[language=bash]
+chmod g+s /path/to/file_or_directory
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Octal equivalent (file):} \passthrough{\lstinline!chmod 2755 /path/to/file!}
+\item
+  \emph{Octal equivalent (directory):} \passthrough{\lstinline!chmod 2775 /path/to/directory!}
+\end{itemize}
+
+\textbf{How to remove the setgid bit:}
+
+\begin{lstlisting}[language=bash]
+chmod g-s /path/to/file_or_directory
+\end{lstlisting}
+
+Octal equivalent: \passthrough{\lstinline!chmod 0755 /path/to/file!}. For a directory, GNU \passthrough{\lstinline!chmod 0775!} keeps an existing setgid bit; use \passthrough{\lstinline!chmod g-s!} or a five-digit mode such as \passthrough{\lstinline!chmod 00775 /path/to/directory!}.
+
+\textbf{How to verify if setgid is in place:}
+
+\begin{lstlisting}[language=bash]
+ls -ld /path/to/file_or_directory
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Executable with setgid:} \passthrough{\lstinline!-rwxr-sr-x!} (the group's \passthrough{\lstinline!x!} is replaced by \passthrough{\lstinline!s!}).
+\item
+  \emph{Directory with setgid:} \passthrough{\lstinline!drwxrwsr-x!}.
+\item
+  \emph{Not set (counter-example):} \passthrough{\lstinline!-rwxr-xr-x!} or \passthrough{\lstinline!drwxr-xr-x!}.
+\end{itemize}
+
+\textbf{Find all setgid files/directories:}
+
+\begin{lstlisting}[language=bash]
+find / \( -type f -o -type d \) -perm /2000 2>/dev/null
+\end{lstlisting}
+
+Searches for the setgid bit in both files and directories. Parentheses matter: implicit AND binds more tightly than \passthrough{\lstinline!-o!}, so an ungrouped \passthrough{\lstinline!-perm /2000 -type f -or -type d!} would also match every directory.
+
+\subsection{Sticky Bit}\label{sec:permissions-sticky-bit}
+
+When set on a directory, the sticky bit restricts deletion and renaming to the file\textquotesingle s owner, the directory\textquotesingle s owner, or a suitably privileged process. The usual directory write and search permissions still apply. This prevents unrelated users from removing each other\textquotesingle s files in shared directories such as \passthrough{\lstinline!/tmp!}.
+
+\textbf{Why it matters:}
+
+\begin{itemize}
+\tightlist
+\item
+  On \passthrough{\lstinline!/tmp!}, the sticky bit prevents user A from deleting user B's temporary files, even though \passthrough{\lstinline!/tmp!} is world-writable.
+\item
+  Without the sticky bit on a shared directory like \passthrough{\lstinline!/shared!}, any user with write permission could delete or rename another user's files, leading to accidental or malicious data loss.
+\end{itemize}
+
+\textbf{How to set the sticky bit:}
+
+\begin{lstlisting}[language=bash]
+chmod +t /path/to/directory
+\end{lstlisting}
+
+Octal equivalent: \passthrough{\lstinline!chmod 1777 /path/to/directory!} (common for \passthrough{\lstinline!/tmp!}).
+
+\textbf{How to remove the sticky bit:}
+
+\begin{lstlisting}[language=bash]
+chmod -t /path/to/directory
+\end{lstlisting}
+
+Octal equivalent, restoring typical permissions: \passthrough{\lstinline!chmod 0777 /path/to/directory!}.
+
+\textbf{How to verify if the sticky bit is in place:}
+
+\begin{lstlisting}[language=bash]
+ls -ld /path/to/directory
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Set:} \passthrough{\lstinline!drwxrwxrwt!} -- the others' execute bit is replaced by \passthrough{\lstinline!t!}.
+\item
+  \emph{Not set (counter-example):} \passthrough{\lstinline!drwxrwxrwx!}.
+\end{itemize}
+
+\textbf{Find all sticky directories:}
+
+\begin{lstlisting}[language=bash]
+find / -type d -perm /1000 2>/dev/null
+\end{lstlisting}
+
+Lists all directories that have the sticky bit set.
+
+\subsection{Quick Reference Table}\label{sec:permissions-quick-reference-table}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.110}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.308}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.110}}>{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.473}}@{}}
+\toprule\noalign{}
+Permission & Symbol in \passthrough{\lstinline!ls -l!} & Octal Mask & Common Use Case \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+setuid & \passthrough{\lstinline!-rws------!} & 4xxx & \passthrough{\lstinline!passwd!} (user password changes) \\
+setgid & \passthrough{\lstinline!-rwxr-s---!} or \passthrough{\lstinline!drwxrws---!} & 2xxx & Shared project dirs, group-run executables \\
+sticky & \passthrough{\lstinline!drwxrwxrwt!} & 1xxx & \passthrough{\lstinline!/tmp!}, other world-writable shared dirs \\
+\end{longtable}
+
+Use these checks and examples to ensure each special permission is applied correctly and safely. Keywords for \passthrough{\lstinline!find!} (4000 for setuid, 2000 for setgid, 1000 for sticky) will help audit your system comprehensively.
+
+\section{Access Control Lists (ACLs)}\label{sec:permissions-access-control-lists-acls}
+
+Access Control Lists (ACLs) are an additional layer of discretionary access control provided by many Linux systems. They allow for more fine-grained control over file and directory access, extending beyond the standard user, group, and other permissions.
+
+ACL support depends on the filesystem and its mount settings, and preservation depends on the copy or backup tool. Many Linux filesystems enable POSIX ACLs by default; an explicit \passthrough{\lstinline!acl!} mount option is not universally required or supported. Check the documentation for your filesystem and inspect effective permissions with \passthrough{\lstinline!getfacl!}.
+
+\begin{lstlisting}[style=plain]
+  Type : Entity : Permissions
+    |      |         |
+    |      |         +---- Read (r), Write (w), Execute (x)
+    |      |
+    |      +-------------- User name or Group name
+    |
+    +--------------------- User (u), Group (g), Others (o), Mask (m)
+\end{lstlisting}
+
+\subsection{\texorpdfstring{Setting ACLs with \texttt{setfacl}}{Setting ACLs with setfacl}}\label{sec:permissions-setting-acls-with-setfacl}
+
+The \passthrough{\lstinline!setfacl!} command sets, modifies, or removes ACL entries on the paths you provide. To read a newline-separated list of paths from standard input, use \passthrough{\lstinline!-!} as the path operand explicitly.
+
+To modify ACLs, use the \passthrough{\lstinline!-m!} flag followed by the ACL specification. For example, the following command grants read, write and execute permissions to a specific group on a directory:
+
+\begin{lstlisting}[language=bash]
+setfacl -m g:group_name:rwx /opt/test
+\end{lstlisting}
+
+To remove an ACL, use the -x flag followed by the ACL specification to be removed. For example:
+
+\begin{lstlisting}[language=bash]
+setfacl -x g:group_name /opt/test
+\end{lstlisting}
+
+\subsection{Viewing ACLs with getfacl}\label{sec:permissions-viewing-acls-with-getfacl}
+
+The \passthrough{\lstinline!getfacl!} command displays ACLs directly; no listing flag is needed:
+
+\begin{lstlisting}[language=bash]
+getfacl /opt/test
+\end{lstlisting}
+
+\subsection{ACL Specifications}\label{sec:permissions-acl-specifications}
+
+ACL specifications define who has what kind of access to a file or directory. Here are some common examples:
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!u:user\_name:rwx!} : Grants read, write, and execute permissions to a specific user.
+\item
+  \passthrough{\lstinline!g:group\_name:r-x!} : Grants read and execute permissions to a specific group.
+\item
+  \passthrough{\lstinline!o:r--!} : Grants read permissions to others.
+\item
+  \passthrough{\lstinline!m::rwx!} : Sets the maximum effective permissions for named users, the owning group, and named groups. It does not grant access by itself or limit the owner or others.
+\item
+  \passthrough{\lstinline!u::r-x,g::r-x,o::r-x!} : Sets the three base entries to read and execute. Unlike \passthrough{\lstinline!chmod a=rx!}, this does not change any existing named entries or mask.
+\item
+  \passthrough{\lstinline!u::---,g::---,o::---,m::---!} : Clears the base permissions and mask, also limiting existing named entries to no effective access. The shorthand \passthrough{\lstinline!:---!} is not a valid POSIX ACL entry.
+\end{itemize}
+
+ACLs and mode bits describe the same access policy. With an extended ACL, the group bits shown by \passthrough{\lstinline!ls -l!} represent the ACL mask, rather than just the owning group\textquotesingle s entry. For example, \passthrough{\lstinline!setfacl -m g:project:r-x file!} adds a named group entry and normally recalculates the mask; \passthrough{\lstinline!getfacl file!} shows whether the mask limits that entry. A later \passthrough{\lstinline!chmod g=...!} also changes the mask and can change named users\textquotesingle{} or groups\textquotesingle{} effective access.
+
+For new items in a shared directory, an access ACL affects the directory itself, while a default ACL supplies inherited entries. For example, \passthrough{\lstinline!setfacl -d -m g:group\_name:rwx /opt/test!} sets an inherited group entry; permissions on each new item remain limited by the mode requested by its creating program.
+
+References: \href{https://man7.org/linux/man-pages/man5/acl.5.html}{ACL model and mask}, \href{https://man7.org/linux/man-pages/man2/umask.2.html}{umask}, and \href{https://man7.org/linux/man-pages/man2/execve.2.html}{set-ID execution rules}.
+
+\section{Exercises}\label{sec:permissions-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Create a temporary text file named \passthrough{\lstinline!temp.txt!} in your home directory and use \passthrough{\lstinline!ls -l!} to display its permissions. Note the permissions displayed (e.g., \passthrough{\lstinline!-rw-rw-r--!}), which indicate that both the owner and group have write access, while others have only read access. Use \passthrough{\lstinline!chmod!} to remove write permissions for the group and read permissions for others, and then verify the changes. Discuss how modifying permissions affects file accessibility.
+\item
+  Copy a file owned by root, such as \passthrough{\lstinline!/etc/hosts!}, to your home directory, and then check its permissions using \passthrough{\lstinline!ls -l!}. Examine who now owns the file in your home directory, and discuss the implications of file ownership during copy operations, especially when copying files from privileged directories.
+\item
+  Use the \passthrough{\lstinline!umask!} command to display the current umask value in octal form. Convert this value to symbolic form and explain how umask affects the default permissions of newly created files and directories. Create a new file and verify its permissions to see how they are influenced by the umask setting.
+\item
+  Identify a file owned by a user who lacks read or write permissions on it, and then check if the user can still remove the file. Use appropriate commands to test and explain the results, discussing how file deletion is affected by directory permissions rather than file permissions.
+\item
+  If you create bash scripts with \passthrough{\lstinline!sudo!} while configuring a server, how does that affect their ownership and permissions, and will regular users still be able to execute them afterward?
+\item
+  Use \passthrough{\lstinline!chmod!} to remove write permissions for the group and read permissions for others on a file. Observe how these changes impact the file's accessibility, and explain the process of modifying permissions for specific user classes. Discuss the scenarios where adjusting these permissions would be necessary for security or collaboration.
+\item
+  Explain the difference between standard file permissions and Access Control Lists (ACLs) in Linux. Research and discuss what additional capabilities ACLs provide, such as setting permissions for individual users or groups beyond the owner, group, and others model.
+\item
+  Determine if a user who is not the owner of a file can change its permissions. Then, verify if a user who belongs to the file's group can modify permissions. Use commands to test these scenarios and explain the results, discussing the limitations on who can alter file permissions.
+\item
+  Discuss scenarios where standard permissions are sufficient versus when ACLs are more appropriate for managing access to files and directories. Consider examples such as multi-user systems, shared directories, and files with sensitive information. Also explore the concept of the sticky bit on shared directories like \passthrough{\lstinline!/tmp!}, explaining how it restricts users from deleting files they do not own and when it is useful for multi-user collaboration.
+\item
+  Enable ACLs on a file by setting a custom permission for a user who is neither the file's owner nor part of its group. Use \passthrough{\lstinline!setfacl!} to grant this user read-only access to the file, and then verify the change with \passthrough{\lstinline!getfacl!}. Explain how ACLs provide more granular control over file access and can accommodate complex permission requirements.
+\end{enumerate}

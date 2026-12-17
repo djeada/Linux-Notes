@@ -1,0 +1,179 @@
+\section{Users and Permissions Quiz}\label{quiz:users}
+Check your understanding of user and group management, \texttt{su} and \texttt{sudo}, file permissions, ACLs and LDAP directories.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which file lists local user accounts with their UID, home directory and login shell?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/passwd}
+  \item \texttt{/etc/shadow}
+  \item \texttt{/etc/group}
+  \item \texttt{/etc/login.defs}
+\end{enumerate}
+\item Which file stores the password hashes and password-aging data for local accounts?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/etc/passwd}
+  \item \texttt{/etc/shadow}
+  \item \texttt{/etc/sudoers}
+  \item \texttt{/etc/securetty}
+\end{enumerate}
+\item What does this \texttt{/etc/passwd} line tell you about the account?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item UID 2000, primary GID 1001, home \texttt{/srv/deploy}, and the password is \texttt{x}
+  \item UID 1001, member of 2000 groups, home \texttt{/usr/sbin/nologin}
+  \item UID 1001, primary GID 2000, home \texttt{/srv/deploy}, and no interactive login shell
+  \item UID 1001, primary GID 2000, and the password stored in plain text in field 2
+\end{enumerate}
+\item In \texttt{/etc/shadow}, what does a password field that starts with \texttt{!} mean?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The account has no password and anyone can log in
+  \item The password must be changed at next login
+  \item The password is stored unencrypted
+  \item Password authentication is disabled for the account
+\end{enumerate}
+\item Which command creates the user \texttt{adam} with a home directory populated from \texttt{/etc/skel}, whatever the distribution\textquotesingle s default?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{useradd\ adam}
+  \item \texttt{useradd\ -m\ adam}
+  \item \texttt{useradd\ -M\ adam}
+  \item \texttt{usermod\ -m\ adam}
+\end{enumerate}
+\item After \texttt{useradd\ -m\ bob} on Ubuntu, where do the \texttt{.bashrc} and \texttt{.profile} files in \texttt{/home/bob} come from?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item They are copied from the skeleton directory \texttt{/etc/skel}
+  \item They are generated from the settings in \texttt{/etc/login.defs}
+  \item They are copied from root\textquotesingle s home directory
+  \item Bash creates them the first time bob logs in
+\end{enumerate}
+\item How do \texttt{useradd} and \texttt{adduser} differ?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{adduser} can only create system accounts, while \texttt{useradd} creates regular users
+  \item \texttt{useradd} always prompts for the full name and password, while \texttt{adduser} never does
+  \item \texttt{adduser} is an interactive front end on Debian/Ubuntu but just a link to \texttt{useradd} on Fedora
+  \item \texttt{useradd} only works on Red Hat systems, and \texttt{adduser} only on Debian
+\end{enumerate}
+\item Which command adds the existing user \texttt{bob} to the supplementary group \texttt{docker} without removing his other groups?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{usermod\ -G\ docker\ bob}
+  \item \texttt{groupadd\ docker\ bob}
+  \item \texttt{useradd\ -G\ docker\ bob}
+  \item \texttt{usermod\ -aG\ docker\ bob}
+\end{enumerate}
+\item You run \texttt{usermod\ -aG\ docker\ bob} while bob is logged in. In his existing shell, \texttt{id\ -Gn} still does not list \texttt{docker}. Why?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Group membership is read at login, so his running shell keeps its old group list
+  \item \texttt{usermod} changes only take effect after the system is rebooted
+  \item \texttt{-aG} writes the change to \texttt{/etc/gshadow} only, not to \texttt{/etc/group}
+  \item Bob must run \texttt{passwd} before a new group membership becomes active
+\end{enumerate}
+\item What happens if you run \texttt{usermod\ -G\ docker\ bob} without \texttt{-a}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Bob is added to \texttt{docker} and keeps all of his other supplementary groups
+  \item Bob\textquotesingle s primary group changes to \texttt{docker}, and his supplementary groups stay
+  \item The command fails, because \texttt{-a} is mandatory whenever \texttt{-G} is used
+  \item Bob\textquotesingle s supplementary groups are replaced, so he leaves every group except \texttt{docker}
+\end{enumerate}
+\item Which command removes user \texttt{adam} from the group \texttt{admins}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{groupdel\ admins\ adam}
+  \item \texttt{usermod\ -aG\ admins\ adam}
+  \item \texttt{gpasswd\ -d\ adam\ admins}
+  \item \texttt{userdel\ adam\ admins}
+\end{enumerate}
+\item A line in \texttt{/etc/group} reads \texttt{admins:x:1001:adam,eve}. What does \texttt{1001} represent?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The number of members
+  \item The group ID (GID)
+  \item Adam\textquotesingle s UID
+  \item The group\textquotesingle s password
+\end{enumerate}
+\item What does \texttt{id\ adam} display?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Adam\textquotesingle s password expiry information
+  \item Adam\textquotesingle s last login time
+  \item Adam\textquotesingle s UID, primary GID and group memberships
+  \item Adam\textquotesingle s home directory and shell
+\end{enumerate}
+\item Which command changes the login shell of user \texttt{carol} to \texttt{/bin/zsh}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{useradd\ -s\ /bin/zsh\ carol}
+  \item \texttt{chmod\ -s\ /bin/zsh\ carol}
+  \item \texttt{export\ SHELL=/bin/zsh\ carol}
+  \item \texttt{chsh\ -s\ /bin/zsh\ carol}
+\end{enumerate}
+\item An admin runs \texttt{useradd\ -m\ -p\ \textquotesingle{}Secret123\textquotesingle{}\ carol}. What happens when carol tries to log in with the password \texttt{Secret123}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Login fails, because \texttt{-p} expects an already hashed password and stores the text as-is
+  \item Login works, because \texttt{useradd} hashes the value before storing it
+  \item Login works only after carol first logs in with an empty password
+  \item Login fails, because \texttt{-p} is accepted only together with \texttt{-r}
+\end{enumerate}
+\item Which command locks the password of user \texttt{dave} so password logins fail?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{passwd\ -d\ dave}
+  \item \texttt{passwd\ -l\ dave}
+  \item \texttt{passwd\ -e\ dave}
+  \item \texttt{passwd\ -S\ dave}
+\end{enumerate}
+\item Which command forces user \texttt{alice} to choose a new password the next time she logs in?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{chage\ -l\ alice}
+  \item \texttt{chage\ -d\ 0\ alice}
+  \item \texttt{passwd\ -l\ alice}
+  \item \texttt{usermod\ -L\ alice}
+\end{enumerate}
+\item Which command deletes the user \texttt{eve} together with her home directory and mail spool?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{userdel\ eve}
+  \item \texttt{usermod\ -L\ eve}
+  \item \texttt{rm\ -r\ /home/eve}
+  \item \texttt{userdel\ -r\ eve}
+\end{enumerate}
+\item What UID does the root account have?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 0
+  \item 1
+  \item 1000
+  \item 65534
+\end{enumerate}
+\item You change adam\textquotesingle s UID with \texttt{usermod\ -u\ 2001\ adam}; it used to be 1001. What does \texttt{ls\ -l} show as the owner of a file he owned in \texttt{/tmp}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{adam}, because \texttt{usermod} updates every file on the system
+  \item \texttt{root}, because orphaned files are handed to root
+  \item \texttt{1001}, because \texttt{usermod} only updates files in his home directory and mail spool
+  \item \texttt{nobody}, because unknown UIDs are shown as 65534
+\end{enumerate}
+\item What is the difference between \texttt{su\ adam} and \texttt{su\ -\ adam}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{su\ -\ adam} switches user without asking for adam\textquotesingle s password
+  \item \texttt{su\ adam} switches to root first and only then to adam
+  \item \texttt{su\ -\ adam} runs a single command as adam and then exits
+  \item \texttt{su\ -\ adam} starts a login shell with adam\textquotesingle s environment and startup files
+\end{enumerate}
+\item Which command runs \texttt{whoami} as user \texttt{adam} and then returns to your own session?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{su\ adam\ whoami}
+  \item \texttt{su\ adam\ -c\ "whoami"}
+  \item \texttt{su\ -l\ whoami\ adam}
+  \item \texttt{sudo\ -l\ adam\ whoami}
+\end{enumerate}
+\item To give user \texttt{adam} administrative rights through the default sudoers setup, which group do you add him to on Debian/Ubuntu versus RHEL/Fedora?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{admin} on both
+  \item \texttt{root} on both
+  \item \texttt{sudo} on Debian/Ubuntu and \texttt{wheel} on RHEL/Fedora
+  \item \texttt{wheel} on Debian/Ubuntu and \texttt{sudo} on RHEL/Fedora
+\end{enumerate}
+\item Why should you edit \texttt{/etc/sudoers} with \texttt{visudo} rather than a regular editor?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{visudo} locks the file and checks its syntax before installing the change
+  \item \texttt{visudo} encrypts the file so that other users cannot read the rules
+  \item Regular editors cannot open files in \texttt{/etc} without special flags
+  \item \texttt{visudo} automatically grants the current user full sudo rights
+\end{enumerate}
+\item What does the sudoers line \texttt{\%wheel\ ALL=(ALL)\ ALL} do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Grants the user named \texttt{wheel} full sudo rights
+  \item Lets all members of the \texttt{wheel} group run any command as any user on any host
+  \item Lets all users run commands as members of the \texttt{wheel} group
+  \item Denies the \texttt{wheel} group any sudo rights
+\end{enumerate}
+\end{enumerate}

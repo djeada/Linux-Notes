@@ -1,0 +1,562 @@
+%% build_book.py source-hash: f07f3f6d458d7065
+% Generated from notes/processes.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Processes}\label{sec:processes-processes}\label{ch:processes}
+\bookintro{A running game, a simulation that will not stop, and an AI agent are all processes, and
+the same commands watch and stop them: \texttt{ps}, \texttt{top}, \texttt{kill}, and Ctrl-C. The
+student first needs Ctrl-C in \cref{sec:long_division-subtraction} (the division-by-zero loop) and
+again for the escaping planet in \cref{sec:simulation-orbits}. The tutor needs \texttt{ps -u} and
+\texttt{pkill -u} from \cref{sec:agent_user-watch}. The life-cycle section is the background for rule~3
+of \cref{sec:containment_1969-rules}: a child process inherits its parent's user.}
+
+In any operating system, a process is the fundamental unit of execution---a live instance of a program. Beyond its executable code (the text segment), a process encompasses its dynamic state: the program counter, CPU registers, call stack, heap, and other variable storage. To manage and schedule these tasks, the OS assigns each process a unique process identifier (PID).
+
+When a user executes a command, launches an application, or initiates a system service, a new process is instantiated. Modern computing systems, with their powerful processors, can handle a multitude of processes at the same time. This parallel execution is managed through a technique known as rapid context switching, where the operating system\textquotesingle s scheduler assigns CPU time slices to each process and switches between them so quickly that it gives the illusion of simultaneous execution.
+
+In the context of multicore CPUs, each core can handle its own set of processes independently. This multi-core processing enables even more efficient and faster handling of multiple processes.
+
+Processes in a system can be broadly categorized into two types:
+
+\begin{itemize}
+\tightlist
+\item
+  A \textbf{Shell Job} is a process or pipeline managed by a shell\textquotesingle s job control. It may run in the foreground or background and need not be interactive. Examples include editing a document or running a script.
+\item
+  A \textbf{Daemon} provides a background service, such as printing or networking. It may start at boot or on demand, and many daemons run under dedicated unprivileged accounts. These are useful descriptions, not an exhaustive classification of all processes.
+\end{itemize}
+
+\section{Process Management Commands}\label{sec:processes-process-management-commands}
+
+Process management is integral to system administration. The \passthrough{\lstinline!ps!} and \passthrough{\lstinline!top!} commands are pivotal for this purpose.
+
+\subsection{\texorpdfstring{The \texttt{ps} Command}{The ps Command}}\label{sec:processes-the-ps-command}
+
+The \passthrough{\lstinline!ps!} command displays information about active processes. Here are some variants of the command:
+
+I. Basic Process Listing
+
+\begin{lstlisting}[language=bash]
+ps -ef
+\end{lstlisting}
+
+This outputs a list of all currently running processes, showing the process ID (PID), terminal associated with the process (TTY), CPU time (TIME), and the executable name (CMD).
+
+Sample Output:
+
+\begin{lstlisting}[style=plain]
+UID        PID  PPID  C STIME TTY          TIME CMD
+root         1     0  0 03:15 ?        00:00:01 /sbin/init
+...
+\end{lstlisting}
+
+II. Detailed Process Information
+
+\begin{lstlisting}[style=plain]
+ps -e --format uid,pid,ppid,%cpu,cmd
+\end{lstlisting}
+
+This provides detailed information including User ID (UID), Process ID (PID), Parent Process ID (PPID), CPU usage (\%CPU), and the command path (CMD).
+
+Sample Output:
+
+\begin{lstlisting}[style=plain]
+UID     PID  PPID %CPU CMD
+1000   2176  2145  0.0 /usr/bin/bash
+...
+\end{lstlisting}
+
+III. Enhanced Process Summaries
+
+One option:
+
+\begin{lstlisting}[style=plain]
+ps aux
+\end{lstlisting}
+
+This gives a condensed summary of all active processes, including details like user, PID, CPU, and memory usage.
+
+Sample Output:
+
+\begin{lstlisting}[style=plain]
+USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root         1  0.0  0.1 169560  5892 ?        Ss   Apr10   0:01 /sbin/init
+...
+\end{lstlisting}
+
+Another option:
+
+\begin{lstlisting}[style=plain]
+ps fax
+\end{lstlisting}
+
+This displays the process hierarchy in a tree structure, showing parent-child relationships.
+
+Sample Output:
+
+\begin{lstlisting}[style=plain]
+PID TTY      STAT   TIME COMMAND
+  2 ?        S      0:00 [kthreadd]
+ 3951 ?        I      0:07  \_ [kworker/u8:2]
+...
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+ps -o pid,ppid,stat,cmd
+\end{lstlisting}
+
+Customizes the output by specifying column names, tailored for specific requirements.
+
+\subsection{\texorpdfstring{The \texttt{top} Command}{The top Command}}\label{sec:processes-the-top-command}
+
+For real-time process monitoring, top is used:
+
+\begin{lstlisting}[style=plain]
+top
+\end{lstlisting}
+
+This shows a dynamic list of processes, usually sorted by CPU usage. It includes system summary information (like CPU and memory usage) and a detailed list of processes.
+
+Sample Output:
+
+\begin{lstlisting}[style=plain]
+top - 03:16:10 up 1 day,  6:37,  2 users,  load average: 1.20, 0.45, 0.15
+Tasks: 287 total,   1 running, 286 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.0 us,  0.5 sy,  0.0 ni, 97.4 id,  0.0 wa,  0.0 hi,  0.1 si,  0.0 st
+KiB Mem : 16316412 total,  3943404 free,  8450008 used,  3923016 buff/cache
+KiB Swap:  8388604 total,  8388604 free,        0 used. 11585756 avail Mem 
+
+  PID USER      PR  NI    VIRT    RES    SHR S  %CPU %MEM     TIME+ COMMAND   
+ 1297 root      20   0  457472  56080  36924 S   5.6  0.3   0:03.89 Xorg     
+...
+\end{lstlisting}
+
+\section{Process life cycle}\label{sec:processes-process-life-cycle}
+
+The life cycle of a process in an operating system is a critical concept. The provided diagram illustrates the various stages a process goes through:
+
+
+
+\begin{itemize}
+\tightlist
+\item
+  When a process is \textbf{Created}, it enters the system and is allocated the necessary resources, but it has not yet started running.
+\item
+  In the \textbf{Running} state, the process is actively executing instructions on the CPU.
+\item
+  A process can be \textbf{Interrupted}, meaning it is temporarily stopped. This may occur to allow other processes to run or because the process is waiting for an input or an event.
+\item
+  The \textbf{Exit} state indicates that the process has completed its execution and is ready to be removed from the system.
+\item
+  A process is \textbf{Terminated} when it has finished, whether through a normal exit or a signal. A terminated child can remain as a zombie until its parent collects its exit status with a wait function.
+\end{itemize}
+
+The diagram uses conceptual lifecycle stages. Linux tools report states such as \passthrough{\lstinline!R!} (running or runnable), \passthrough{\lstinline!S!} (interruptible sleep), \passthrough{\lstinline!D!} (uninterruptible sleep), \passthrough{\lstinline!T!} (stopped), and \passthrough{\lstinline!Z!} (zombie). See \hyperref[ch:task_state_analysis]{Task-State Analysis} for the distinction between waiting, stopping, and exiting.
+
+\section{Process Spawning}\label{sec:processes-process-spawning}
+
+Process spawning is a fundamental aspect of any operating system. It\textquotesingle s the action of creating a new process from an existing one. Whether it\textquotesingle s running a command from a terminal or a process creating another, spawning processes is a routine operation in system workflows.
+
+\begin{itemize}
+\tightlist
+\item
+  The first process that initiates when a system boots up is assigned Process ID (PID) 1.
+\item
+  This initial process is known as \passthrough{\lstinline!systemd!} or \passthrough{\lstinline!init!}, based on the Linux distribution in use.
+\item
+  PID 1 starts the user-space service tree and normally adopts orphaned descendants unless a nearer child subreaper does so. It is not the direct parent of every process; kernel threads have a separate ancestry.
+\end{itemize}
+
+Spawning a process can be as straightforward as executing a command or running a program from the command line. For instance:
+
+\begin{lstlisting}[language=bash]
+echo "Hello, world!"
+\end{lstlisting}
+
+This prints the text. In Bash, \passthrough{\lstinline!echo!} is normally a builtin, so this particular command does not create a new process. Running an external command such as \passthrough{\lstinline'/bin/echo "Hello, world!"'} normally makes the shell create a child and execute that program.
+
+For more complex operations, you might need to spawn processes programmatically. In the C programming language, the fork and exec functions are frequently used for this purpose.
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!fork()!} creates a copy of the currently executing process, generating a new child process.
+\item
+  The \passthrough{\lstinline!exec!} family replaces the current process\textquotesingle s program image while retaining its PID; it does not create another process. In C, use a concrete function such as \passthrough{\lstinline!execl()!} or \passthrough{\lstinline!execvp()!} rather than a function literally named \passthrough{\lstinline!exec()!}.
+\end{itemize}
+
+Consider the following example:
+
+\begin{lstlisting}[style=plain]
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(void) {
+  pid_t pid = fork();
+  if (pid == -1) {
+    perror("fork");
+    return EXIT_FAILURE;
+  }
+  if (pid == 0) {
+    execl("/bin/ls", "ls", (char *)NULL);
+    // Reached only if execl fails.
+    perror("execl");
+    _exit(127);
+  }
+  printf("Child process ID: %ld\n", (long)pid);
+  int status;
+  if (waitpid(pid, &status, 0) == -1) {
+    perror("waitpid");
+    return EXIT_FAILURE;
+  }
+  return WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE;
+}
+\end{lstlisting}
+
+Here \passthrough{\lstinline!fork()!} creates the child, \passthrough{\lstinline!execl()!} loads \passthrough{\lstinline!ls!} into that child, and the parent prints the child PID and waits for its exit status. Save it as \passthrough{\lstinline!spawn.c!}, compile with \passthrough{\lstinline!cc -Wall -Wextra -Werror spawn.c -o spawn!}, and run \passthrough{\lstinline!./spawn!} in a practice directory. See the Linux manuals for \href{https://man7.org/linux/man-pages/man2/execve.2.html}{execve} and \href{https://man7.org/linux/man-pages/man2/waitpid.2.html}{waitpid}.
+
+There are several other methods to spawn processes in Linux. Functions like \passthrough{\lstinline!system!}, \passthrough{\lstinline!popen!}, or \passthrough{\lstinline!posix\_spawn!} from the POSIX library also provide process spawning capabilities.
+
+\section{Process Termination}\label{sec:processes-process-termination}
+
+To manage system resources effectively, it is sometimes necessary to terminate running processes. Depending on your needs, this can be accomplished in several ways.
+
+\subsection{Terminating Processes by PID}\label{sec:processes-terminating-processes-by-pid}
+
+Each process, upon its creation, is assigned a unique Process ID (PID). To stop a process using its PID, the \passthrough{\lstinline!kill!} command is used. For instance:
+
+\begin{lstlisting}[language=bash]
+kill 12345
+\end{lstlisting}
+
+In this example, a termination signal is sent to the process with PID 12345, instructing it to stop execution.
+
+\subsection{Terminating Processes by Name}\label{sec:processes-terminating-processes-by-name}
+
+If you don\textquotesingle t know a process\textquotesingle s PID, but you do know its name, the \passthrough{\lstinline!pkill!} command is handy. This command allows you to stop a process using its name:
+
+\begin{lstlisting}[language=bash]
+pkill process_name
+\end{lstlisting}
+
+In this case, a termination signal is sent to all processes that share the specified name, effectively halting their execution.
+
+\subsection{Specifying Termination Signals}\label{sec:processes-specifying-termination-signals}
+
+The \passthrough{\lstinline!kill!} and \passthrough{\lstinline!pkill!} commands provide the option to specify the type of signal sent to a process. For example, to send a SIGINT signal (equivalent to Ctrl+C), you can use:
+
+\begin{lstlisting}[language=bash]
+kill -SIGINT 12345
+\end{lstlisting}
+
+Linux supports a variety of signals, each designed for a specific purpose. Some common signals include:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.098}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.804}}@{}}
+\toprule\noalign{}
+Signal & Value & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!SIGHUP!} & (1) & Hangup detected on controlling terminal or death of controlling process \\
+\passthrough{\lstinline!SIGINT!} & (2) & Interrupt from keyboard; typically, caused by \passthrough{\lstinline!Ctrl+C!} \\
+\passthrough{\lstinline!SIGKILL!} & (9) & Forces immediate process termination; it cannot be ignored, blocked, or caught \\
+\passthrough{\lstinline!SIGSTOP!} & (19) & Pauses the process; cannot be ignored \\
+\passthrough{\lstinline!SIGCONT!} & (18) & Resumes paused process \\
+\end{longtable}
+
+Terminating processes should be performed with caution. Some processes may be critical for system operation or hold valuable data that could be lost upon abrupt termination. Therefore, it\textquotesingle s advisable to use commands such as \passthrough{\lstinline!ps!} and \passthrough{\lstinline!top!} to observe currently running processes before attempting to stop any of them. This approach allows for more controlled and careful system management, preventing unintended disruptions or data loss.
+
+\subsection{\texorpdfstring{Special PID Values in \texttt{kill}}{Special PID Values in kill}}\label{sec:processes-special-pid-values-in-kill}
+
+When using the \passthrough{\lstinline!kill!} command, special PID values can be used to target multiple processes:
+
+\begin{itemize}
+\tightlist
+\item
+  Using \textbf{\passthrough{\lstinline!-1!}} as a signal target sends the signal to all processes that the user has permission to signal, excluding the process itself and process ID 1 (the init process).
+\item
+  The \textbf{\passthrough{\lstinline!0!}} target sends the signal to all processes in the same process group as the calling process, allowing for group-wide signaling.
+\item
+  When \textbf{negative values less than -1} are used, the signal is sent to the process group whose ID is the absolute value of the target. For example, \passthrough{\lstinline!kill -s TERM -- -2!} targets PGID 2. Put the signal option before the target and use \passthrough{\lstinline!--!} to separate options from negative targets.
+\end{itemize}
+
+These special values allow for more flexible management of processes and process groups, especially in scenarios where you need to signal multiple related processes at once. Here are examples of using these special values:
+
+\begin{lstlisting}[language=bash]
+# Sending SIGTERM to all processes the user can signal
+kill -s TERM -- -1
+
+# Sending SIGTERM to all processes in the same process group as the current process
+kill -s TERM -- 0
+
+# Sending SIGTERM to all processes in the process group with PGID 2
+kill -s TERM -- -2
+\end{lstlisting}
+
+These broad-target examples explain signal semantics; run them only in an isolated lab process group or session. They can terminate your shell and unrelated work. Prefer an inspected, specific PID for normal administration. The exclusion of the caller for target \passthrough{\lstinline!-1!} describes Linux\textquotesingle s \href{https://man7.org/linux/man-pages/man2/kill.2.html}{kill system call}; when an external `kill` program is the caller, the invoking shell may still be a target.
+
+\section{Finding Processes}\label{sec:processes-finding-processes}
+
+Whether you need a quick ``What's that PID?'' or a detailed, real-time view, Linux gives you several handy tools
+
+\subsection{\texorpdfstring{\texttt{ps} + \texttt{grep} --- the classic one-liner}{ps + grep --- the classic one-liner}}\label{sec:processes-ps--grep--the-classic-one-liner}
+
+Command
+
+\begin{lstlisting}[language=bash]
+ps -ef | grep firefox
+\end{lstlisting}
+
+Typical output
+
+\begin{lstlisting}[style=plain]
+user      2345  1023  1 11:02 ?        00:00:03 /usr/lib/firefox/firefox
+user      2389  2345  0 11:02 ?        00:00:00 /usr/lib/firefox/firefox -contentproc -childID 1
+user      2411  2345  0 11:02 ?        00:00:00 /usr/lib/firefox/firefox -contentproc -childID 2
+\end{lstlisting}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.153}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.847}}@{}}
+\toprule\noalign{}
+Column & What it means (why you care) \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{user} & Who owns the process. Useful when diagnosing multi-user boxes. \\
+\textbf{PID} & The Process ID you'll feed to \passthrough{\lstinline!kill!}, \passthrough{\lstinline!strace!}, etc. \\
+\textbf{PPID} & Parent PID. Child PIDs tell you which tab/plugin crashed. \\
+\textbf{\%CPU / \%MEM} & If you add the \passthrough{\lstinline!-o \%cpu,\%mem!} flags, you'll see quick resource usage. \\
+\textbf{CMD} & Full command line---helps confirm you're looking at the right thing. \\
+\end{longtable}
+
+\begin{quote}
+\textbf{Tip:} End the pipeline with \passthrough{\lstinline!grep -v grep!} or use \passthrough{\lstinline!ps -ef | grep '[f]irefox'!} so the \passthrough{\lstinline!grep!} process doesn\textquotesingle t show up in the results. Quoting prevents the shell from treating \passthrough{\lstinline![f]!} as a filename glob.
+\end{quote}
+
+\subsection{\texorpdfstring{\texttt{pgrep} --- faster, script-friendly}{pgrep --- faster, script-friendly}}\label{sec:processes-pgrep--faster-script-friendly}
+
+Command:
+
+\begin{lstlisting}[language=bash]
+pgrep -l nginx
+\end{lstlisting}
+
+\emph{\passthrough{\lstinline!-l!} prints the name along with each PID.}
+
+Typical output:
+
+\begin{lstlisting}[style=plain]
+1298 nginx
+1300 nginx
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{1298} and \textbf{1300} are the PIDs for the two master/worker processes.
+\item
+  Perfect when you need to embed the result in a script:
+\end{itemize}
+
+\begin{lstlisting}[language=bash]
+for pid in $(pgrep nginx); do sudo strace -p "$pid"; done
+\end{lstlisting}
+
+\begin{quote}
+\textbf{Why use \passthrough{\lstinline!pgrep!}?} • No need for \passthrough{\lstinline!ps!} + \passthrough{\lstinline!grep!} gymnastics. • Supports extra filters (\passthrough{\lstinline!-u user!}, \passthrough{\lstinline!-f!} to match the full command line, \passthrough{\lstinline!-n!} for the newest PID).
+\end{quote}
+
+\subsection{\texorpdfstring{\texttt{htop} --- interactive, real-time dashboard}{htop --- interactive, real-time dashboard}}\label{sec:processes-htop--interactive-real-time-dashboard}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \passthrough{\lstinline!htop!} ↵ to open the UI.
+\item
+  Press \textbf{F4} to filter rows, or \textbf{F3} (often also \passthrough{\lstinline!/!}) to search, and type a name such as \passthrough{\lstinline!python!}.
+\item
+  Filtering hides nonmatching rows; searching locates a match without hiding the other processes. Check the key labels in your installed version.
+\item
+  Use the \textbf{arrow keys} to move, \textbf{F9} to send a signal if you need to kill/stop a misbehaving process.
+\end{enumerate}
+
+\begin{lstlisting}[style=plain]
+  PID USER   PRI  NI VIRT   RES   SHR S CPU% MEM%   TIME+  Command
+ 4382 user    20   0 765M 145M  28M S  3.6  1.9  0:10.23 python my_script.py
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{CPU\% / MEM\%} columns update every couple of seconds, making it easy to spot spikes.
+\item
+  Hit \textbf{F6} to change the sort order (CPU, memory, etc.).
+\item
+  Press \textbf{F2} → \emph{Columns} if you want to add or remove fields (I/O, Swap, etc.).
+\end{itemize}
+
+\begin{quote}
+\textbf{Interpretation cheat-sheet} • Green = user-space CPU, Red = kernel, Blue = low-priority, Orange = IRQ. • High ``Load average'' in the header plus many processes in state \textbf{R} (running) → possible CPU bottleneck.
+\end{quote}
+
+\section{Foreground vs Background Jobs}\label{sec:processes-foreground-vs-background-jobs}
+
+When you kick off a command in a shell, it either \emph{grabs the terminal} (foreground) or quietly keeps working behind the scenes (background). Knowing how to juggle the two is essential for multitasking without spawning extra terminals.
+
+\begin{itemize}
+\tightlist
+\item
+  When a process is running as a \textbf{Foreground Process}, it actively executes and interacts with the terminal\textquotesingle s input and output. These are typically tasks that the user has initiated and is directly interacting with in the terminal.
+\item
+  In contrast, a \textbf{Background Process} operates without direct interaction with the terminal\textquotesingle s input and output. This functionality enables users to run multiple processes at the same time, allowing them to initiate new tasks without waiting for the completion of others.
+\end{itemize}
+
+\begin{lstlisting}[style=plain]
++------------------------+
+|                        |
+| Start Job in Foreground|
+|                        |
++-----------+------------+
+            |
+            | Ctrl+Z, then bg
+            v
++-----------+------------+
+|                        |
+|   Job Running in       |
+|   Background           |
+|                        |
++-----------+------------+
+            |
+            | fg or job completes
+            v
++-----------+------------+
+|                        |
+|   Job Completes        |
+|   or Returns to        |
+|   Foreground           |
+|                        |
++------------------------+
+\end{lstlisting}
+
+\subsection{Starting a Job}\label{sec:processes-starting-a-job}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.165}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.835}}@{}}
+\toprule\noalign{}
+What you type & What happens \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!sleep 1000!} & Sleeps 1 000 s \emph{in the foreground} --- your prompt is blocked. \\
+\passthrough{\lstinline!sleep 1000 \&!} & Same command, but it \emph{immediately} returns control, printing the job and PID. \\
+\end{longtable}
+
+Typical background launch:
+
+\begin{lstlisting}[language=bash]
+$ sleep 1000 &
+[1] 3241
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\passthrough{\lstinline![1]!}} Job number (used by \passthrough{\lstinline!fg!}/\passthrough{\lstinline!bg!}).
+\item
+  \textbf{\passthrough{\lstinline!3241!}} Process ID (PID) you'd feed to \passthrough{\lstinline!kill!}, \passthrough{\lstinline!strace!}, etc.
+\end{itemize}
+
+\subsection{Parking a Foreground Job mid-flight}\label{sec:processes-parking-a-foreground-job-mid-flight}
+
+I. \textbf{Ctrl + Z} --- sends \textbf{SIGTSTP}, pausing the job and parking it:
+
+\begin{lstlisting}[style=plain]
+^Z          # you pressed Ctrl+Z
+[1]+  Stopped                 long_running_script.sh
+\end{lstlisting}
+
+II. \textbf{\passthrough{\lstinline!bg \%1!}} --- resumes that job \emph{in the background}.
+
+III. \textbf{\passthrough{\lstinline!fg \%1!}} --- yanks it back to the foreground whenever you're ready.
+
+\begin{quote}
+\textbf{Shortcut:} Plain \passthrough{\lstinline!bg!} or \passthrough{\lstinline!fg!} acts on the current job (\passthrough{\lstinline!\%+!}, marked \passthrough{\lstinline!+!} by \passthrough{\lstinline!jobs!}). Bash makes the most recently stopped job current, so with one stopped job no job spec is needed.
+\end{quote}
+
+\subsection{Peeking at Your Jobs}\label{sec:processes-peeking-at-your-jobs}
+
+\begin{lstlisting}[language=bash]
+$ jobs -l        # -l also shows the PID
+[1]- 3241 Running                 sleep 1000 &
+[2]+ 3250 Stopped                 vi notes.txt
+\end{lstlisting}
+
+Column guide
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\passthrough{\lstinline!+!} / \passthrough{\lstinline!-!}} Current (+) and previous (--) jobs, used by \passthrough{\lstinline!fg!}/\passthrough{\lstinline!bg!} defaults.
+\item
+  \textbf{State} \passthrough{\lstinline!Running!}, \passthrough{\lstinline!Stopped!}, or \passthrough{\lstinline!Done!}.
+\end{itemize}
+
+\subsection{Typical Workflow Cheat-Sheet}\label{sec:processes-typical-workflow-cheat-sheet}
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Need to\ldots{} & Hit / Type \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Pause current task \& free prompt & \textbf{Ctrl + Z} \\
+Let it keep running silently & \passthrough{\lstinline!bg!} \\
+Check what's in the background & \passthrough{\lstinline!jobs!} \\
+Bring last job back up front & \passthrough{\lstinline!fg!} \\
+Nudge a specific one & \passthrough{\lstinline!fg \%3!}, \passthrough{\lstinline!bg \%2!} \\
+Kill misbehaving job & \passthrough{\lstinline!kill \%1!} or \passthrough{\lstinline!kill 3241!} \\
+\end{longtable}
+
+\subsection{What to Watch For}\label{sec:processes-what-to-watch-for}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Accidental Ctrl + Z} --- Editors (\passthrough{\lstinline!vim!}, \passthrough{\lstinline!nano!}) freeze; a quick \passthrough{\lstinline!fg!} gets you back.
+\item
+  \textbf{Background output spam} --- Redirect stdout/stderr (\passthrough{\lstinline!cmd \&>log \&!}) to avoid cluttering your prompt.
+\item
+  \textbf{Long-running daemons} --- For anything critical, use a service manager (\passthrough{\lstinline!systemd!}) or a terminal multiplexer (\passthrough{\lstinline!tmux!}, \passthrough{\lstinline!screen!}) instead of backgrounding from a login shell; when the session hangs up, Bash sends \passthrough{\lstinline!SIGHUP!} to its jobs unless they were started with \passthrough{\lstinline!nohup!} or removed with \passthrough{\lstinline!disown!}.
+\end{itemize}
+
+\section{Exercises}\label{sec:processes-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  How can you find the process ID (PID) of a process when only its name is known?
+\item
+  How do you list all processes owned by a specific user?
+\item
+  Demonstrate how to start a process in the background, bring it to the foreground, and then return it to the background.
+\item
+  How can you terminate a process using either its PID or its name?
+\item
+  Write a simple C program that creates a child process to execute a given command.
+\item
+  Using the \passthrough{\lstinline!top!} or \passthrough{\lstinline!htop!} command, identify the process consuming the most CPU resources and terminate it. In \passthrough{\lstinline!htop!}, experiment with filtering processes by a specific string and sorting them by memory usage.
+\item
+  How can you pause a running process with a signal and then resume it?
+\item
+  How can you determine the parent process ID (PPID) of a given process?
+\item
+  Explain the difference between a shell job and a daemon process.
+\item
+  Why does a zombie process remain visible in \passthrough{\lstinline!ps!} output even after sending it a \passthrough{\lstinline!SIGKILL!}?
+\end{enumerate}

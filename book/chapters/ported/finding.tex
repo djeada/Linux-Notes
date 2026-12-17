@@ -1,0 +1,360 @@
+%% build_book.py source-hash: 7dfe37917b0ff88d
+% Generated from notes/finding_files.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Finding Files}\label{sec:finding-finding-files}\label{ch:finding_files}
+\bookintro{\texttt{find} and \texttt{which} are small tools that answer the questions a tutor asks
+most: where did that output file go, and which \texttt{python3} is this shell going to run (the
+system one, or the virtual environment's from \cref{sec:game-install})? The second question is the
+whole point of the \texttt{source venv/bin/activate} line, and \texttt{which python3} before and after
+it is the clearest demonstration of what activation does.}
+
+The \passthrough{\lstinline!find!}, \passthrough{\lstinline!locate!}, and \passthrough{\lstinline!which!} commands are commonly used for file search operations. The \passthrough{\lstinline!find!} command performs a comprehensive search using attributes such as name, size, and type. \passthrough{\lstinline!locate!} provides a faster, albeit periodically updated, search by filename. \passthrough{\lstinline!which!} locates the path of a program\textquotesingle s executable within the system\textquotesingle s \passthrough{\lstinline!PATH!}.
+
+\section{Find}\label{sec:finding-find}
+
+The \passthrough{\lstinline!find!} command is used to locate the specific files and directories based on various criteria like file name, size, modification time, etc. It is one of the powerful commands, capable of handling operations such as search, copy, remove, and modify attributes of files/directories.
+
+The general syntax of the \passthrough{\lstinline!find!} command is as follows:
+
+\begin{lstlisting}[language=bash]
+find [path...] [expression]
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline![path...]!} refers to where you want to look for. It can be a single directory or multiple directories.
+\item
+  \passthrough{\lstinline![expression]!} refers to the search criteria like name, size, file type, etc.
+\end{itemize}
+
+\subsection{Commonly Used Options}\label{sec:finding-commonly-used-options}
+
+The \passthrough{\lstinline!find!} command includes various options, or "flags," that modify its behavior. Below are some commonly used flags:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.183}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.817}}@{}}
+\toprule\noalign{}
+Option & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-name pattern!} & Search for files based on their name. \\
+\passthrough{\lstinline!-type [f|d|l]!} & Search for files (\passthrough{\lstinline!f!}), directories (\passthrough{\lstinline!d!}), or symbolic links (\passthrough{\lstinline!l!}). \\
+\passthrough{\lstinline!-user user\_name!} & Search for files owned by a specific user. \\
+\passthrough{\lstinline!-size +N!} & Search for files larger than N blocks (1 block = 512 bytes). \\
+\passthrough{\lstinline!-exec command \{\} \\;!} & Execute a command on each file that matches the criteria. The \passthrough{\lstinline!\{\}!} is replaced by the current file name. \\
+\passthrough{\lstinline!-delete!} & Deletes the files that match the given criteria. \\
+\passthrough{\lstinline!-ok command \{\} \\;!} & Similar to \passthrough{\lstinline!-exec!}, but asks for affirmation before executing the command. \\
+\end{longtable}
+
+\subsection{Finding Files by Name}\label{sec:finding-finding-files-by-name}
+
+To find a specific file named \passthrough{\lstinline!error.log!} in the \passthrough{\lstinline!/var/log/!} directory:
+
+\begin{lstlisting}[language=bash]
+find /var/log -name error.log
+\end{lstlisting}
+
+Suppose there is a file named \passthrough{\lstinline!error.log!} in \passthrough{\lstinline!/var/log/app/!}:
+
+\begin{lstlisting}[style=plain]
+/var/log/app/error.log
+\end{lstlisting}
+
+\subsection{Finding Files by User}\label{sec:finding-finding-files-by-user}
+
+To find all files owned by the user \passthrough{\lstinline!admin!} in the \passthrough{\lstinline!/home!} directory:
+
+\begin{lstlisting}[language=bash]
+find /home -user admin
+\end{lstlisting}
+
+Suppose the \passthrough{\lstinline!admin!} user owns several files in \passthrough{\lstinline!/home/admin/!}:
+
+\begin{lstlisting}[style=plain]
+/home/admin/file1.txt
+/home/admin/file2.log
+\end{lstlisting}
+
+\subsection{Excluding Files by User}\label{sec:finding-excluding-files-by-user}
+
+To find all files in the \passthrough{\lstinline!/home!} directory not owned by the user \passthrough{\lstinline!guest!}:
+
+\begin{lstlisting}[language=bash]
+find /home ! -user guest
+\end{lstlisting}
+
+If \passthrough{\lstinline!guest!} owns files in \passthrough{\lstinline!/home/guest/!}, this command excludes those files.
+
+\subsection{Finding Files Modified More Recently Than Another File}\label{sec:finding-finding-files-modified-more-recently-than-another-file}
+
+To find files modified more recently than \passthrough{\lstinline!file2!}:
+
+\begin{lstlisting}[language=bash]
+find . -type f -newer file2
+\end{lstlisting}
+
+This finds files updated after \passthrough{\lstinline!file2!}, such as:
+
+\begin{lstlisting}[style=plain]
+file3
+file4
+\end{lstlisting}
+
+\passthrough{\lstinline!-newer file2!} compares modification times. The related \passthrough{\lstinline!-anewer file2!} compares each candidate\textquotesingle s \textbf{access time} with \passthrough{\lstinline!file2!}\textquotesingle s modification time; it does not mean "modified more recently." An explicit \passthrough{\lstinline!.!} makes the starting directory clear.
+
+\subsection{Finding and Deleting Files Modified More Recently Than Another File}\label{sec:finding-finding-and-deleting-files-modified-more-recently-than-another-file}
+
+To find files newer than \passthrough{\lstinline!file2!} and delete them:
+
+\begin{lstlisting}[language=bash]
+find . -type f -newer file2 -exec rm -v -- {} \;
+\end{lstlisting}
+
+This will delete files, such as \passthrough{\lstinline!file3!} and \passthrough{\lstinline!file4!}, and print each deleted file\textquotesingle s name due to the \passthrough{\lstinline!-v!} (verbose) option.
+
+First run \passthrough{\lstinline!find . -type f -newer file2 -print!} to review the matches in a practice directory. Keep the same tests when adding the deletion action. \passthrough{\lstinline!--!} prevents \passthrough{\lstinline!rm!} from interpreting a filename as an option.
+
+\subsection{\texorpdfstring{Other Examples of \texttt{find} Usage}{Other Examples of find Usage}}\label{sec:finding-other-examples-of-find-usage}
+
+To find all files larger than 10MB and display them using the \passthrough{\lstinline!ls!} command:
+
+\begin{lstlisting}[language=bash]
+find / -type f -size +10M -exec ls -lh {} \;
+\end{lstlisting}
+
+To find and remove all files with the \passthrough{\lstinline!.bak!} extension in the current directory and its subdirectories:
+
+\begin{lstlisting}[language=bash]
+find . -name "*.bak" -type f -delete
+\end{lstlisting}
+
+To find all files larger than 2000 blocks (approximately 1MB) and ask the user for permission to remove them:
+
+\begin{lstlisting}[language=bash]
+find "$HOME" -type f -size +2000 -exec ls -s -- {} \; -ok rm -f -- {} \;
+\end{lstlisting}
+
+\textbf{Caution}: The \passthrough{\lstinline!find!} command can be very powerful, but it also poses a risk of unintentional file deletion or modification, especially when combined with \passthrough{\lstinline!-exec!} or \passthrough{\lstinline!-delete!}. Always double-check your commands and use \passthrough{\lstinline!-ok!} instead of \passthrough{\lstinline!-exec!} when performing critical operations.
+
+\section{Locate}\label{sec:finding-locate}
+
+The \passthrough{\lstinline!locate!} command is a quicker alternative to \passthrough{\lstinline!find!} for searching filenames in the filesystem. It uses a database (\passthrough{\lstinline!updatedb!}) that stores references to all files in the filesystem. While faster, it may not always have the most up-to-date information as the database is updated periodically (usually through a nightly cron job).
+
+The general syntax of the \passthrough{\lstinline!locate!} command is as follows:
+
+\begin{lstlisting}[language=bash]
+locate [option] pattern
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline![option]!} refers to additional parameters that can be passed to \passthrough{\lstinline!locate!}.
+\item
+  \passthrough{\lstinline!pattern!} refers to the file or directory name you are searching for.
+\end{itemize}
+
+\subsection{Commonly Used Options}\label{sec:finding-commonly-used-options-1}
+
+Here are some commonly used options with the \passthrough{\lstinline!locate!} command:
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.147}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.853}}@{}}
+\toprule\noalign{}
+Option & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-i!} & Ignore case distinctions in both the pattern and the file names. \\
+\passthrough{\lstinline!-l, --limit, -n!} & Limit the number of match results. \\
+\passthrough{\lstinline!-S, --statistics!} & Display statistics about each read database (\passthrough{\lstinline!mlocate!} only; \passthrough{\lstinline!plocate!}, the default on current Ubuntu, does not have it). \\
+\passthrough{\lstinline!-b, --basename!} & Match only the base name against the specified patterns. \\
+\passthrough{\lstinline!-r, --regexp REGEXP!} & Search for a basic regexp REGEXP. \\
+\end{longtable}
+
+\subsection{Examples}\label{sec:finding-examples}
+
+To find a file called \passthrough{\lstinline!example.txt!}:
+
+\begin{lstlisting}[language=bash]
+locate example.txt
+\end{lstlisting}
+
+Suppose \passthrough{\lstinline!example.txt!} exists in multiple locations:
+
+\begin{lstlisting}[style=plain]
+/home/user/Documents/example.txt
+/usr/share/docs/example.txt
+\end{lstlisting}
+
+\subsection{Case-Insensitive Search}\label{sec:finding-case-insensitive-search}
+
+To find a file called \passthrough{\lstinline!example.txt!} and ignore case:
+
+\begin{lstlisting}[language=bash]
+locate -i example.txt
+\end{lstlisting}
+
+This command will return results like:
+
+\begin{lstlisting}[style=plain]
+/home/user/Documents/Example.txt
+/usr/share/docs/example.TXT
+\end{lstlisting}
+
+\subsection{Limiting the Number of Results}\label{sec:finding-limiting-the-number-of-results}
+
+To limit the number of returned results to 5:
+
+\begin{lstlisting}[language=bash]
+locate -l 5 example.txt
+\end{lstlisting}
+
+The output will show only the first 5 matches found:
+
+\begin{lstlisting}[style=plain]
+/home/user/Documents/example.txt
+/usr/share/docs/example.txt
+/var/log/example.txt
+/tmp/example.txt
+/etc/example.txt
+\end{lstlisting}
+
+\subsection{Matching Only the Base Name}\label{sec:finding-matching-only-the-base-name}
+
+To match only the base name against the pattern:
+
+\begin{lstlisting}[language=bash]
+locate -b '\example.txt'
+\end{lstlisting}
+
+This command focuses on the base name, ignoring the directory path:
+
+\begin{lstlisting}[style=plain]
+/home/user/example.txt
+/usr/share/example.txt
+\end{lstlisting}
+
+\subsection{Searching with Regular Expressions}\label{sec:finding-searching-with-regular-expressions}
+
+To search for a regular expression pattern:
+
+\begin{lstlisting}[language=bash]
+locate -r 'ex.*\.txt$'
+\end{lstlisting}
+
+This command will find files matching the regular expression \passthrough{\lstinline!ex.*\\.txt$!}, such as:
+
+\begin{lstlisting}[style=plain]
+/home/user/Documents/exam.txt
+/usr/share/docs/example.txt
+\end{lstlisting}
+
+\subsection{Important Note}\label{sec:finding-important-note}
+
+The \passthrough{\lstinline!locate!} command is faster than \passthrough{\lstinline!find!} but might not always show the most up-to-date information. If the file or directory was recently created or deleted, the database might not reflect the change. The database of filenames is typically stored at \passthrough{\lstinline!/var/lib/plocate/plocate.db!} on current distributions that use \passthrough{\lstinline!plocate!} (older \passthrough{\lstinline!mlocate!} systems use \passthrough{\lstinline!/var/lib/mlocate/mlocate.db!}). To update the database manually, use the \passthrough{\lstinline!updatedb!} command (requires root privileges).
+
+\section{Which}\label{sec:finding-which}
+
+For shell command resolution, also use \passthrough{\lstinline!command -v name!} or, in Bash, \passthrough{\lstinline!type -a name!}. These show builtins, aliases, and functions as well as executables; external \passthrough{\lstinline!which!} implementations differ in how they handle shell definitions.
+
+The \passthrough{\lstinline!which!} command in Unix/Linux is used to locate the executable file associated with a given command. It searches for the executable in directories specified by the \passthrough{\lstinline!PATH!} environment variable.
+
+The general syntax of the \passthrough{\lstinline!which!} command is as follows:
+
+\begin{lstlisting}[language=bash]
+which [option] program_name
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline![option]!} refers to additional parameters that can be passed to which.
+\item
+  \passthrough{\lstinline!program\_name!} is the name of the executable you want to locate.
+\end{itemize}
+
+\subsection{Commonly Used Options}\label{sec:finding-commonly-used-options-2}
+
+The \passthrough{\lstinline!which!} command is used to locate the executable file associated with a given command by searching through the directories listed in the \passthrough{\lstinline!PATH!} environment variable.
+
+Here are some commonly used options with the \passthrough{\lstinline!which!} command:
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Option & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!-a!} & Print all matching pathnames of each argument. \\
+\end{longtable}
+
+\subsection{Examples}\label{sec:finding-examples-1}
+
+To find the location of the \passthrough{\lstinline!ls!} command:
+
+\begin{lstlisting}[language=bash]
+which ls
+\end{lstlisting}
+
+Output might look like:
+
+\begin{lstlisting}[style=plain]
+/bin/ls
+\end{lstlisting}
+
+This indicates that the \passthrough{\lstinline!ls!} executable is located at \passthrough{\lstinline!/bin/ls!}.
+
+\subsection{Finding All Instances of an Executable}\label{sec:finding-finding-all-instances-of-an-executable}
+
+To find all the locations of the \passthrough{\lstinline!python!} command:
+
+\begin{lstlisting}[language=bash]
+which -a python
+\end{lstlisting}
+
+Output might include:
+
+\begin{lstlisting}[style=plain]
+/usr/bin/python
+/usr/local/bin/python
+\end{lstlisting}
+
+This indicates that there are multiple \passthrough{\lstinline!python!} executables located at \passthrough{\lstinline!/usr/bin/python!} and \passthrough{\lstinline!/usr/local/bin/python!}.
+
+\subsection{Note}\label{sec:finding-note}
+
+The \passthrough{\lstinline!which!} command only searches for executables in directories specified in the \passthrough{\lstinline!PATH!} variable. If an executable is located elsewhere, \passthrough{\lstinline!which!} will not be able to find it. This limitation means that if a binary is not in a directory included in \passthrough{\lstinline!PATH!}, \passthrough{\lstinline!which!} will not display it, even if it exists on the system.
+
+References: \href{https://man7.org/linux/man-pages/man1/find.1.html}{find timestamp predicates} and \href{https://manpages.debian.org/unstable/findutils/find.1.en.html\#OPERATORS}{find operators and precedence}.
+
+\section{Exercises}\label{sec:finding-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Use the \passthrough{\lstinline!which!} command to find the location of executable files for tools like \passthrough{\lstinline!cat!}, \passthrough{\lstinline!ls!}, \passthrough{\lstinline!reboot!}, and \passthrough{\lstinline!chmod!}.
+\item
+  Utilize the \passthrough{\lstinline!find!} command to locate all files in your home directory that are larger than 1GB.
+\item
+  Employ \passthrough{\lstinline!find!} or \passthrough{\lstinline!locate!} to search for all \passthrough{\lstinline!.mp3!} files within your home directory. Which method do you find faster?
+\item
+  Find all \passthrough{\lstinline!.txt!} files in your home directory that contain the string "linux". You might need to use a combination of commands to achieve this.
+\item
+  Use the \passthrough{\lstinline!find!} command to search for all symbolic links within the \passthrough{\lstinline!/usr/bin!} directory.
+\item
+  Display all subdirectories in the \passthrough{\lstinline!/usr/local!} directory that are owned by the root user.
+\item
+  List all files in the \passthrough{\lstinline!/var/log!} directory that have been modified within the past 24 hours.
+\item
+  Use \passthrough{\lstinline!locate!} to find all files with the \passthrough{\lstinline!.conf!} extension. Remember that the database may need to be updated.
+\item
+  Find all files and directories in your home directory that you have full permission to modify (read, write, and execute).
+\item
+  Use \passthrough{\lstinline!which!} to determine the paths of \passthrough{\lstinline!python3!} and \passthrough{\lstinline!pip3!}. Are they in the same directory? What does this tell you about your Python installation?
+\end{enumerate}

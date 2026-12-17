@@ -1,0 +1,458 @@
+%% build_book.py source-hash: 0b413e7da2afda39
+% Generated from notes/managing_users.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Users, Root, and Groups}\label{sec:users-users-root-and-groups}\label{ch:managing_users}
+\bookintro{This chapter and the next are the heart of \cref{part:ai}. Rules~1 and~2 of
+\cref{sec:containment_1969-rules} are about users: every process belongs to one, and only root may
+change the system. The practical procedure in \cref{ch:agent_user} is built from the commands here:
+\texttt{useradd}, \texttt{passwd -l}, \texttt{groups}, \texttt{usermod -aG}, \texttt{sudo -u}, and
+the sudoers configuration. Read the section on the superuser with the question ``what would an agent
+running as me be able to do?'' in mind. The answer to that question is why \paperafterwork{} can
+propose an AI that knows a person's whole history: it runs as a user that is not you
+(\cref{ch:local_ai}).}
+
+\section{Understanding Users}\label{sec:users-understanding-users}
+
+In Linux, user management is a crucial aspect of system administration. A user is essentially an entity that can log into the computer system and perform tasks based on the permissions granted to them. The Linux operating system stores user-related information in a couple of key files: \passthrough{\lstinline!/etc/passwd!} and \passthrough{\lstinline!/etc/shadow!}.
+
+\subsection{/etc/passwd File}\label{sec:users-etcpasswd-file}
+
+This file contains basic information about each user on the system, including:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Username}: The name that the user utilizes for logging in.
+\item
+  \textbf{User ID (UID)}: A unique numeric identifier associated with the user.
+\item
+  \textbf{Group ID (GID)}: A unique numeric identifier for the primary group of the user.
+\item
+  \textbf{Home Directory}: The directory where the user is taken upon logging in. This is usually where personal files and configurations are stored.
+\item
+  \textbf{Default Shell}: The default program that is launched when a user logs in. Typically, this is a command-line shell like bash or sh.
+\end{itemize}
+
+Although \passthrough{\lstinline!/etc/passwd!} does have a field for passwords, modern systems don\textquotesingle t store the actual password here. Instead, they use a placeholder (often \textquotesingle x\textquotesingle) and keep the real password data in the \passthrough{\lstinline!/etc/shadow!} file.
+
+To view the content of this file, you can use:
+
+\begin{lstlisting}[language=bash]
+less /etc/passwd
+\end{lstlisting}
+
+If you want a concise list of all user names in the system, use the following:
+
+\begin{lstlisting}[language=bash]
+awk -F: '{ print $1}' /etc/passwd | uniq
+\end{lstlisting}
+
+This reads \passthrough{\lstinline!/etc/passwd!} and prints the username field. \passthrough{\lstinline!uniq!} removes only adjacent duplicate lines; use \passthrough{\lstinline!sort -u!} if you need to deduplicate an arbitrary list. \passthrough{\lstinline!getent passwd!} queries configured account sources as well as local files, so it can also show directory-service accounts.
+
+\subsection{/etc/shadow File}\label{sec:users-etcshadow-file}
+
+The \passthrough{\lstinline!/etc/shadow!} file is more security-sensitive because it contains password hashes and password-aging data, such as:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Password Hash}: A salted one-way password hash, or a marker such as \passthrough{\lstinline"!"} or \passthrough{\lstinline!*!} that prevents password authentication. The original password is not stored in decryptable form.
+\item
+  \textbf{Password Expiration:} Details about when the password was last changed and when it will expire.
+\item
+  \textbf{Account Aging}: Inactivity and account-expiration fields. Password-reuse history, when configured, is managed separately by authentication modules rather than stored as a history list in \passthrough{\lstinline!/etc/shadow!}.
+\end{itemize}
+
+Because of the sensitive nature of its content, only the root user or users with appropriate privileges can access this file.
+
+To inspect its content:
+
+\begin{lstlisting}[language=bash]
+less /etc/shadow
+\end{lstlisting}
+
+Run that command with appropriate administrative privileges and keep its output private. The \href{https://man7.org/linux/man-pages/man5/shadow.5.html}{shadow format manual} describes the fields.
+
+\section{The Superuser (root)}\label{sec:users-the-superuser-root}
+
+The root user\textquotesingle s primary purpose is to handle system administration tasks, from installing software system-wide to modifying system configurations. A few key points to remember:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Login Name}: Typically, the root user\textquotesingle s login name is \passthrough{\lstinline!root!}.
+\item
+  \textbf{Password Access}: A password is typically required to access the root account. This password should be meticulously chosen to ensure it\textquotesingle s strong and resilient against brute-force attacks.
+\end{itemize}
+
+\textbf{Caution}: The immense power vested in the root account means you need to exercise caution. For instance, the command \passthrough{\lstinline!rm -rf /*!} executed as root will erase all files in the root directory, rendering the system unusable.
+
+\subsection{Adding a User to the sudo Group}\label{sec:users-adding-a-user-to-the-sudo-group}
+
+Rather than logging in directly as root, many Linux users prefer to employ \passthrough{\lstinline!sudo!} --- a command that allows permitted users to execute a command as the superuser.
+
+I. On Debian and its derivatives:
+
+\begin{lstlisting}[language=bash]
+usermod -aG sudo adam
+\end{lstlisting}
+
+II. For RedHat-based distributions, the equivalent group is wheel:
+
+\begin{lstlisting}[language=bash]
+usermod -aG wheel adam
+\end{lstlisting}
+
+\subsection{Configuring sudo Access}\label{sec:users-configuring-sudo-access}
+
+On default Ubuntu/Debian and Fedora/RHEL installations, the rule for the \passthrough{\lstinline!sudo!} or \passthrough{\lstinline!wheel!} group is already enabled in \passthrough{\lstinline!/etc/sudoers!}, so adding the user to the group is enough; the user must log in again for the new group membership to take effect. If the rule is missing, edit the \passthrough{\lstinline!/etc/sudoers!} file to grant sudo access. The safest way to do this is via the visudo command, which prevents saving a corrupted sudoers file.
+
+Uncomment (or add) the following line to grant the group sudo access:
+
+\begin{lstlisting}[language=bash]
+%wheel ALL=(ALL) ALL
+\end{lstlisting}
+
+\subsection{Granting Limited sudo Privileges}\label{sec:users-granting-limited-sudo-privileges}
+
+For enhanced security, you might want to allow a user to execute only specific commands as the superuser.
+
+To achieve this, use the visudo command to edit the \passthrough{\lstinline!/etc/sudoers!} file. For instance, if you want the user adam to be able to reboot the system without a password prompt:
+
+\begin{lstlisting}[language=bash]
+adam ALL = NOPASSWD:/sbin/reboot
+\end{lstlisting}
+
+\textbf{Caution}: Always use the visudo command when editing the \passthrough{\lstinline!/etc/sudoers!} file. This utility ensures the file\textquotesingle s integrity, preventing potentially catastrophic errors. A misconfigured sudoers file can lock you out of system-level tasks, which could be devastating.
+
+\section{Switching Between Users}\label{sec:users-switching-between-users}
+
+There are times when it\textquotesingle s necessary to change from one user to another without logging out. This is especially useful for administrators and developers who might need to access different user environments or run specific commands with varied privileges. The \passthrough{\lstinline!su!} (Substitute User) command facilitates this switch.
+
+\subsection{Using the su Command}\label{sec:users-using-the-su-command}
+
+I. Switching to the Root User
+
+By default, if you simply enter the \passthrough{\lstinline!su!} command without any arguments, you will be prompted for the root password and, upon successful authentication, granted a shell with root privileges.
+
+\begin{lstlisting}[language=bash]
+su
+\end{lstlisting}
+
+II. Switching to a Specific User
+
+If you want to switch to a specific user account, provide that username as an argument to the \passthrough{\lstinline!su!} command. For instance, to switch to the user named adam:
+
+\begin{lstlisting}[language=bash]
+su adam
+\end{lstlisting}
+
+You\textquotesingle ll typically be prompted for adam\textquotesingle s password unless you are the root user, who can switch to any account without a password.
+
+III. Executing a Single Command as Another User
+
+The \passthrough{\lstinline!-c!} option allows you to run a specific command as another user. Once the command finishes executing, you\textquotesingle re returned to your original session. The command\textquotesingle s output will be displayed in your current terminal.
+
+For instance, to execute the whoami command (which prints the username of the current user) as adam:
+
+\begin{lstlisting}[language=bash]
+su adam -c "whoami"
+\end{lstlisting}
+
+This will print adam if the switch was successful.
+
+\subsection{Advanced Tips}\label{sec:users-advanced-tips}
+
+I. Loading the Target User\textquotesingle s Environment
+
+By using the \passthrough{\lstinline!-!} or \passthrough{\lstinline!-l!} option with \passthrough{\lstinline!su!}, you can switch to another user and also load that user\textquotesingle s environment:
+
+\begin{lstlisting}[language=bash]
+su - adam
+\end{lstlisting}
+
+This provides a login shell, meaning it mimics a full login as adam, loading adam\textquotesingle s shell startup files and environment variables.
+
+II. Passwordless Switch
+
+If you\textquotesingle re the root user or have the necessary sudo privileges, you can switch to another user without needing their password. However, it\textquotesingle s essential to be careful with such operations to maintain system security and integrity.
+
+\section{Managing Users in Linux}\label{sec:users-managing-users-in-linux}
+
+User management is an essential part of system administration. Ensuring users can access what they need---and only what they need---keeps your system secure and organized.
+
+\subsection{Adding New Users}\label{sec:users-adding-new-users}
+
+I. Using \passthrough{\lstinline!useradd!} Command
+
+The \passthrough{\lstinline!useradd!} command provides a quick way to create a new user. At its most basic:
+
+\begin{lstlisting}[language=bash]
+useradd adam
+\end{lstlisting}
+
+However, there are several flags you can use for customization:
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!-m!}: Creates a home directory for the user.
+\item
+  \passthrough{\lstinline!-u!}: Specifies a unique User ID (UID).
+\item
+  \passthrough{\lstinline!-G!}: Adds the user to one or more supplementary groups.
+\end{itemize}
+
+So, to create a user named adam with a home directory:
+
+\begin{lstlisting}[language=bash]
+useradd -m adam
+\end{lstlisting}
+
+II. Using \passthrough{\lstinline!adduser!} Command
+
+On many systems, \passthrough{\lstinline!adduser!} is a more user-friendly front-end to \passthrough{\lstinline!useradd!}. It often guides you through the user creation process by prompting for relevant details:
+
+\begin{lstlisting}[language=bash]
+adduser adam
+\end{lstlisting}
+
+However, keep in mind that \passthrough{\lstinline!adduser!} may not be available on every Linux distribution. If you\textquotesingle re scripting user creation across multiple systems, \passthrough{\lstinline!useradd!} is a safer bet.
+
+\subsection{Setting and Changing User Passwords}\label{sec:users-setting-and-changing-user-passwords}
+
+Using \passthrough{\lstinline!passwd!} Command:
+
+The passwd command allows you to set or change a user\textquotesingle s password. For instance, to change the password for the user adam:
+
+\begin{lstlisting}[language=bash]
+passwd adam
+\end{lstlisting}
+
+Follow the prompts to input and confirm the new password.
+
+\subsection{Setting Password During User Creation}\label{sec:users-setting-password-during-user-creation}
+
+If you\textquotesingle d like to set a password during the user creation process, you can use the \passthrough{\lstinline!-p!} flag with the \passthrough{\lstinline!useradd!} command. However, note that the password should be in encrypted form:
+
+\begin{lstlisting}[language=bash]
+useradd -m -p encrypted_password adam
+\end{lstlisting}
+
+If you\textquotesingle re unsure how to generate an encrypted password, consider creating the user first and then immediately setting the password using passwd.
+
+\section{Group Management}\label{sec:users-group-management}
+
+In Linux, groups serve as a mechanism to organize users and define their permissions collectively. By grouping users, administrators can easily manage permissions for multiple users simultaneously, simplifying the task of ensuring that users have the correct access to system resources.
+
+\subsection{Viewing Existing Groups}\label{sec:users-viewing-existing-groups}
+
+To list all the groups present on your system, display the contents of the \passthrough{\lstinline!/etc/group!} file:
+
+\begin{lstlisting}[language=bash]
+cat /etc/group
+\end{lstlisting}
+
+Each line represents a group, detailing the group name, password (usually not used), Group ID (GID), and a list of users belonging to that group.
+
+\subsection{Visualization of Users and Groups}\label{sec:users-visualization-of-users-and-groups}
+
+\textbf{Example Users and Groups:}
+
+\begin{lstlisting}[style=plain]
+Users:
+- alice (UID 1001)
+- bob (UID 1002)
+- charlie (UID 1003)
+
+Groups:
+- staff (GID 2001)
+- developers (GID 2002)
+- admins (GID 2003)
+\end{lstlisting}
+
+\textbf{User to Group Mapping:}
+
+\begin{lstlisting}[style=plain]
++--------+-------------------+
+| User   | Groups            |
++--------+-------------------+
+| alice  | staff, developers |
+| bob    | staff             |
+| charlie| admins            |
++--------+-------------------+
+\end{lstlisting}
+
+\subsection{Creating and Managing Groups}\label{sec:users-creating-and-managing-groups}
+
+I. Adding a New Group
+
+To introduce a new group, utilize the \passthrough{\lstinline!groupadd!} command:
+
+\begin{lstlisting}[language=bash]
+groupadd admins
+\end{lstlisting}
+
+II. Adding a User to a Group
+
+To associate a user with a group, use the \passthrough{\lstinline!usermod!} command combined with the \passthrough{\lstinline!-aG!} flags:
+
+\begin{lstlisting}[language=bash]
+usermod -aG admins adam
+\end{lstlisting}
+
+Here, adam is added to the admins group.
+
+III. Removing a User from a Group
+
+To remove a user from a group, use the \passthrough{\lstinline!gpasswd!} command paired with the \passthrough{\lstinline!-d!} flag:
+
+\begin{lstlisting}[language=bash]
+gpasswd -d adam admins
+\end{lstlisting}
+
+Now, adam is removed from the admins group.
+
+\subsection{Adjusting File or Folder Ownership}\label{sec:users-adjusting-file-or-folder-ownership}
+
+Permissions are closely associated with ownership. Therefore, understanding how to modify the ownership of files and directories is crucial.
+
+I. Changing the Owner
+
+To reassign the ownership of a file or directory, use the \passthrough{\lstinline!chown!} command:
+
+\begin{lstlisting}[language=bash]
+chown adam file.txt
+\end{lstlisting}
+
+Here, adam becomes the new owner of file.txt.
+
+II. Altering Group Ownership
+
+The \passthrough{\lstinline!chgrp!} command lets you redefine the group associated with a file or directory:
+
+\begin{lstlisting}[language=bash]
+chgrp admins file.txt
+\end{lstlisting}
+
+Now, file.txt belongs to the admins group.
+
+III. Simultaneous Ownership Changes
+
+The \passthrough{\lstinline!chown!} command can also modify both user and group ownership simultaneously. Separate the user and group by a colon:
+
+\begin{lstlisting}[language=bash]
+chown adam:admins file.txt
+\end{lstlisting}
+
+Using this command sets adam as the owner and assigns the "admins" group to the file.txt.
+
+\section{User ID and Group ID}\label{sec:users-user-id-and-group-id}
+
+In Unix-like systems, each user and group is uniquely identified by a numerical identifier: User ID (UID) for users and Group ID (GID) for groups. These identifiers play a crucial role in maintaining security, permissions, and ownership within the system.
+
+UID and GID in System Files:
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!/etc/passwd!}: Stores details about users, including their UIDs. Each line represents a user account.
+\item
+  \passthrough{\lstinline!/etc/group!}: Contains information about groups, including their GIDs.
+\end{itemize}
+
+When users create files or directories, the system attributes ownership to the corresponding UID and GID of the user and their primary group.
+
+\subsection{Permissions and Ownership}\label{sec:users-permissions-and-ownership}
+
+UIDs and GIDs are central to the Unix permissions model:
+
+\begin{itemize}
+\tightlist
+\item
+  The \passthrough{\lstinline!chown!} command alters ownership based on UIDs and GIDs.
+\item
+  The \passthrough{\lstinline!chmod!} command adjusts file and directory permissions, enabling different levels of access to owners, groups, and others.
+\end{itemize}
+
+The root user is especially notable, possessing a UID and GID of 0. With unmatched privileges, root can access and modify any system resource, making it imperative to exercise caution when operating as this user.
+
+\subsection{Retrieving UID and GID}\label{sec:users-retrieving-uid-and-gid}
+
+I. For a User
+
+Use the \passthrough{\lstinline!id!} command to display a user\textquotesingle s UID, GID, and the groups they\textquotesingle re a member of:
+
+\begin{lstlisting}[language=bash]
+id adam
+\end{lstlisting}
+
+Typical output might resemble:
+
+\begin{lstlisting}[style=plain]
+uid=1000(adam) gid=1000(adam) groups=1000(adam),4(adm),24(cdrom),27(sudo),46(plugdev),113(lpadmin),128(sambashare)
+\end{lstlisting}
+
+This shows the user\textquotesingle s UID (uid), primary group GID (gid), and secondary group memberships (groups).
+
+II. For a Group
+
+The \passthrough{\lstinline!getent!} command reveals a group\textquotesingle s GID:
+
+\begin{lstlisting}[language=bash]
+getent group admins
+\end{lstlisting}
+
+Typical output:
+
+\begin{lstlisting}[style=plain]
+admins:x:1001:adam
+\end{lstlisting}
+
+Here, the GID is the third field, while the group members are listed in the last field.
+
+\subsection{Modifying UID and GID}\label{sec:users-modifying-uid-and-gid}
+
+I. Change User\textquotesingle s UID
+
+The \passthrough{\lstinline!usermod!} command, combined with the \passthrough{\lstinline!-u!} flag, allows to change a user\textquotesingle s UID:
+
+\begin{lstlisting}[language=bash]
+usermod -u 1001 adam
+\end{lstlisting}
+
+II. Change Group\textquotesingle s GID
+
+The \passthrough{\lstinline!groupmod!} command, paired with the \passthrough{\lstinline!-g!} flag, facilitates GID modification:
+
+\begin{lstlisting}[language=bash]
+groupmod -g 1001 admins
+\end{lstlisting}
+
+\subsection{Challenges}\label{sec:users-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Display your current username and use the \passthrough{\lstinline!id!} command to retrieve your unique UID, GID, and any groups you belong to. Discuss the significance of these identifiers and how they relate to user identity and access control on a Linux system.
+\item
+  Explain the purpose and capabilities of the root user. Describe how you can temporarily gain root privileges using \passthrough{\lstinline!sudo!} without fully switching to the root user account, and discuss when and why this approach is preferred over a full root login.
+\item
+  Obtain the necessary permissions to view the \passthrough{\lstinline!/etc/shadow!} file. Locate the entry corresponding to your user in this file, and explain the purpose of the \passthrough{\lstinline!/etc/shadow!} file, including what information it stores and why it's restricted to privileged users.
+\item
+  Review the \passthrough{\lstinline!/var/log/auth.log!} file to identify users who have recently logged in, and use \passthrough{\lstinline!grep!} to extract instances where users have invoked the \passthrough{\lstinline!sudo!} command. Explain how monitoring login and sudo activity contributes to system security and auditing.
+\item
+  Compile a list of users currently logged in to the system, organizing it alphabetically, and detail the command each user is currently executing. Discuss how monitoring active users and their actions can be useful for system management and security.
+\item
+  Create a group named "studygroup" and add your user to it. Then, create two more users, such as "alice" and "bob," and add them to the group. Set up a directory with read and write permissions exclusively for "studygroup" members, and test access by creating and modifying files within it. Finally, remove the extra user accounts and explain how group-based permissions facilitate collaboration.
+\item
+  Grant a user without \passthrough{\lstinline!sudo!} permissions the ability to execute only the \passthrough{\lstinline!shutdown!} command. Test this setup to verify that the user can perform the action and discuss how restricted sudo access can allow users to perform specific administrative tasks without full privileges.
+\item
+  Describe the difference between locking a user account and nullifying its password. Demonstrate both actions using \passthrough{\lstinline!usermod -L!} and \passthrough{\lstinline!passwd -d!}, and discuss the effects on user access and account security.
+\item
+  Change the UID of a test user and the GID of a test group, reflecting on scenarios where it might be necessary to modify these IDs, such as resolving UID or GID conflicts. Explain how these changes can impact user access to files and other resources.
+\item
+  Designate a user with permissions to execute a limited set of commands with superuser rights. Verify these permissions by running the commands as the designated user. Discuss the risks of providing unrestricted sudo access and how selective command permissions can enhance security.
+\end{enumerate}

@@ -1,0 +1,86 @@
+\chapter{Long Division Without the Division Operator}\label{ch:long_division}\grade{1}
+
+In grade~1 of the proposed sequence, students implement long division in Python without using \texttt{/} or \texttt{//} \citep{hartshorn2026k6}. The exercise is chosen with care. Long division is the first real algorithm most children learn by hand, with a loop (bring down the next digit), a state that carries between steps (the remainder), and a result built up piece by piece (the quotient). Writing it as a program makes all three visible, and it ends with the child owning an operation the computer already had. From then on, \texttt{//} is not magic; it is something they built once.
+
+The programs in this chapter are in \texttt{book/code/} in the repository and were run before being printed.
+
+\section{Division by repeated subtraction}\label{sec:long_division-subtraction}
+
+Start with the version a six-year-old can act out with blocks. How many times does 5 fit into 17? Take 5 away until you cannot:
+
+\lstinputlisting[language=python]{code/divide.py}
+
+Read it with the student one line at a time. \texttt{def} gives the recipe a name and says what it needs (\texttt{a} and \texttt{b}). \texttt{count} starts at zero. The \texttt{while} line asks a question: is there still room for another \texttt{b}? If so, take one away and count it; then ask again. When the answer is no, we are done, and the function hands back two numbers: how many fit, and what is left.
+
+Two things are new since \cref{ch:arithmetic}. The first is the loop, which the student has already done with their hands. The second is \texttt{return}, which is how a recipe gives its answer to whoever asked. The student should run this with their own numbers, and should try \texttt{divide(3, 5)} and \texttt{divide(0, 5)} and explain why the loop body never runs.
+
+\paragraph{A trap.}
+Ask what happens with \texttt{divide(17, 0)}. The student will predict an error. Instead, the program runs forever, because 0 always fits. Ctrl-C stops it (\cref{ch:processes}). This is the first lesson in a precondition: the recipe only makes sense when \texttt{b} is bigger than zero, and nothing in the program says so. \cref{ch:lean_contracts} comes back to this exact function and makes the precondition part of its type.
+
+\section{Long division digit by digit}\label{sec:long_division-digits}
+
+Repeated subtraction is slow for big numbers: \texttt{divide(1234567, 3)} takes four hundred thousand loops. The paper-and-pencil algorithm is faster because it works one digit at a time. Here it is as a program, and it is the one the chapter is named for:
+
+\lstinputlisting[language=python]{code/long_division.py}
+
+Walk through \texttt{long\_division(1234, 7)} on paper and in the program side by side. On paper: 7 into 1 goes 0, bring down the 2; 7 into 12 goes 1, remainder 5; bring down the 3; 7 into 53 goes 7, remainder 4; bring down the 4; 7 into 44 goes 6, remainder 2. Answer 0176, remainder 2. In the program: \texttt{carry} is the number you are currently dividing into, \texttt{carry * 10 + int(digit)} is ``bring down the next digit,'' and the inner \texttt{while} is \cref{sec:long_division-subtraction} again, used once per digit. \texttt{quotient} is a string because we are writing digits down left to right, exactly as on paper; \texttt{int(quotient)} turns \texttt{"0176"} into \texttt{176} at the end.
+
+The student has now written a loop inside a loop, and has turned a procedure they knew with their hands into one the computer does. That is the grade's capstone.
+
+\section{Checking the answer}\label{sec:long_division-check}
+
+The last part of \texttt{long\_division.py} is the most important part of the chapter:
+
+\begin{lstlisting}[language=python]
+assert q * 7 + r == 1234
+\end{lstlisting}
+
+An \texttt{assert} is a sentence the program insists is true. If it is, nothing happens. If it is not, the program stops and says so. Here the sentence is the one every child is taught to check long division with: the quotient times the divisor, plus the remainder, must give back what you started with.
+
+Then the program checks that sentence for every \texttt{a} up to 500 and every \texttt{b} up to 20, nearly ten thousand cases, in well under a second. Let the student change a line of the algorithm (say, \texttt{carry * 10} to \texttt{carry * 9}) and run it again. The assertion fails on the first case that goes wrong, and prints which one.
+
+This is the first assertion a student writes, and it is worth lingering on. A test is a claim about the program that the computer checks. It does not prove the program is right for numbers above 500; \cref{ch:lean_intro} shows a tool that can. But it catches almost every mistake a student actually makes, and it does so the moment the mistake is made rather than a week later.
+
+It is also, in miniature, the whole of what this book is for. \paperafterwork{} proposes an AI that may introduce neighbours to each other only under rules that are written down and checked by the computer; \cref{sec:local_ai-contract} shows those rules, and they are a list of \texttt{assert} statements of exactly this kind. A student who understands why \texttt{q * b + r == a} must hold understands what it means for a machine to be bound by a rule it cannot argue with.
+
+\section{Running it from the shell}\label{sec:long_division-shell}
+
+Until now everything has been typed at the REPL. A program this long lives in a file. Open an editor, paste the program into \texttt{long\_division.py}, and run it from the shell (\cref{ch:commands,ch:files_and_dirs}):
+
+\begin{lstlisting}[language=bash]
+$ ls
+long_division.py
+$ python3 long_division.py
+176 2
+all checks passed
+\end{lstlisting}
+
+Two ideas arrive with this. A program is a file, which can be saved, copied, and shown to someone else. And the shell is where programs are started, which is the first step into \cref{part:linux} and the Linux introduction in grade~3 (\cref{sec:simulation-terminal}). Have the student make a directory for their programs and put the file there; it is the start of the capstone portfolio.
+
+\section{Mastery check}\label{sec:long_division-mastery}
+
+The student can, without help:
+\begin{enumerate}
+  \item Write \texttt{divide} from memory and explain the loop.
+  \item Trace \texttt{long\_division} on paper for a three-digit number.
+  \item Write an \texttt{assert} that checks a division answer, and make it fail on purpose.
+  \item Save a program to a file and run it from the shell.
+\end{enumerate}
+
+\section{Exercises}\label{sec:long_division-exercises}
+
+\begin{exercise}
+Change \texttt{divide} so that it also counts how many loops it took, and print that count for \texttt{divide(1234567, 3)}. Then do the same for \texttt{long\_division}. Why is the second number so much smaller?
+\end{exercise}
+
+\begin{exercise}
+\texttt{long\_division(5, 7)} returns \texttt{(0, 5)}. Explain why using the digit-by-digit trace.
+\end{exercise}
+
+\begin{exercise}
+Add a line at the top of \texttt{long\_division} that stops the program with a message if \texttt{b} is zero. Which Python statement from \cref{sec:long_division-check} does that?
+\end{exercise}
+
+\begin{exercise}
+Write \texttt{multiply(a, b)} using only addition and a loop. Check it against \texttt{*} for all \texttt{a}, \texttt{b} up to 50 with an \texttt{assert}.
+\end{exercise}

@@ -1,0 +1,699 @@
+%% build_book.py source-hash: 2a7f1769ef4ef3e4
+% Generated from notes/containers_and_docker.md by build_book.py port.
+% Edit freely: once edited, `port` will not overwrite this file.
+% Original text (c) Adam Djellouli, MIT License, see front matter.
+\chapter{Containers and Docker}\label{sec:containers-containers-and-docker}\label{ch:containers_and_docker}
+\bookintro{This chapter sits in \cref{part:ai} because containers are the layer modern Linux adds on
+top of the 1969 model (\cref{sec:containment_1969-box}): namespaces and control groups that give a
+process its own view of the filesystem, network, and process table. The comparison with virtual
+machines in the first section is the one the student rule in \cref{sec:agent_user-browser} depends
+on. Two cautions: membership in the \texttt{docker} group is equivalent to root, as
+\cref{sec:agent_user-create} explains, and Podman's rootless mode is the version of this chapter that
+fits the book's argument. Docker Compose is omitted as beyond the book's scope.}
+
+Containers have fundamentally changed the way software is built, shipped, and run. If you\textquotesingle ve spent time administering Linux systems, managing packages, configuring services, and troubleshooting dependency conflicts, you already understand the pain that containers were designed to solve. A container packages an application together with all of its dependencies, libraries, and configuration files into a single, portable unit that runs consistently on any Linux system.
+
+Unlike traditional approaches where you install software directly onto a host and hope that library versions don\textquotesingle t clash, containers provide \textbf{process-level isolation} using features built right into the Linux kernel. Technologies like \textbf{namespaces} (which isolate what a process can see) and \textbf{cgroups} (which limit what resources a process can consume) make containers lightweight and fast. There is no separate operating system to boot, containers share the host kernel and start in milliseconds.
+
+Docker popularized containers by providing a simple CLI and a standardized image format. Today, containers are at the heart of DevOps workflows, continuous integration pipelines, and orchestration platforms like Kubernetes. Whether you\textquotesingle re deploying a single web application or managing hundreds of microservices, understanding containers is an essential skill for any Linux administrator moving into DevOps.
+
+\section{Containers vs Virtual Machines}\label{sec:containers-containers-vs-virtual-machines}
+
+One of the first questions people ask is: "How are containers different from virtual machines?" Both provide isolation, but they do it at very different levels.
+
+A \textbf{virtual machine} runs an entire guest operating system on top of a hypervisor. Each VM includes its own kernel, init system, and full set of system libraries. This is powerful but heavy, VMs can take minutes to boot and consume gigabytes of RAM just for the OS overhead.
+
+A \textbf{container}, on the other hand, shares the host\textquotesingle s Linux kernel. It only packages the application and its userspace dependencies. This makes containers dramatically lighter, a typical container image might be 50--200 MB compared to several gigabytes for a VM image, and containers start in under a second.
+
+\begin{lstlisting}[style=plain]
++---------------------------------------------------+
+|                  Virtual Machines                  |
++---------------------------------------------------+
+|  +-------------+  +-------------+  +-------------+|
+|  |    App A    |  |    App B    |  |    App C    ||
+|  +-------------+  +-------------+  +-------------+|
+|  |   Bins/Libs |  |   Bins/Libs |  |   Bins/Libs ||
+|  +-------------+  +-------------+  +-------------+|
+|  | Guest OS    |  | Guest OS    |  | Guest OS    ||
+|  +-------------+  +-------------+  +-------------+|
+|  +-----------------------------------------------+|
+|  |              Hypervisor (KVM, Xen)            ||
+|  +-----------------------------------------------+|
+|  |              Host Operating System            ||
+|  +-----------------------------------------------+|
+|  |                  Hardware                     ||
+|  +-----------------------------------------------+|
++---------------------------------------------------+
+
++---------------------------------------------------+
+|                    Containers                      |
++---------------------------------------------------+
+|  +-------------+  +-------------+  +-------------+|
+|  |    App A    |  |    App B    |  |    App C    ||
+|  +-------------+  +-------------+  +-------------+|
+|  |   Bins/Libs |  |   Bins/Libs |  |   Bins/Libs ||
+|  +-------------+  +-------------+  +-------------+|
+|  +-----------------------------------------------+|
+|  |         Container Runtime (Docker)            ||
+|  +-----------------------------------------------+|
+|  |     Host Operating System (Shared Kernel)     ||
+|  +-----------------------------------------------+|
+|  |                  Hardware                     ||
+|  +-----------------------------------------------+|
++---------------------------------------------------+
+\end{lstlisting}
+
+Notice the key difference: containers eliminate the guest OS layer entirely. This is why you can run dozens of containers on a machine that might only support a handful of VMs.
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.183}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.323}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.495}}@{}}
+\toprule\noalign{}
+Feature & Virtual Machines & Containers \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Isolation level & Hardware-level (hypervisor) & OS-level (namespaces, cgroups) \\
+Boot time & Minutes & Seconds or less \\
+Image size & Gigabytes & Megabytes \\
+Resource overhead & High (full OS per VM) & Low (shared kernel) \\
+Portability & Requires compatible hypervisor & Runs on any Linux host with container runtime \\
+Density & Tens per host & Hundreds per host \\
+Security boundary & Strong (separate kernels) & Moderate (shared kernel) \\
+Use case & Full OS environments, mixed OS & Microservices, CI/CD, app packaging \\
+\end{longtable}
+
+In practice, VMs and containers are complementary. Many production environments run containers \emph{inside} VMs to combine the strong isolation of a hypervisor with the lightweight packaging of containers.
+
+\section{Docker Architecture}\label{sec:containers-docker-architecture}
+
+Docker uses a client-server architecture. The \textbf{Docker client} (\passthrough{\lstinline!docker!} CLI) sends commands to the \textbf{Docker daemon} (\passthrough{\lstinline!dockerd!}), which builds images, runs containers, and manages networks and volumes. They communicate over a Unix socket or network interface.
+
+\begin{lstlisting}[style=plain]
++----------------------------------------------------------+
+|                      Docker Host                         |
+|                                                          |
+|  +-------------------+       +------------------------+  |
+|  |   Docker Client   | <---> |    Docker Daemon       |  |
+|  |   (docker CLI)    |  REST |    (dockerd)           |  |
+|  +-------------------+  API  |                        |  |
+|                              |  +-------+ +-------+   |  |
+|                              |  | Image | | Image |   |  |
+|                              |  +-------+ +-------+   |  |
+|                              |                        |  |
+|                              |  +----------+ +------+ |  |
+|                              |  |Container | |Contai| |  |
+|                              |  |   A      | |ner B | |  |
+|                              |  +----------+ +------+ |  |
+|                              +------------------------+  |
+|                                       |                  |
++---------------------------------------|------------------+
+                                        |
+                                        v
+                             +---------------------+
+                             |   Docker Registry   |
+                             |   (Docker Hub /     |
+                             |    Private)         |
+                             +---------------------+
+\end{lstlisting}
+
+The key components are:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Images}: Read-only templates used to create containers. Built in layers: each instruction that changes files (\passthrough{\lstinline!RUN!}, \passthrough{\lstinline!COPY!}, \passthrough{\lstinline!ADD!}) creates a new layer, while instructions such as \passthrough{\lstinline!ENV!}, \passthrough{\lstinline!EXPOSE!} and \passthrough{\lstinline!CMD!} only change image metadata. Layers are cached and shared.
+\item
+  \textbf{Containers}: Running instances of images. A container adds a writable layer on top of the image layers.
+\item
+  \textbf{Registry}: A storage and distribution system for images. Docker Hub is the default public registry.
+\item
+  \textbf{Dockerfile}: A text file with instructions for building an image.
+\end{itemize}
+
+\section{Installing Docker}\label{sec:containers-installing-docker}
+
+Docker is available for all major Linux distributions. The recommended approach is to use Docker\textquotesingle s official repository rather than your distro\textquotesingle s default repos (which are often outdated).
+
+\subsection{On Ubuntu / Debian}\label{sec:containers-on-ubuntu--debian}
+
+\begin{lstlisting}[language=bash]
+sudo apt remove docker docker-engine docker.io containerd runc
+sudo apt update
+sudo apt install -y ca-certificates curl gnupg
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+\end{lstlisting}
+
+\subsection{On CentOS / RHEL / Fedora}\label{sec:containers-on-centos--rhel--fedora}
+
+\begin{lstlisting}[language=bash]
+sudo yum remove docker docker-client docker-common docker-engine
+sudo yum install -y yum-utils
+sudo yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+sudo yum install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+\end{lstlisting}
+
+\subsection{Post-Installation Steps}\label{sec:containers-post-installation-steps}
+
+By default, Docker commands require \passthrough{\lstinline!sudo!}. To run Docker as a non-root user:
+
+\begin{lstlisting}[language=bash]
+sudo usermod -aG docker $USER
+newgrp docker
+\end{lstlisting}
+
+Verify the installation:
+
+\begin{lstlisting}[language=bash]
+docker --version
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+Docker version 24.0.7, build afdd53b
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker run hello-world
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+...
+\end{lstlisting}
+
+\section{Working with Docker Images}\label{sec:containers-working-with-docker-images}
+
+Images are the building blocks of containers. You pull images from a registry, and each image is identified by a \textbf{repository name} and a \textbf{tag}. If you don\textquotesingle t specify a tag, Docker defaults to \passthrough{\lstinline!latest!}.
+
+\subsection{Pulling Images}\label{sec:containers-pulling-images}
+
+\begin{lstlisting}[language=bash]
+docker pull nginx
+docker pull nginx:1.25-alpine
+docker pull ghcr.io/owner/my-app:v2.1
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+1.25-alpine: Pulling from library/nginx
+c926b61bad3b: Pull complete
+eb2b50a703e2: Pull complete
+Digest: sha256:a5127daff3d6...
+Status: Downloaded newer image for nginx:1.25-alpine
+\end{lstlisting}
+
+\subsection{Listing and Inspecting Images}\label{sec:containers-listing-and-inspecting-images}
+
+\begin{lstlisting}[language=bash]
+docker images
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+REPOSITORY   TAG           IMAGE ID       CREATED        SIZE
+nginx        latest        a6bd71f48f68   2 days ago     187MB
+nginx        1.25-alpine   2bc7edbc3cf2   2 days ago     43.2MB
+ubuntu       22.04         3b418d7b466a   3 weeks ago    77.8MB
+\end{lstlisting}
+
+The \passthrough{\lstinline!alpine!} variant is worth noting, Alpine-based images are dramatically smaller because they use musl libc and BusyBox instead of the full GNU toolchain.
+
+\subsection{Removing Images}\label{sec:containers-removing-images}
+
+\begin{lstlisting}[language=bash]
+docker rmi nginx:1.25-alpine                 # remove a specific image
+docker image prune                           # remove dangling images
+docker image prune -a                        # remove ALL unused images
+\end{lstlisting}
+
+\section{Running Containers}\label{sec:containers-running-containers}
+
+The \passthrough{\lstinline!docker run!} command creates and starts a container from an image.
+
+\subsection{Basic Container Operations}\label{sec:containers-basic-container-operations}
+
+\begin{lstlisting}[language=bash]
+# Run a container in the foreground
+docker run ubuntu:22.04 echo "Hello from a container"
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+Hello from a container
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+# Run in detached mode (background)
+docker run -d --name my-nginx nginx
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+a3f8b2c9d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+# List running containers
+docker ps
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+CONTAINER ID   IMAGE   COMMAND                  CREATED         STATUS         PORTS     NAMES
+a3f8b2c9d7e6   nginx   "/docker-entrypoint.…"   5 seconds ago   Up 4 seconds   80/tcp    my-nginx
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+# List all containers (including stopped)
+docker ps -a
+
+# Stop and remove a container
+docker stop my-nginx
+docker rm my-nginx
+
+# Stop and remove in one step
+docker rm -f my-nginx
+\end{lstlisting}
+
+\subsection{Port Mapping}\label{sec:containers-port-mapping}
+
+Containers have their own network namespace. To expose a service to the host, map ports with \passthrough{\lstinline!-p!}:
+
+\begin{lstlisting}[language=bash]
+docker run -d --name web -p 8080:80 nginx
+\end{lstlisting}
+
+Now you can access nginx at \passthrough{\lstinline!http://localhost:8080!}. The format is \passthrough{\lstinline!-p HOST\_PORT:CONTAINER\_PORT!}.
+
+\begin{lstlisting}[language=bash]
+docker run -d -p 8080:80 -p 8443:443 nginx          # multiple ports
+docker run -d -p 127.0.0.1:8080:80 nginx             # bind to specific interface
+\end{lstlisting}
+
+\subsection{Volume Mounting}\label{sec:containers-volume-mounting}
+
+To persist data or share files between the host and a container:
+
+\begin{lstlisting}[language=bash]
+# Bind mount: map a host directory into the container
+docker run -d --name web \
+  -p 8080:80 \
+  -v /home/user/website:/usr/share/nginx/html:ro \
+  nginx
+\end{lstlisting}
+
+The \passthrough{\lstinline!:ro!} suffix makes the mount read-only inside the container, a good security practice when the container only needs to read files.
+
+\subsection{Running Interactive Containers}\label{sec:containers-running-interactive-containers}
+
+\begin{lstlisting}[language=bash]
+docker run -it ubuntu:22.04 /bin/bash               # interactive shell in new container
+docker exec -it my-nginx /bin/sh                     # exec into a running container
+docker logs my-nginx                                 # view container logs
+docker logs -f my-nginx                              # follow logs (like tail -f)
+\end{lstlisting}
+
+\section{Building Custom Images with Dockerfiles}\label{sec:containers-building-custom-images-with-dockerfiles}
+
+A \textbf{Dockerfile} is a text file containing instructions for assembling a Docker image. Each instruction that changes the filesystem (\passthrough{\lstinline!RUN!}, \passthrough{\lstinline!COPY!}, \passthrough{\lstinline!ADD!}) creates a layer; the others only record metadata.
+
+\subsection{Dockerfile Syntax}\label{sec:containers-dockerfile-syntax}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.150}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.850}}@{}}
+\toprule\noalign{}
+Instruction & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!FROM!} & Sets the base image (required as the first instruction) \\
+\passthrough{\lstinline!RUN!} & Executes a command during the build (installs packages, etc.) \\
+\passthrough{\lstinline!COPY!} & Copies files from the build context into the image \\
+\passthrough{\lstinline!ADD!} & Like \passthrough{\lstinline!COPY!} but also handles URLs and tar extraction \\
+\passthrough{\lstinline!WORKDIR!} & Sets the working directory for subsequent instructions \\
+\passthrough{\lstinline!ENV!} & Sets environment variables \\
+\passthrough{\lstinline!EXPOSE!} & Documents which ports the container listens on \\
+\passthrough{\lstinline!CMD!} & Default command to run when the container starts \\
+\passthrough{\lstinline!ENTRYPOINT!} & Configures the container to run as an executable \\
+\passthrough{\lstinline!ARG!} & Defines build-time variables \\
+\passthrough{\lstinline!VOLUME!} & Creates a mount point for external storage \\
+\passthrough{\lstinline!USER!} & Sets the user for subsequent instructions and the running container \\
+\end{longtable}
+
+\subsection{Example: Building a Python Web Application Image}\label{sec:containers-example-building-a-python-web-application-image}
+
+\begin{lstlisting}[language=bash]
+# Dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 5000
+
+CMD ["python", "app.py"]
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker build -t my-flask-app:1.0 .
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+[+] Building 12.3s (10/10) FINISHED
+ => [1/5] FROM python:3.11-slim                              3.2s
+ => [2/5] WORKDIR /app                                       0.0s
+ => [3/5] COPY requirements.txt .                            0.0s
+ => [4/5] RUN pip install --no-cache-dir -r requirements...  7.8s
+ => [5/5] COPY . .                                           0.1s
+ => exporting to image                                       1.0s
+\end{lstlisting}
+
+Notice the order: we copy \passthrough{\lstinline!requirements.txt!} and install dependencies \emph{before} copying application code. This exploits Docker\textquotesingle s layer caching, if dependencies don\textquotesingle t change, Docker reuses the cached layer.
+
+\begin{lstlisting}[language=bash]
+# Run the newly built image
+docker run -d -p 5000:5000 --name flask-app my-flask-app:1.0
+\end{lstlisting}
+
+\subsection{Multi-Stage Builds}\label{sec:containers-multi-stage-builds}
+
+Multi-stage builds let you use one image for building and a smaller image for running:
+
+\begin{lstlisting}[language=bash]
+# Dockerfile for a Go application
+FROM golang:1.21-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /app/server .
+
+FROM alpine:3.18
+RUN apk --no-cache add ca-certificates
+COPY --from=builder /app/server /usr/local/bin/server
+EXPOSE 8080
+CMD ["server"]
+\end{lstlisting}
+
+The final image contains only the compiled binary and a minimal Alpine base, no Go toolchain, no source code. A Go build image might be 800 MB, but the production image could be under 20 MB.
+
+\section{Docker Networking}\label{sec:containers-docker-networking}
+
+Docker creates isolated networks for containers. Understanding the network drivers helps you control how containers communicate.
+
+\begin{lstlisting}[style=plain]
++---------------------------------------------------------------+
+|                        Docker Host                            |
+|                                                               |
+|  +------------------+    +------------------+                 |
+|  |   Container A    |    |   Container B    |                 |
+|  |  172.17.0.2      |    |  172.17.0.3      |                 |
+|  +--------+---------+    +--------+---------+                 |
+|           |                       |                           |
+|  +--------+-----------------------+---------+                 |
+|  |              docker0 bridge              |                 |
+|  |              172.17.0.1                  |                 |
+|  +---------------------+-------------------+                 |
+|                        | NAT (iptables)                       |
++------------------------|--------------------------------------+
+                         |
+                    eth0 (Host) 192.168.1.100
+\end{lstlisting}
+
+\subsection{Network Drivers}\label{sec:containers-network-drivers}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.099}}>{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.901}}@{}}
+\toprule\noalign{}
+Driver & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!bridge!} & Default. Containers on the same bridge can communicate. Isolated from host network. \\
+\passthrough{\lstinline!host!} & Container shares the host\textquotesingle s network namespace. No isolation, but no NAT overhead. \\
+\passthrough{\lstinline!none!} & No networking. Container is completely isolated. \\
+\passthrough{\lstinline!overlay!} & Spans multiple Docker hosts. Used in Docker Swarm and orchestration. \\
+\passthrough{\lstinline!macvlan!} & Assigns a MAC address to the container, making it appear as a physical device on the network. \\
+\end{longtable}
+
+\subsection{Managing Networks}\label{sec:containers-managing-networks}
+
+\begin{lstlisting}[language=bash]
+# List networks
+docker network ls
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+NETWORK ID     NAME      DRIVER    SCOPE
+a1b2c3d4e5f6   bridge    bridge    local
+f6e5d4c3b2a1   host      host      local
+1a2b3c4d5e6f   none      null      local
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker network create my-app-network
+
+docker run -d --name db --network my-app-network postgres:16
+docker run -d --name app --network my-app-network my-flask-app:1.0
+
+# Containers on the same custom network can reach each other by name
+docker exec app ping db
+\end{lstlisting}
+
+Custom bridge networks provide \textbf{automatic DNS resolution} between containers, you can reference other containers by name instead of IP address.
+
+\begin{lstlisting}[language=bash]
+docker network connect my-app-network existing-container   # add network to container
+docker network inspect my-app-network                      # inspect a network
+docker network rm my-app-network                           # remove a network
+\end{lstlisting}
+
+\section{Docker Volumes and Data Persistence}\label{sec:containers-docker-volumes-and-data-persistence}
+
+Containers are \textbf{ephemeral} by design, when you remove a container, its writable layer is deleted. For data that must persist, Docker provides volumes.
+
+\begin{lstlisting}[style=plain]
++---------------------------------------------------+
+|                  Docker Host                      |
+|                                                   |
+|  +-----------+   +-----------------------------+  |
+|  | Container |   |  /var/lib/docker/volumes/   |  |
+|  | /app/data +-->|  my-data/_data/             |  |
+|  +-----------+   |  (Named volume)             |  |
+|                  +-----------------------------+  |
+|  +-----------+   +-----------------------------+  |
+|  | Container |   |  /home/user/project/        |  |
+|  | /app/code +-->|  (Bind mount)               |  |
+|  +-----------+   +-----------------------------+  |
++---------------------------------------------------+
+\end{lstlisting}
+
+\subsection{Named Volumes vs Bind Mounts}\label{sec:containers-named-volumes-vs-bind-mounts}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.128}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.394}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.479}}@{}}
+\toprule\noalign{}
+Feature & Named Volumes & Bind Mounts \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Managed by & Docker & You (the host filesystem) \\
+Location & \passthrough{\lstinline!/var/lib/docker/volumes/!} & Anywhere on the host \\
+Created with & \passthrough{\lstinline!docker volume create!} or at run time & \passthrough{\lstinline!-v /host/path:/container/path!} \\
+Portability & Easy to backup and migrate & Tied to host directory structure \\
+Best for & Database storage, persistent app data & Development (live code reload), config files \\
+\end{longtable}
+
+\subsection{Working with Volumes}\label{sec:containers-working-with-volumes}
+
+\begin{lstlisting}[language=bash]
+docker volume create pgdata
+
+docker run -d --name postgres \
+  -e POSTGRES_PASSWORD=mysecretpw \
+  -v pgdata:/var/lib/postgresql/data \
+  postgres:16
+
+docker volume ls
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+DRIVER    VOLUME NAME
+local     pgdata
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker volume inspect pgdata
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+[
+    {
+        "Driver": "local",
+        "Mountpoint": "/var/lib/docker/volumes/pgdata/_data",
+        "Name": "pgdata",
+        "Scope": "local"
+    }
+]
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker volume rm pgdata        # remove a specific volume
+docker volume prune            # remove all unused volumes
+\end{lstlisting}
+
+\section{Podman as an Alternative}\label{sec:containers-podman-as-an-alternative}
+
+\textbf{Podman} is a container engine developed by Red Hat that serves as a drop-in replacement for Docker. The key difference is that Podman runs \textbf{daemonless} and supports \textbf{rootless mode}, meaning containers run without requiring root privileges.
+
+\begin{lstlisting}[language=bash]
+podman pull nginx:alpine
+podman run -d -p 8080:80 --name web nginx:alpine
+podman ps
+podman stop web && podman rm web
+\end{lstlisting}
+
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.231}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.297}}>{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.473}}@{}}
+\toprule\noalign{}
+Feature & Docker & Podman \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Architecture & Client-daemon (\passthrough{\lstinline!dockerd!}) & Daemonless (fork-exec) \\
+Root required & Yes (daemon runs as root) & No (rootless by default) \\
+Systemd integration & Via service file for daemon & Native with \passthrough{\lstinline!podman generate systemd!} \\
+Docker Compose & Native & Via \passthrough{\lstinline!podman-compose!} or compatibility mode \\
+Image format & OCI-compatible & OCI-compatible \\
+Docker CLI compatible & Yes & Yes (alias \passthrough{\lstinline!docker=podman!}) \\
+\end{longtable}
+
+Many organizations choose Podman for its security posture, running containers without a root daemon reduces the attack surface. On RHEL 8+, Podman is the default container tool.
+
+\begin{lstlisting}[language=bash]
+# Create a systemd service from a Podman container
+podman generate systemd --name web --files --new
+sudo mv container-web.service /etc/systemd/system/
+sudo systemctl enable --now container-web.service
+\end{lstlisting}
+
+\section{Container Best Practices}\label{sec:containers-container-best-practices}
+
+As you move containers into production, keep these guidelines in mind.
+
+\subsection{Keep Images Small}\label{sec:containers-keep-images-small}
+
+Start from minimal base images like \passthrough{\lstinline!alpine!} or \passthrough{\lstinline!*-slim!} variants. Combine \passthrough{\lstinline!RUN!} instructions to reduce layers:
+
+\begin{lstlisting}[language=bash]
+# Bad: creates three layers
+RUN apt-get update
+RUN apt-get install -y curl
+RUN rm -rf /var/lib/apt/lists/*
+
+# Good: single layer, cleans up in the same step
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/*
+\end{lstlisting}
+
+\subsection{Security}\label{sec:containers-security}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Don\textquotesingle t run as root} inside the container. Use the \passthrough{\lstinline!USER!} instruction:
+\end{itemize}
+
+\begin{lstlisting}[language=bash]
+FROM node:20-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY --chown=appuser:appgroup . .
+USER appuser
+CMD ["node", "server.js"]
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Don\textquotesingle t store secrets in images.} Use environment variables, Docker secrets, or mounted files instead.
+\item
+  \textbf{Scan images for vulnerabilities} with tools like \passthrough{\lstinline!trivy!} or \passthrough{\lstinline!docker scout!}:
+\end{itemize}
+
+\begin{lstlisting}[language=bash]
+docker scout cves my-flask-app:1.0
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Pin image versions.} Use \passthrough{\lstinline!nginx:1.25-alpine!} instead of \passthrough{\lstinline!nginx:latest!} so builds are reproducible.
+\end{itemize}
+
+\subsection{\texorpdfstring{Use \texttt{.dockerignore}}{Use .dockerignore}}\label{sec:containers-use-dockerignore}
+
+Just as \passthrough{\lstinline!.gitignore!} keeps files out of your repository, \passthrough{\lstinline!.dockerignore!} prevents files from being sent to the build context:
+
+\begin{lstlisting}[style=plain]
+.git
+node_modules
+*.md
+docker-compose*.yml
+.env
+\end{lstlisting}
+
+This speeds up builds and keeps sensitive files out of images.
+
+\subsection{Health Checks}\label{sec:containers-health-checks}
+
+Define a \passthrough{\lstinline!HEALTHCHECK!} so Docker can monitor whether your application is working:
+
+\begin{lstlisting}[language=bash]
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD curl -f http://localhost/ || exit 1
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+docker ps
+\end{lstlisting}
+
+\begin{lstlisting}[style=plain]
+CONTAINER ID   IMAGE     STATUS                   NAMES
+b7c3a1d9e4f2   nginx     Up 5 min (healthy)       web
+\end{lstlisting}
+
+\section{Exercises}\label{sec:containers-challenges}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Install Docker on your Linux system using the official Docker repository (not your distro\textquotesingle s default package). Verify the installation by running \passthrough{\lstinline!docker run hello-world!} and explain what happens behind the scenes when you run that command for the first time.
+\item
+  Pull three different variants of the \passthrough{\lstinline!nginx!} image (\passthrough{\lstinline!nginx:latest!}, \passthrough{\lstinline!nginx:alpine!}, and \passthrough{\lstinline!nginx:1.25-bookworm!}) and compare their sizes using \passthrough{\lstinline!docker images!}. Discuss why Alpine-based images are significantly smaller and what trade-offs might come with using them.
+\item
+  Run an \passthrough{\lstinline!nginx!} container in detached mode with port \passthrough{\lstinline!8080!} mapped to port \passthrough{\lstinline!80!}, then use \passthrough{\lstinline!curl http://localhost:8080!} to verify it is serving the default page. Practice stopping, removing, and restarting the container using \passthrough{\lstinline!docker stop!}, \passthrough{\lstinline!docker rm!}, and \passthrough{\lstinline!docker run!}.
+\item
+  Write a \passthrough{\lstinline!Dockerfile!} for a simple application (such as a static HTML site served by nginx or a Python script). Build the image, tag it with a version number, and run a container from it. Explain how Docker\textquotesingle s layer caching works and why instruction order in a Dockerfile matters.
+\item
+  Create a custom bridge network called \passthrough{\lstinline!app-net!}. Run two containers on this network, one running \passthrough{\lstinline!nginx!} and one running \passthrough{\lstinline!alpine!}, and demonstrate that the \passthrough{\lstinline!alpine!} container can reach the \passthrough{\lstinline!nginx!} container by its container name using \passthrough{\lstinline!ping!} or \passthrough{\lstinline!wget!}. Explain the DNS resolution behavior of custom networks.
+\item
+  Create a named Docker volume, attach it to a PostgreSQL container, insert some data, then remove and recreate the container using the same volume. Verify that your data persists across container removal. Discuss the difference between named volumes and bind mounts.
+\item
+  Write a \passthrough{\lstinline!docker-compose.yml!} file that defines at least three services (for example, a web server, an application backend, and a database). Start the stack with \passthrough{\lstinline!docker compose up -d!}, verify all services are running, and demonstrate that the services can communicate with each other by service name.
+\item
+  Build a multi-stage \passthrough{\lstinline!Dockerfile!} for a compiled application (use any language you are comfortable with, or find a sample Go or C program). Compare the final image size to a single-stage build that includes the full compiler toolchain. Explain why multi-stage builds are important for production images.
+\item
+  Install Podman on your system and run the same container image you used with Docker. Compare the Podman and Docker CLI commands and test running a container in rootless mode. Discuss the security benefits of a daemonless, rootless container engine.
+\item
+  Audit one of your container images for security best practices: ensure it runs as a non-root user, has no unnecessary packages, pins its base image to a specific version, and includes a \passthrough{\lstinline!HEALTHCHECK!} instruction. Use \passthrough{\lstinline!docker scout!} or \passthrough{\lstinline!trivy!} to scan for known vulnerabilities and fix or document any findings.
+\end{enumerate}

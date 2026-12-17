@@ -1,0 +1,106 @@
+\chapter{Building a Game in Python}\label{ch:game}\grade{2}
+
+The grade-2 capstone is a playable game \citep{hartshorn2026k6}. This chapter builds one in pygame \citep{pygame}: a window, a character the player moves with the arrow keys, rocks that fall from the top, and a score for how long the player survives. It is short, about sixty lines, and every line does something the student can see.
+
+A game is the right project for this grade for a reason that goes beyond motivation. A game is a loop that runs sixty times a second, reads the world, changes it a little, and draws it. That loop is the same shape as the simulation in \cref{ch:simulation}, and the same shape as the agent loop that \cref{part:ai} is about containing. A student who has written one knows what a running program is doing when it appears to be doing nothing. It is also the shape of the one game that ever got tens of millions of people out of their houses at once \citep{althoff2016pokemon}, and of what that game should have done next (\cref{sec:local_ai-needs}).
+
+\section{Installing pygame the safe way}\label{sec:game-install}
+
+pygame is not in the Python standard library, so this is the first time a student installs software. Do it the way \cref{ch:package_managers} and \cref{sec:containment_1969-rules} say to: with a package manager, into a place that belongs to the student.
+
+\begin{lstlisting}[language=bash]
+$ mkdir -p ~/games && cd ~/games
+$ python3 -m venv venv
+$ source venv/bin/activate
+(venv) $ pip install pygame
+(venv) $ python3 -c "import pygame; print(pygame.version.ver)"
+2.6.1
+\end{lstlisting}
+
+The \emph{virtual environment} in \texttt{venv/} is a private copy of Python's package directory. Anything \texttt{pip} installs while it is active goes there and nowhere else; delete the directory and it is gone. It is the first sandbox the student meets, and the reasoning is exactly the one in \cref{ch:agent_user}: software you did not write goes in a box of its own, so that it cannot change anything outside the box. On some distributions the system package manager also offers pygame (\texttt{apt install python3-pygame}); either is fine, and both are better than downloading an installer from a web page.
+
+\section{The game loop}\label{sec:game-loop}
+
+Every pygame program is built around the same loop. Here is the smallest one that works, which the student types first and runs before anything else is added:
+
+\begin{lstlisting}[language=python]
+import pygame
+pygame.init()
+screen = pygame.display.set_mode((640, 480))
+clock = pygame.time.Clock()
+
+running = True
+while running:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+    screen.fill((20, 20, 40))
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+\end{lstlisting}
+
+A dark blue window appears and stays until it is closed. Read the loop with the student. Each time round: look at what happened (events, such as the close button); change the world (nothing yet); draw the world (fill the screen with a colour, then \texttt{flip} to show it); and wait so that the loop runs sixty times a second and not as fast as the computer can go. The colour is three numbers, red, green, blue, each from 0 to 255; changing them is the first experiment.
+
+\section{Moving a player}\label{sec:game-player}
+
+The player is a rectangle. pygame's \texttt{Rect} holds a position and a size and knows how to be drawn and how to be bumped around:
+
+\begin{lstlisting}[language=python]
+player = pygame.Rect(300, 420, 40, 40)      # x, y, width, height
+...
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_LEFT]:
+        player.x -= 6
+    if keys[pygame.K_RIGHT]:
+        player.x += 6
+    player.clamp_ip(screen.get_rect())      # stay inside the window
+...
+    pygame.draw.rect(screen, (80, 200, 120), player)
+\end{lstlisting}
+
+The movement lines go in the ``change the world'' part of the loop and the drawing line goes after \texttt{screen.fill}. The student will discover that without \texttt{clamp\_ip} the player can leave the window and keep going, which is the moment to talk about what the number \texttt{player.x} is and what it would mean for it to be negative (it came up in \cref{ch:arithmetic} as a strange thing; now it has a meaning).
+
+Six pixels per frame at sixty frames per second is 360 pixels per second. That is a speed, and the student can change it and feel the difference. Simulation in \cref{ch:simulation} starts from exactly this observation.
+
+\section{Collisions and score}\label{sec:game-collisions}
+
+Rocks are a list of rectangles. Every half second a new one appears at a random place along the top; every frame each one moves down; rocks that fall off the bottom are dropped from the list; and if the player's rectangle overlaps any rock, the game is over. The score is seconds survived.
+
+The complete program follows. It is the grade's capstone and it is meant to be typed, not pasted (\cref{sec:council_rules-explain}):
+
+\lstinputlisting[language=python]{code/game.py}
+
+Points to draw out with the student:
+
+\begin{itemize}
+  \item \texttt{frames \% 30 == 0} is the remainder from \cref{ch:arithmetic}, doing a job: ``every thirtieth frame.'' \texttt{frames // 60} is the quotient, turning frames into seconds.
+  \item \texttt{rocks = [r for r in rocks if r.top < HEIGHT]} keeps only the rocks still on screen. Without it the list grows forever and the game slowly gets slower; a good question is how the student could prove that (print \texttt{len(rocks)}).
+  \item \texttt{player.collidelist(rocks)} returns \texttt{-1} when the player touches nothing. The game checks for that one value. This is the first time the student relies on a function's documented behaviour rather than something they wrote, and the right habit is to go and read it: \texttt{help(pygame.Rect.collidelist)} at the REPL.
+  \item When \texttt{alive} becomes false the world stops changing but the loop keeps drawing. The game-over screen is not a separate program; it is the same loop with one flag flipped.
+\end{itemize}
+
+\section{Capstone}\label{sec:game-capstone}
+
+``Playable'' for the mastery gate (\cref{sec:mastery-python}) means: the game starts from the shell, can be won or lost by the player's actions, shows a score, and quits cleanly. The student presents it to a younger student and watches them play. Most capstones then get one change the younger student asked for, which is the first user request the programmer has ever received.
+
+Ideas for that change, in rough order of difficulty: a different shape or colour for the player; rocks that fall faster as the score rises; a second kind of rock worth points to catch rather than avoid; a sound on collision; a high score that survives between runs (write it to a file, which brings in \cref{ch:files_and_dirs}).
+
+\section{Exercises}\label{sec:game-exercises}
+
+\begin{exercise}
+Change \texttt{clock.tick(60)} to \texttt{clock.tick(30)}. What changes about how the game feels, and what changes about the score? Fix the score so that it still counts seconds.
+\end{exercise}
+
+\begin{exercise}
+Make rocks fall faster the longer the game runs. Which line changes, and what should it depend on?
+\end{exercise}
+
+\begin{exercise}
+Remove the \texttt{rocks = [...]} line and print \texttt{len(rocks)} every second. Describe what you see and why it is a problem.
+\end{exercise}
+
+\begin{exercise}
+The game runs from a virtual environment under your home directory. List everything on the system that the game could change while running. Compare with \cref{sec:agent_user-checklist}.
+\end{exercise}

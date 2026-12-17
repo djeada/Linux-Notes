@@ -1,0 +1,179 @@
+\section{Files Quiz}\label{quiz:files}
+Check your understanding of paths, file manipulation, globbing, \texttt{rsync}, disk usage, quotas, inodes, links and finding files.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+\item Which of these is an absolute path?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{notes/file\_name.txt}
+  \item \texttt{./notes/file\_name.txt}
+  \item \texttt{../user/notes/file\_name.txt}
+  \item \texttt{/home/user/notes/file\_name.txt}
+\end{enumerate}
+\item Your current directory is \texttt{/home/user/Documents}. Which relative path refers to \texttt{/home/user/notes/todo.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{../notes/todo.txt}
+  \item \texttt{./notes/todo.txt}
+  \item \texttt{notes/todo.txt}
+  \item \texttt{../../notes/todo.txt}
+\end{enumerate}
+\item How can you recognize a hidden file in a Linux directory listing?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It has no read permission for others
+  \item It is owned by the root user
+  \item Its name begins with a dot (\texttt{.})
+  \item It is stored under \texttt{/tmp}
+\end{enumerate}
+\item Which command lists all files, including hidden ones, in long format with permissions, owner and size?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{ls\ -l}
+  \item \texttt{ls\ -al}
+  \item \texttt{ls\ -a}
+  \item \texttt{ls\ -lh}
+\end{enumerate}
+\item \texttt{mkdir\ projects/2024/q1} fails with "No such file or directory" because \texttt{projects} does not exist yet. Which command creates the whole path?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{mkdir\ -p\ projects/2024/q1}
+  \item \texttt{mkdir\ -r\ projects/2024/q1}
+  \item \texttt{mkdir\ -m\ 755\ projects/2024/q1}
+  \item \texttt{touch\ projects/2024/q1}
+\end{enumerate}
+\item You run \texttt{cp\ project\ /backup/} where \texttt{project} is a directory. What happens?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp} skips it with a message that \texttt{-r} was not specified
+  \item The directory and all its contents are copied to \texttt{/backup/project}
+  \item Only the files at the top level of \texttt{project} are copied
+  \item An empty directory named \texttt{project} is created in \texttt{/backup}
+\end{enumerate}
+\item Which \texttt{cp} command copies the directory \texttt{project} recursively while preserving permissions, timestamps and symbolic links?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp\ -r\ project\ /backup/}
+  \item \texttt{cp\ -v\ project\ /backup/}
+  \item \texttt{cp\ -i\ project\ /backup/}
+  \item \texttt{cp\ -a\ project\ /backup/}
+\end{enumerate}
+\item Which command copies \texttt{file.txt} into \texttt{/backup/} but asks for confirmation before overwriting an existing file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{cp\ -i\ file.txt\ /backup/}
+  \item \texttt{cp\ -f\ file.txt\ /backup/}
+  \item \texttt{cp\ -p\ file.txt\ /backup/}
+  \item \texttt{cp\ -u\ file.txt\ /backup/}
+\end{enumerate}
+\item What does \texttt{mv\ oldname.txt\ newname.txt} do when both names are in the same directory?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Renames the file
+  \item Copies the file and keeps both names
+  \item Fails because \texttt{mv} only moves files between directories
+  \item Creates a hard link called \texttt{newname.txt}
+\end{enumerate}
+\item Which command removes the directory \texttt{old\_logs} together with everything inside it?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{rm\ old\_logs}
+  \item \texttt{rmdir\ old\_logs}
+  \item \texttt{rm\ -r\ old\_logs}
+  \item \texttt{rm\ -r\ old\_logs/*}
+\end{enumerate}
+\item What does adding \texttt{-f} to \texttt{rm\ -r} change?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It makes \texttt{rm} descend into subdirectories
+  \item It moves the files to a trash folder instead of deleting them
+  \item It overwrites the file data before deleting it
+  \item It never prompts and ignores files that do not exist
+\end{enumerate}
+\item How many files does this command create?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 10
+  \item 4
+  \item 6
+  \item 24
+\end{enumerate}
+\item What does this command do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It fails, because a brace list cannot contain an empty item
+  \item It copies \texttt{config.yml} and a file named \texttt{.bak} into the current directory
+  \item It copies \texttt{config.yml} to a new file named \texttt{config.yml.bak}
+  \item It creates a directory \texttt{config.yml} that contains \texttt{.bak}
+\end{enumerate}
+\item What does this nested brace expansion print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{A\ B1\ B2\ B3\ C}
+  \item \texttt{A\ B1\ C\ B2\ B3}
+  \item \texttt{A\ B\ C\ 1\ 2\ 3}
+  \item \texttt{AB1C\ AB2C\ AB3C}
+\end{enumerate}
+\item In a directory containing \texttt{file.txt}, \texttt{file1.txt} and \texttt{file12.txt}, which files does \texttt{ls\ file?.txt} list?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Only \texttt{file1.txt}
+  \item \texttt{file.txt} and \texttt{file1.txt}
+  \item \texttt{file1.txt} and \texttt{file12.txt}
+  \item All three files
+\end{enumerate}
+\item Which filename is matched by the glob \texttt{file{[}12{]}.txt}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{file3.txt}
+  \item \texttt{file12.txt}
+  \item \texttt{file\_1.txt}
+  \item \texttt{file2.txt}
+\end{enumerate}
+\item In Bash with default settings, what does \texttt{echo\ *.txt} print in a directory that contains no \texttt{.txt} files?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item An empty line
+  \item An error saying no files were found
+  \item The literal text \texttt{*.txt}
+  \item The names of all files in the directory
+\end{enumerate}
+\item A directory contains \texttt{.env}, \texttt{a.txt} and \texttt{b.log}. In Bash with default settings, what does \texttt{echo\ *} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{.env\ a.txt\ b.log}
+  \item \texttt{*}
+  \item \texttt{.env}
+  \item \texttt{a.txt\ b.log}
+\end{enumerate}
+\item While viewing a file with \texttt{more}, what does pressing Enter do?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Scrolls forward one line
+  \item Scrolls forward one full screen
+  \item Scrolls back one screen
+  \item Jumps to the next search match
+\end{enumerate}
+\item While reading a log in \texttt{less}, which keys search backward from the current position for the text \texttt{ERROR}?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{/ERROR}
+  \item \texttt{:ERROR}
+  \item \texttt{?ERROR}
+  \item \texttt{bERROR}
+\end{enumerate}
+\item Why is \texttt{less} usually a better choice than \texttt{cat} for reading a very large log file?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item It shows one screen at a time and lets you scroll backward and search
+  \item It compresses the file so it loads faster
+  \item It shows only the last 10 lines of the file
+  \item It lets you edit the file in place
+\end{enumerate}
+\item What does \texttt{head\ -n\ 2\ a.txt\ b.txt} print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The first 2 lines of \texttt{a.txt} followed by those of \texttt{b.txt}, with no separator
+  \item Only the first 2 lines of \texttt{a.txt}, because the second name is ignored
+  \item An error, because \texttt{head} accepts only one file at a time
+  \item The first 2 lines of each file, each block preceded by a \texttt{==\textgreater{}\ name\ \textless{}==} header
+\end{enumerate}
+\item What does \texttt{tail\ -n\ +2\ data.csv} output?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Every line from line 2 to the end, skipping the header line
+  \item The last 2 lines of the file
+  \item Only line 2 of the file
+  \item The file with every second line removed
+\end{enumerate}
+\item Which lines of \texttt{data.csv} does this pipeline print?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item Lines 39 to 50
+  \item Lines 50 to 61
+  \item Lines 50 to 60
+  \item The last 50 lines, then the first 11 lines
+\end{enumerate}
+\item The directory \texttt{dest/} already exists. After running \texttt{rsync\ -a\ src\ dest/} (no trailing slash on \texttt{src}), where does the file \texttt{src/f1} end up?
+\begin{enumerate}[label=(\alph*),nosep]
+  \item \texttt{dest/src/f1}
+  \item \texttt{dest/f1}
+  \item \texttt{dest/src/src/f1}
+  \item Nowhere; \texttt{rsync} requires a trailing slash on a directory source
+\end{enumerate}
+\end{enumerate}
