@@ -1,710 +1,646 @@
 ## Infrastructure as Code
 
-If you have ever spent hours manually configuring Linux servers, installing packages one by one, editing configuration files by hand, and then trying to remember exactly what you did when it is time to set up the next server, you already understand the problem that Infrastructure as Code solves. Infrastructure as Code, or IaC, is the practice of managing and provisioning computing infrastructure through machine-readable definition files rather than through interactive configuration tools or physical hardware configuration. Instead of logging into servers and running commands by hand, you describe your desired infrastructure in code, and tools take care of making it happen.
+Two years ago Ben set up the web server of the shop. He installed packages, created a user, edited four files and corrected a fifth one some weeks later. On Friday night the disk of the server dies. The pages are in the backup. But what exactly had he done? The history of his shell was on the same disk.
 
-Think of it this way: all the Linux administration skills you have built, managing packages, configuring services, setting up firewalls, creating users, are still essential. IaC simply gives you a repeatable, version-controlled, and automated way to apply those skills across one server or a thousand.
+The knowledge of how a server is made should not be in somebody's head, and not on the server either. *Infrastructure as code* means that it is written down in text files that a program can carry out. A new server is then one command, ten equal servers are the same command, and a question like "since when is this port open, and why?" is answered by Git.
 
-```
-+----------------------------------------------------------------------+
-|                     Traditional Manual Approach                      |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   Admin SSH's into Server A ----> Runs commands manually             |
-|   Admin SSH's into Server B ----> Runs commands manually             |
-|   Admin SSH's into Server C ----> Runs commands manually             |
-|                                                                      |
-|   Problem: Inconsistent configs, no audit trail, hard to scale       |
-+----------------------------------------------------------------------+
+In this note we do it twice, because there are two different jobs. *Ansible* sets up a computer that exists already. *OpenTofu* (or Terraform) creates things that do not exist yet: machines, networks, names.
 
-+----------------------------------------------------------------------+
-|                   Infrastructure as Code Approach                    |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   Admin writes code -----> IaC Tool -----> Server A (configured)     |
-|         (one file)            |  |                                    |
-|                               |  +-------> Server B (configured)     |
-|                               |                                      |
-|                               +----------> Server C (configured)     |
-|                                                                      |
-|   Benefit: Consistent configs, version controlled, scales easily     |
-+----------------------------------------------------------------------+
+### Why not a script?
+
+The first idea is a shell script, and it is not a bad one. Ben writes down his commands and runs them:
+
+```console
+$ cat > setup.sh <<'END'
+> useradd --create-home ben
+> mkdir /srv/shop
+> echo "Fresh bread" > /srv/shop/index.html
+> echo "192.168.50.30 oven" >> /etc/hosts
+> END
+$ sudo bash setup.sh
 ```
 
-### Core Principles of IaC
+Then he adds a line for another package and runs it again, as one does:
 
-Before diving into specific tools, it helps to understand the foundational ideas that make IaC effective. These principles guide how every major IaC tool is designed and how you should think about writing infrastructure code.
-
-#### Idempotency
-
-An operation is idempotent if running it once produces the same result as running it multiple times. This is critical in IaC because you want to be able to apply your configuration repeatedly without causing unintended side effects. If your code says "ensure nginx is installed," it should not fail or reinstall nginx if it is already present. It should simply verify the desired state and move on.
-
-#### Declarative vs Imperative
-
-There are two broad approaches to writing IaC:
-
-| Approach | Description | Example |
-|---|---|---|
-| **Declarative** | You describe the desired end state, and the tool figures out how to achieve it. | "There should be 3 web servers running nginx." |
-| **Imperative** | You describe the exact steps to take in order. | "Create a VM, install nginx, start the service, repeat 2 more times." |
-
-Most modern IaC tools lean declarative because it is easier to reason about and the tool handles the complexity of determining what changes are needed.
-
-#### Version Control
-
-IaC files are plain text, which means they belong in a version control system like Git. This gives you a full history of every infrastructure change, the ability to review changes before applying them, and the power to roll back if something goes wrong. Treat your infrastructure definitions with the same care you would give application source code.
-
-#### Immutable Infrastructure
-
-With immutable infrastructure, rather than updating a running server in place, you replace it entirely with a new one built from the latest code. This eliminates configuration drift, where servers slowly become different from each other over time due to manual patches and tweaks.
-
-```
-+----------------------------------------------------------------------+
-|                        IaC Workflow Overview                         |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   +----------+     +-----------+     +----------+     +----------+   |
-|   |  Write   |---->|  Version  |---->|  Review  |---->|  Apply   |   |
-|   |   Code   |     |  Control  |     |  & Test  |     | (Deploy) |   |
-|   +----------+     +-----------+     +----------+     +----------+   |
-|        |                                                    |        |
-|        |                                                    v        |
-|        |                                            +----------+     |
-|        +<------- Iterate on failures <--------------|  Verify  |     |
-|                                                     +----------+     |
-|                                                                      |
-+----------------------------------------------------------------------+
+```console
+$ sudo bash setup.sh
+useradd: user 'ben' already exists
+mkdir: cannot create directory ‘/srv/shop’: File exists
+$ grep oven /etc/hosts
+192.168.50.30 oven
+192.168.50.30 oven
 ```
 
-### Configuration Management with Ansible
+Two errors about things that are already there, and one line that is now in the file twice, without an error. A script describes *steps*, and steps are right only for one starting point. To make it safe, you would have to ask before every step whether it is needed: `id ben || useradd ben`, `mkdir -p`, `grep -q oven /etc/hosts || echo ...`.
 
-Ansible is one of the most popular IaC tools for configuration management, and it is especially friendly to Linux administrators because it works over SSH. There is no agent to install on your target machines, which means you can start using Ansible with your existing infrastructure immediately.
+The other way is to describe the *result*: there is a user ben, there is this directory, this line is in the file. A program looks at what is there and does only what is missing. You can run it as often as you like, and after the first time nothing happens any more. This property has the ugly name *idempotent*, and everything else in this note is built on it.
 
-#### How Ansible Works
+### Ansible: a server from a text file
 
-Ansible follows an agentless, push-based architecture. You run Ansible from a control node (your workstation or a dedicated management server), and it connects to your managed nodes over SSH, pushes small programs called modules, executes them, and then removes them.
+Ansible needs no program of its own on the servers, only ssh and Python. You run it on your own computer. It opens an ssh connection, copies a small Python program for each task to the server, runs it there and deletes it again. First it has to know the servers. They are listed in the *inventory*:
 
-```
-+----------------------------------------------------------------------+
-|                      Ansible Architecture                            |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   +------------------+         SSH          +------------------+     |
-|   |                  |--------------------->|  Managed Node A  |     |
-|   |   Control Node   |--------------------->|  Managed Node B  |     |
-|   |  (runs Ansible)  |--------------------->|  Managed Node C  |     |
-|   |                  |                      +------------------+     |
-|   +------------------+                                               |
-|          |                                                           |
-|          v                                                           |
-|   +------------------+                                               |
-|   |    Inventory     |  Defines which hosts belong to which groups   |
-|   |    Playbooks     |  Defines what configuration to apply          |
-|   |    Roles         |  Reusable bundles of tasks                    |
-|   +------------------+                                               |
-|                                                                      |
-+----------------------------------------------------------------------+
+```console
+$ cd shop
+$ cat inventory.ini
+[shops]
+server
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+$ ansible -i inventory.ini shops -m ping
+server | SUCCESS => {
+    "changed": false,
+    "ping": "pong"
+}
 ```
 
-#### Inventory Files
-
-The inventory file tells Ansible which machines to manage. At its simplest, it is a list of hostnames or IP addresses, but you can organize hosts into groups for easier management.
+The last lines of the inventory are a variable for all servers. Without it Ansible searches for a Python on each server and prints a warning every time. `ping` has nothing to do with the command of this name. It checks that Ansible can log in and finds Python. In a larger inventory there are several groups, and a group can consist of groups:
 
 ```ini
-# /etc/ansible/hosts or a custom inventory file
+[shops]
+north.example.org
+south.example.org
 
-[webservers]
-web1.example.com
-web2.example.com
-192.168.1.50
-
-[dbservers]
-db1.example.com
-db2.example.com
-
-[loadbalancers]
-lb1.example.com
+[databases]
+db1.example.org
 
 [production:children]
-webservers
-dbservers
-loadbalancers
+shops
+databases
 ```
 
-You can also use a dynamic inventory that queries a cloud provider's API to automatically discover your hosts, which becomes essential as your infrastructure grows.
+What the servers should be like is in a *playbook*. It is written in YAML, where the indentation shows what belongs together:
 
-#### Playbook Syntax
-
-Playbooks are YAML files that describe the desired state of your systems. Each playbook contains one or more plays, and each play targets a group of hosts and defines a list of tasks.
-
-```yaml
----
-- name: Configure web servers
-  hosts: webservers
-  become: yes
-
+```console
+$ cat site.yml
+- name: Set up the web shop
+  hosts: shops
+  become: true
   vars:
-    http_port: 80
-    doc_root: /var/www/html
-
+    offer: Fresh bread
   tasks:
-    - name: Install nginx
-      apt:
+    - name: The web server is installed
+      ansible.builtin.apt:
         name: nginx
         state: present
-        update_cache: yes
+        update_cache: true
+        cache_valid_time: 86400
 
-    - name: Start and enable nginx
-      service:
-        name: nginx
-        state: started
-        enabled: yes
-
-    - name: Deploy index page
-      copy:
-        content: "<h1>Managed by Ansible</h1>"
-        dest: "{{ doc_root }}/index.html"
-        owner: www-data
-        group: www-data
-        mode: "0644"
-```
-
-#### Common Ansible Modules for Linux Administration
-
-Ansible ships with hundreds of modules that map directly to the Linux administration tasks you already know.
-
-| Module | Purpose | Linux Admin Equivalent |
-|---|---|---|
-| `apt` / `yum` / `dnf` | Package management | `apt install`, `yum install` |
-| `service` / `systemd` | Service management | `systemctl start`, `systemctl enable` |
-| `user` | User account management | `useradd`, `usermod` |
-| `group` | Group management | `groupadd`, `groupmod` |
-| `copy` | Copy files to remote hosts | `scp`, manual file editing |
-| `template` | Deploy Jinja2 templates | Editing config files by hand |
-| `file` | Manage file properties | `chmod`, `chown`, `mkdir` |
-| `firewalld` / `ufw` | Firewall management | `firewall-cmd`, `ufw` commands |
-| `cron` | Manage cron jobs | Editing crontabs manually |
-| `lineinfile` | Ensure a line exists in a file | `sed`, manual editing |
-
-### Ansible Practical Examples
-
-The real power of Ansible becomes clear when you see how it handles tasks you would normally do by hand across multiple servers.
-
-#### Managing Packages and Services
-
-This playbook installs a LAMP stack on your web servers, tying together concepts from [package management](https://github.com/djeada/Linux-Notes/blob/main/notes/package_managers.md) and [services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md):
-
-```yaml
----
-- name: Deploy LAMP stack
-  hosts: webservers
-  become: yes
-
-  tasks:
-    - name: Install Apache, MariaDB, and PHP
-      apt:
-        name:
-          - apache2
-          - mariadb-server
-          - php
-          - php-mysql
-          - libapache2-mod-php
-        state: present
-        update_cache: yes
-
-    - name: Ensure Apache is running and enabled
-      service:
-        name: apache2
-        state: started
-        enabled: yes
-
-    - name: Ensure MariaDB is running and enabled
-      service:
-        name: mariadb
-        state: started
-        enabled: yes
-```
-
-#### Configuring Firewalls
-
-If you have worked through the [firewall notes](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md), you know the importance of controlling network traffic. Ansible can manage firewall rules consistently across all your servers:
-
-```yaml
----
-- name: Configure firewall rules
-  hosts: webservers
-  become: yes
-
-  tasks:
-    - name: Install firewalld
-      apt:
-        name: firewalld
-        state: present
-
-    - name: Start and enable firewalld
-      service:
-        name: firewalld
-        state: started
-        enabled: yes
-
-    - name: Allow HTTP traffic
-      firewalld:
-        service: http
-        permanent: yes
-        state: enabled
-        immediate: yes
-
-    - name: Allow HTTPS traffic
-      firewalld:
-        service: https
-        permanent: yes
-        state: enabled
-        immediate: yes
-
-    - name: Allow SSH traffic
-      firewalld:
-        service: ssh
-        permanent: yes
-        state: enabled
-        immediate: yes
-
-    - name: Deny all other incoming traffic
-      firewalld:
-        zone: public
-        state: enabled
-        permanent: yes
-        immediate: yes
-```
-
-#### Managing Users and Groups
-
-User management, a topic covered in [managing users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md), becomes much simpler when done through code. This playbook creates developer accounts with proper group memberships and SSH keys:
-
-```yaml
----
-- name: Manage developer accounts
-  hosts: all
-  become: yes
-
-  vars:
-    developers:
-      - name: alice
-        uid: 1050
-        groups: "developers,sudo"
-        ssh_key: "ssh-rsa AAAAB3... alice@workstation"
-      - name: bob
-        uid: 1051
-        groups: "developers"
-        ssh_key: "ssh-rsa AAAAB3... bob@workstation"
-
-  tasks:
-    - name: Create developers group
-      group:
-        name: developers
-        state: present
-
-    - name: Create user accounts
-      user:
-        name: "{{ item.name }}"
-        uid: "{{ item.uid }}"
-        groups: "{{ item.groups }}"
+    - name: Ben can log in
+      ansible.builtin.user:
+        name: ben
         shell: /bin/bash
-        create_home: yes
-        state: present
-      loop: "{{ developers }}"
 
-    - name: Deploy SSH authorized keys
-      authorized_key:
-        user: "{{ item.name }}"
-        key: "{{ item.ssh_key }}"
-        state: present
-      loop: "{{ developers }}"
+    - name: Ben has a directory for the pages
+      ansible.builtin.file:
+        path: /srv/shop
+        state: directory
+        owner: ben
+        mode: "0755"
 
-    - name: Set password expiration policy
-      command: "chage -M 90 -W 14 {{ item.name }}"
-      loop: "{{ developers }}"
-      changed_when: false
+    - name: The front page is there
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: /srv/shop/index.html
+        owner: ben
+        mode: "0644"
+
+    - name: The web server knows the shop
+      ansible.builtin.template:
+        src: shop.conf.j2
+        dest: /etc/nginx/sites-enabled/default
+        mode: "0644"
+        follow: true
+      notify: Reload the web server
+
+    - name: The oven has a name
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: 192.168.50.30 oven
+
+    - name: The web server runs, also after a restart
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload the web server
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
 ```
 
-#### Running Playbooks
+Read it aloud, and it is nearly the text that Ben should have left behind. Each *task* calls a *module* (`apt`, `user`, `template`), which knows how to look at one kind of thing and how to change it. `become: true` means: use `sudo` on the server. The files with `.j2` are templates, in which `{{ ... }}` is replaced:
 
-Once your playbook is written, executing it is straightforward:
+```console
+$ head templates/*
+==> templates/index.html.j2 <==
+{{ offer }} from {{ ansible_facts.hostname }}
 
-```bash
-# Run a playbook against the default inventory
-ansible-playbook site.yml
-
-# Run against a specific inventory file
-ansible-playbook -i production_hosts site.yml
-
-# Run with a specific user and ask for the sudo password
-ansible-playbook -i hosts site.yml -u admin --ask-become-pass
-
-# Dry run to see what would change without making changes
-ansible-playbook site.yml --check --diff
-
-# Limit execution to a specific group or host
-ansible-playbook site.yml --limit webservers
+==> templates/shop.conf.j2 <==
+server {
+    listen 80;
+    root /srv/shop;
+}
 ```
 
-### Infrastructure Provisioning with Terraform
+`notify` calls a *handler*. It runs at the end, and only if the task has changed something. So nginx is asked to read its settings again when they are new, and not every time. Now the first run:
 
-While Ansible excels at configuring existing servers, Terraform is designed to provision the infrastructure itself, creating virtual machines, networks, storage, and other cloud resources. Terraform uses a declarative language called HCL (HashiCorp Configuration Language) to describe what resources you need.
+```console
+$ ansible-playbook -i inventory.ini site.yml
+PLAY [Set up the web shop] *****************************************************
 
+TASK [Gathering Facts] *********************************************************
+ok: [server]
+
+TASK [The web server is installed] *********************************************
+changed: [server]
+
+TASK [Ben can log in] **********************************************************
+changed: [server]
+
+TASK [Ben has a directory for the pages] ***************************************
+changed: [server]
+
+TASK [The front page is there] *************************************************
+changed: [server]
+
+TASK [The web server knows the shop] *******************************************
+changed: [server]
+
+TASK [The oven has a name] *****************************************************
+changed: [server]
+
+TASK [The web server runs, also after a restart] *******************************
+ok: [server]
+
+RUNNING HANDLER [Reload the web server] ****************************************
+changed: [server]
+
+PLAY RECAP *********************************************************************
+server                     : ok=9    changed=7    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+$ curl -s server
+Fresh bread from server
 ```
-+----------------------------------------------------------------------+
-|                     Terraform Workflow                                |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   +----------+     +----------+     +----------+     +----------+    |
-|   |  Write   |---->|   Init   |---->|   Plan   |---->|  Apply   |    |
-|   |  .tf     |     | download |     | preview  |     | create/  |    |
-|   |  files   |     | providers|     | changes  |     | update   |    |
-|   +----------+     +----------+     +----------+     +----------+    |
-|                                                            |         |
-|                                                            v         |
-|                                                     +----------+     |
-|                                                     |  State   |     |
-|                                                     |  File    |     |
-|                                                     | (.tfstate)|    |
-|                                                     +----------+     |
-|                                                                      |
-+----------------------------------------------------------------------+
+
+`Gathering Facts` is a task that Ansible adds itself. It collects what is known about the server, such as its name, its system and its addresses, and you can use these facts in templates. Now the same command again:
+
+```console
+$ ansible-playbook -i inventory.ini site.yml | tail -2
+server                     : ok=8    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-#### Providers
+`changed=0`. Every task has looked and found everything as it should be.
 
-Providers are plugins that let Terraform interact with cloud platforms, SaaS providers, and other APIs. Each provider adds a set of resource types and data sources that Terraform can manage.
+### When somebody helps by hand
+
+Some weeks later somebody has "only quickly" changed something on the server. We do three things: a line in the settings, another text on the front page, and a file that nobody knows of:
+
+```console
+server$ echo "# faster?" | sudo tee -a /etc/nginx/sites-enabled/default
+# faster?
+server$ echo "Closed" | sudo tee /srv/shop/index.html
+Closed
+server$ echo "Old offers" | sudo tee /srv/shop/old.html
+Old offers
+$ ansible-playbook -i inventory.ini site.yml --check --diff
+...
+TASK [The front page is there] *************************************************
+--- before: /srv/shop/index.html
++++ after: /home/ada/.ansible/tmp/ansible-local-95471ha01_n/tmp_e05t8sf/index.html.j2
+@@ -1 +1 @@
+-Closed
++Fresh bread from server
+
+changed: [server]
+
+TASK [The web server knows the shop] *******************************************
+--- before: /etc/nginx/sites-enabled/default
++++ after: /home/ada/.ansible/tmp/ansible-local-95471ha01_n/tmpyhhwenml/shop.conf.j2
+@@ -2,4 +2,3 @@
+     listen 80;
+     root /srv/shop;
+ }
+-# faster?
+
+changed: [server]
+
+...
+server                     : ok=9    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+```
+
+`--check` changes nothing and only says what would be done, and `--diff` shows the lines. This slow drifting apart of the description and the reality is called *drift*. Here it is visible, and running the playbook without `--check` repairs it:
+
+```console
+$ ansible-playbook -i inventory.ini site.yml | tail -2
+server                     : ok=9    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+$ curl -s server
+Fresh bread from server
+$ curl -s server/old.html
+Old offers
+```
+
+But the third file is still there. Ansible knows only what is in the playbook. It does not know what else is on the server, and it does not know what *was* in the playbook last week. If you delete the task that creates Ben, Ben stays. You have to say it: `state: absent`. After some years nobody can be sure that a server is really what its playbook says. The safe test is to make a new one from nothing. Some teams go one step further and never change a server at all. For each new version they build a fresh image and replace the machine (*immutable infrastructure*). Containers have made this a habit, see [Containers and Docker](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md).
+
+### Two traps
+
+The modules are careful, but there are also modules that run any command you like. Ansible cannot know what that does:
+
+```console
+$ cat > traps.yml <<'END'
+> - name: Three commands
+>   hosts: shops
+>   gather_facts: false
+>   tasks:
+>     - name: Write a line
+>       ansible.builtin.shell: echo "one more" >> /tmp/count
+>     - name: Only if the file is not there
+>       ansible.builtin.shell: date > /tmp/stamp
+>       args:
+>         creates: /tmp/stamp
+>     - name: Only a question
+>       ansible.builtin.command: uptime
+>       changed_when: false
+> END
+$ ansible-playbook -i inventory.ini traps.yml | grep -E 'TASK|server'
+TASK [Write a line] ************************************************************
+changed: [server]
+TASK [Only if the file is not there] *******************************************
+changed: [server]
+TASK [Only a question] *********************************************************
+ok: [server]
+server                     : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+$ ansible-playbook -i inventory.ini traps.yml | grep -E 'TASK|server'
+TASK [Write a line] ************************************************************
+changed: [server]
+TASK [Only if the file is not there] *******************************************
+ok: [server]
+TASK [Only a question] *********************************************************
+ok: [server]
+server                     : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+```
+
+The first one does its work every time and reports "changed" every time. With `creates` or `removes` you say how to see that it is done already, and with `changed_when: false` that it only asks. Before you write a command, look whether there is a module. For nearly everything in these notes there is one:
+
+| Task | By hand | Module |
+| --- | --- | --- |
+| packages | `apt install`, `dnf install` | `apt`, `dnf`, or `package` for both |
+| services | `systemctl enable --now` | `service`, `systemd_service` |
+| users and groups | `useradd`, `usermod` | `user`, `group` |
+| ssh keys | `ssh-copy-id` | `ansible.posix.authorized_key` |
+| files, directories, permissions | `cp`, `mkdir`, `chmod` | `copy`, `template`, `file` |
+| one line in a file | `sed -i` | `lineinfile`, `blockinfile` |
+| timed jobs | `crontab -e` | `cron` |
+| mounts | `/etc/fstab` | `ansible.posix.mount` |
+| firewall | `ufw`, `firewall-cmd` | `community.general.ufw`, `ansible.posix.firewalld` |
+
+(Those without a prefix belong to `ansible.builtin`.)
+
+The second trap is the order of variables. `offer` stands in the playbook. It could also stand in the inventory, in a file `group_vars/shops.yml`, or on the command line, and there is a list of more than twenty places that says who wins. On the command line it always wins:
+
+```console
+$ ansible-playbook -i inventory.ini site.yml -e offer=Cake --check --diff | grep -A7 '^--- '
+--- before: /srv/shop/index.html
++++ after: /home/ada/.ansible/tmp/ansible-local-1196_zgn36bh/tmpvgz6b05w/index.html.j2
+@@ -1 +1 @@
+-Fresh bread from server
++Cake from server
+
+changed: [server]
+```
+
+Do not use the whole list. Put the values that differ between servers into `group_vars` and `host_vars`, and everything else into one place.
+
+### Many servers
+
+A task runs on several servers at the same time, by default on five (`-f` or `forks` changes it). And a playbook is worked through line by line: the next task begins when *all* servers have finished the last one. We gave eight servers two tasks of one second. For one of them the first task takes four seconds:
+
+![Eight servers with five at a time: three wait for a place, and all wait for the slow one before the second task begins](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/iac_forks.svg)
+
+On the left you see the usual way. `web6` to `web8` wait for a free place, and then seven servers stand idle for two or three seconds because `web2` is slow. With `strategy: free`, on the right, each server goes on at its own speed, and the whole playbook needs five seconds instead of six. The common beginning is often useful, though. A mistake in a playbook is made on all servers equally quickly. With `serial: 2` in the playbook only two servers are changed at a time, and if it fails on both, the others are left as they are.
+
+When playbooks grow, you put what belongs together into a *role*, a directory with fixed names (`roles/web/tasks/main.yml`, `templates/`, `handlers/`), and the playbook only says `roles: [common, web]`. Many roles are ready-made on Ansible Galaxy. Read them before you use them, they run as root on your servers.
+
+### Passwords
+
+The text files belong into Git, and passwords do not. `ansible-vault` encrypts a file, so that it can stay with the others:
+
+```console
+$ mkdir -p group_vars/shops
+$ echo "db_password: hunter2" > group_vars/shops/vault.yml
+$ echo sourdough > ~/.vault-pass
+$ ansible-vault encrypt --vault-password-file ~/.vault-pass group_vars/shops/vault.yml
+$ head -2 group_vars/shops/vault.yml
+$ANSIBLE_VAULT;1.1;AES256
+38333963613564353063666162656333313930343363623566623765323265353235613161313662
+$ cat > secret.yml <<'END'
+> - name: The password of the database
+>   hosts: shops
+>   become: true
+>   gather_facts: false
+>   tasks:
+>     - name: The shop knows the password
+>       ansible.builtin.copy:
+>         content: "password={{ db_password }}\n"
+>         dest: /etc/shop.secret
+>         mode: "0600"
+> END
+$ ansible-playbook -i inventory.ini secret.yml --vault-password-file ~/.vault-pass --check --diff | grep '^[-+]'
+--- before
++++ after: /etc/shop.secret
++password=hunter2
+```
+
+The file is encrypted, and the password is on the screen all the same, and in the log of every pipeline that runs this. The vault protects the file and not what is done with its content. For such a task add `no_log: true`.
+
+### OpenTofu: things that do not exist yet
+
+A server in a cloud, a network, a name in the DNS: none of these is a computer that you could log in to. They are entries at a provider, and you create them through its interface. Here another kind of tool is common. *Terraform* is the best known. Its company changed the licence in 2023, and since then there is *OpenTofu*, a free continuation. For what follows the two are the same. Replace `tofu` by `terraform`.
+
+We have no cloud in our test machine, so our "servers" are small files, made with the provider `local`. The rules are the same as for real ones, and it costs nothing:
+
+```console
+$ mkdir ~/infra
+$ cd ~/infra
+$ cat > main.tf <<'END'
+> terraform {
+>   required_providers {
+>     local = {
+>       source  = "hashicorp/local"
+>       version = "~> 2.5"
+>     }
+>   }
+> }
+> 
+> variable "shops" {
+>   type    = map(number)
+>   default = { north = 2, south = 1 }
+> }
+> 
+> resource "local_file" "shop" {
+>   for_each = var.shops
+>   filename = "shops/${each.key}.txt"
+>   content  = "${each.value} ovens\n"
+> }
+> END
+$ tofu init -no-color | grep -E 'Installed|success'
+- Installed hashicorp/local v2.9.1 (signed, key ID 0C0AF313E5FD9F80)
+OpenTofu has been successfully initialized!
+$ tofu plan -no-color
+...
+  # local_file.shop["north"] will be created
+  + resource "local_file" "shop" {
+      + content              = <<-EOT
+            2 ovens
+        EOT
+...
+      + filename             = "shops/north.txt"
+      + id                   = (known after apply)
+    }
+
+  # local_file.shop["south"] will be created
+...
+Plan: 2 to add, 0 to change, 0 to destroy.
+...
+```
+
+A `resource` is one thing that should exist. `for_each` makes one for each entry of the map. `init` has fetched the *provider*, the part that knows how to talk to a certain service, and there are providers for all clouds and for hundreds of other things. `plan` changes nothing. It is the most important command, so read its output each time. `+` means create, `~` change, `-` delete, and `-/+` delete and create again. This last one is harmless for a file and a catastrophe for a database.
+
+```console
+$ tofu apply -no-color -auto-approve | tail -1
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+$ head shops/*
+==> shops/north.txt <==
+2 ovens
+
+==> shops/south.txt <==
+1 ovens
+```
+
+(Without `-auto-approve` it asks before it begins.)
+
+### The third thing
+
+Ansible compares the text with the server. OpenTofu has a third thing, the *state*. In the file `terraform.tfstate` it writes down what it has created:
+
+```console
+$ tofu state list
+local_file.shop["north"]
+local_file.shop["south"]
+$ grep -E '"(index_key|filename)"' terraform.tfstate
+          "index_key": "north",
+            "filename": "shops/north.txt",
+          "index_key": "south",
+            "filename": "shops/south.txt",
+```
+
+It needs this memory, because the description alone cannot answer an important question. If a server exists and is not in the text, is it an old one of ours that should go, or does it belong to somebody else? With the state it is clear. We tried all the combinations:
+
+![Table: what is in the text, in the state and in reality, and what the plan proposes in each case](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/iac_plan.svg)
+
+(A file that somebody has changed is simply written again by this provider. For a server the plan would usually say `~` and change the setting back.) So here deleting a line really deletes the thing. And something made by hand is not seen at all, as with Ansible. The last case is the bad one. When the state is lost, OpenTofu believes that nothing exists. It wants to create everything a second time, and nobody pays attention to the old servers, except the bill. You then have to introduce them one by one with `tofu import`.
+
+Let us change the text. One shop gets more ovens, one closes and one is new:
+
+```console
+$ sed -i 's/north = 2, south = 1/north = 5, west = 3/' main.tf
+$ tofu plan -no-color | grep -E '^  #|^Plan'
+  # local_file.shop["north"] must be replaced
+  # local_file.shop["south"] will be destroyed
+  # (because key ["south"] is not in for_each map)
+  # local_file.shop["west"] will be created
+Plan: 2 to add, 0 to change, 2 to destroy.
+$ tofu apply -no-color -auto-approve | tail -1
+Apply complete! Resources: 2 added, 0 changed, 2 destroyed.
+$ ls shops
+north.txt
+west.txt
+```
+
+Why is `north` replaced and not changed? Because the provider cannot change the content of a file. Every provider has such rules. For a server the size can often be changed, but another image means a new server. That is what you look for in a plan. `lifecycle { prevent_destroy = true }` in a resource makes the plan fail instead.
+
+Three habits follow for the state. It must not be on one laptop when two people work, so it is stored in a common place, a *backend*, which also locks it while somebody applies. It must have a backup. And it does not belong into Git, because it contains everything in plain text, passwords too:
+
+```console
+$ cat >> main.tf <<'END'
+> 
+> resource "random_password" "db" {
+>   length = 12
+> }
+> END
+$ tofu init -no-color > /dev/null
+$ tofu apply -no-color -auto-approve | grep -A3 '+ resource'
+  + resource "random_password" "db" {
+      + bcrypt_hash = (sensitive value)
+      + id          = (known after apply)
+      + length      = 12
+$ grep -m1 '"result"' terraform.tfstate
+            "result": "=KvIi8n)L%hG",
+$ tofu destroy -no-color -auto-approve | tail -1
+Destroy complete! Resources: 3 destroyed.
+```
+
+The plan writes `(sensitive value)`, and the file has the password. OpenTofu can encrypt its state (`encryption` in the block `terraform`). In any case, whoever can read the state knows the passwords.
+
+### A real server
+
+With a real cloud only the resources are different. This example creates a server at Amazon in a network of its own, open for HTTPS. We did not run it, because it needs an account and costs money, but `tofu validate` accepts it:
 
 ```hcl
-# Configure the AWS provider
 terraform {
+  required_version = ">= 1.10"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 6.0"
     }
   }
-  required_version = ">= 1.5.0"
+  backend "s3" {
+    bucket       = "bakery-tofu-state"
+    key          = "shop/terraform.tfstate"
+    region       = "eu-central-1"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
-  region = "us-east-1"
+  region = "eu-central-1"
 }
-```
 
-#### Resources and Data Sources
-
-Resources are the most important element in Terraform. Each resource block describes one or more infrastructure objects, such as a virtual machine, a network interface, or a DNS record.
-
-```hcl
-# Create a VPC
-resource "aws_vpc" "main" {
-  cidr_block           = "10.0.0.0/16"
-  enable_dns_hostnames = true
-  enable_dns_support   = true
-
-  tags = {
-    Name        = "production-vpc"
-    Environment = "production"
+data "aws_ami" "debian" {
+  most_recent = true
+  owners      = ["136693071363"] # the Debian project
+  filter {
+    name   = "name"
+    values = ["debian-13-amd64-*"]
   }
 }
 
-# Create a subnet within the VPC
-resource "aws_subnet" "web" {
-  vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.1.0/24"
-  availability_zone       = "us-east-1a"
+resource "aws_vpc" "shop" {
+  cidr_block = "10.20.0.0/16"
+}
+
+resource "aws_internet_gateway" "shop" {
+  vpc_id = aws_vpc.shop.id
+}
+
+resource "aws_route_table" "shop" {
+  vpc_id = aws_vpc.shop.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.shop.id
+  }
+}
+
+resource "aws_subnet" "shop" {
+  vpc_id                  = aws_vpc.shop.id
+  cidr_block              = "10.20.1.0/24"
   map_public_ip_on_launch = true
-
-  tags = {
-    Name = "web-subnet"
-  }
-}
-```
-
-#### State Management
-
-Terraform keeps track of the real-world resources it manages in a state file. This file maps the resources defined in your configuration to the actual objects in your infrastructure. For team environments, storing state remotely is essential.
-
-```hcl
-# Configure remote state storage
-terraform {
-  backend "s3" {
-    bucket         = "my-terraform-state"
-    key            = "production/terraform.tfstate"
-    region         = "us-east-1"
-    use_lockfile   = true
-    encrypt        = true
-  }
-}
-```
-
-🔴 **Caution**: The state file can contain sensitive information such as database passwords and API keys. Always store it securely and never commit it to a public Git repository.
-
-The example uses S3-native state locking (`use_lockfile`, available in Terraform 1.10 and later). Older configurations may use `dynamodb_table = "terraform-locks"`; DynamoDB-based locking is deprecated. Create the bucket first and grant the required state/lockfile permissions. See the [S3 backend documentation](https://developer.hashicorp.com/terraform/language/backend/s3).
-
-### Terraform Practical Examples
-
-#### Creating a Web Server Instance
-
-This example provisions an EC2 instance configured as a web server, pulling together networking and compute concepts:
-
-```hcl
-# Security group allowing HTTP, HTTPS, and SSH
-resource "aws_security_group" "web_sg" {
-  name        = "web-server-sg"
-  description = "Allow web and SSH traffic"
-  vpc_id      = aws_vpc.main.id
-
-  ingress {
-    description = "HTTP"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "HTTPS"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["10.0.0.0/8"]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
 }
 
-# EC2 instance for the web server
-resource "aws_instance" "web" {
-  ami                    = "ami-0c55b159cbfafe1f0"
+resource "aws_route_table_association" "shop" {
+  subnet_id      = aws_subnet.shop.id
+  route_table_id = aws_route_table.shop.id
+}
+
+resource "aws_security_group" "shop" {
+  name   = "shop"
+  vpc_id = aws_vpc.shop.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "web" {
+  security_group_id = aws_security_group.shop.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+resource "aws_vpc_security_group_egress_rule" "all" {
+  security_group_id = aws_security_group.shop.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
+
+resource "aws_instance" "shop" {
+  ami                    = data.aws_ami.debian.id
   instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.web.id
-  vpc_security_group_ids = [aws_security_group.web_sg.id]
-  key_name               = "my-ssh-key"
+  subnet_id              = aws_subnet.shop.id
+  vpc_security_group_ids = [aws_security_group.shop.id]
+  key_name               = "ada"
+}
 
-  user_data = <<-EOF
-    #!/bin/bash
-    apt-get update
-    apt-get install -y nginx
-    systemctl start nginx
-    systemctl enable nginx
-  EOF
-
-  tags = {
-    Name        = "web-server-01"
-    ManagedBy   = "terraform"
-  }
+output "address" {
+  value = aws_instance.shop.public_ip
 }
 ```
 
-#### Output Variables
+The names in the lines connect the resources. `aws_subnet.shop.id` can be known only after the subnet exists, so OpenTofu finds the order by itself, and creates at the same time what does not depend on each other. The image is not written as a fixed number, because each region has its own and they are replaced every few weeks. `data` asks for the newest one.
 
-Outputs let you extract useful information from your Terraform-managed infrastructure:
+And what about the software on the server? The machine comes from the cloud with an ssh key and nothing else. Often a short text for `cloud-init` does the first steps at the first boot (the attribute `user_data`), and Ansible does the rest. OpenTofu can start commands on a server too (`provisioner`), but its own manual advises against it, because such steps are not in the plan. So the usual division is: OpenTofu for what you order, Ansible for what you set up, and a [pipeline](https://github.com/djeada/Linux-Notes/blob/main/notes/ci_cd.md) for your own programs, which change every day.
 
-```hcl
-output "web_server_public_ip" {
-  description = "Public IP address of the web server"
-  value       = aws_instance.web.public_ip
-}
+### Other tools
 
-output "vpc_id" {
-  description = "ID of the production VPC"
-  value       = aws_vpc.main.id
-}
+*Puppet* and *Chef* are older than Ansible and work the other way round. A small program runs on each server, asks a central one every half hour what it should be like, and repairs what is different. So nobody can change something by hand for long, but there is one more service to look after. *Salt* can do both. *CloudFormation* does the work of OpenTofu for Amazon only. With *Pulumi* you write the description in Python or TypeScript instead of a language of its own. *NixOS* goes the furthest. There the whole system is built from one description, and what is not in it does not exist.
+
+Which one matters less than one rule: if there is a description, all changes go through it. A server that is half described and half made by hand is worse than either, because the next run destroys what somebody has repaired in the night. So put the files into Git, let a colleague read a change before it is applied, and let the pipeline run the cheap tests: `ansible-playbook --syntax-check` and `ansible-lint`, `tofu fmt -check` and `tofu validate`, and `--check` or `plan` with the result shown to the reader. *Molecule* starts a container or a virtual machine and tries out a role in it.
+
+And do not begin with everything. One server that you set up only once in your life does not need Ansible, and a page of notes is enough for it. When you make the second one, write the playbook while you do it.
+
+### Exercises
+
+**1.** Take a server or a virtual machine that you have set up by hand, and write a playbook for it, one package or file at a time. After every task run it with `--check --diff`. How do you notice that you are finished, and what can this test not tell you?
+
+<details>
+<summary>Answer</summary>
+
+When `--check` reports `changed=0`, everything in the playbook agrees with the server. It says nothing about things that are on the server and not in the playbook. You find these only by running the playbook against a new, empty machine and comparing the two, for example the lists of packages (`apt-mark showmanual`), of enabled services (`systemctl list-unit-files --state=enabled`), and `/etc` with `diff -r`.
+
+</details>
+
+**2.** A task runs `ansible.builtin.shell: curl -s https://example.org/install.sh | bash` and is "changed" in every run. Improve it in two steps.
+
+<details>
+<summary>Answer</summary>
+
+First the small one: `args: creates: /usr/local/bin/tool`, so that it runs only if the program is missing. This does not help when a new version should be installed. Better is to say what you want: `ansible.builtin.get_url` with a fixed version in the address, a `checksum:` and `dest:`, or a real package. Then a change of the version is a change of one line in Git, and nobody runs a program from the Internet as root that may be another one tomorrow.
+
+</details>
+
+**3.** Somebody has deleted `shops/north.txt` by hand, and at the same time you have removed `north` from the variable. What does `tofu plan` propose? Think first, then try it.
+
+<details>
+<summary>Answer</summary>
+
+Nothing has to be done. Before planning, OpenTofu looks whether the things in its state still exist. It sees that the file is gone, and in the text it is not wanted either. The plan says "No changes". If you had removed only the file, it would create it again.
+
+</details>
+
+**4.** Three servers are written with `count = 3` and have the names `web[0]`, `web[1]` and `web[2]`. You remove the first name from the list from which they are made. What does the plan say, and why is `for_each` better here?
+
+<details>
+<summary>Answer</summary>
+
+With `count` the state knows the servers by their number. When the first name disappears, the other two move up. Number 0 should now have the name of number 1, number 1 that of number 2, and number 2 is no longer wanted. The plan changes or replaces two servers and deletes the third, although you wanted to get rid of one. With `for_each` the servers are known by their key, and only the one with the missing key is deleted.
+
+</details>
+
+**5.** A playbook contains this task, which is supposed to block everything that is not allowed. What is wrong with it?
+
+```yaml
+- name: Deny all other incoming traffic
+  ansible.posix.firewalld:
+    zone: public
+    state: enabled
+    permanent: true
+    immediate: true
 ```
 
-After running `terraform apply`, you can view outputs and manage the lifecycle:
+<details>
+<summary>Answer</summary>
 
-```bash
-# Initialize, plan, and apply
-terraform init
-terraform plan
-terraform apply
+It does nothing and reports "ok". The module enables or disables something: a service, a port, a rule. Nothing of this kind is named here, so there is nothing to do, and no error either. In fact nothing is needed, because the zone `public` rejects by default what is not allowed (see [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md)). If you want the packets dropped without an answer, the option is `target: DROP` with `state: present`. The lesson is a general one. "ok" means that the module was content, and not that the server does what the name of the task promises. Test it from outside, for example with `ansible.builtin.wait_for` on a port that should be closed.
 
-# View outputs after deployment
-terraform output web_server_public_ip
-
-# Destroy all resources when no longer needed
-terraform destroy
-```
-
-### Comparison of IaC Tools
-
-Different tools serve different purposes, and many organizations use more than one. Here is how the major IaC tools compare:
-
-| Feature | Ansible | Terraform | Puppet | Chef | SaltStack |
-|---|---|---|---|---|---|
-| **Primary Use** | Configuration management | Infrastructure provisioning | Configuration management | Configuration management | Configuration management |
-| **Language** | YAML (playbooks) | HCL | Puppet DSL (Ruby-based) | Ruby DSL | YAML / Jinja2 |
-| **Approach** | Declarative + Imperative | Declarative | Declarative | Imperative | Declarative + Imperative |
-| **Architecture** | Agentless (SSH) | Agentless (API calls) | Agent-based | Agent-based | Agent or agentless |
-| **State Management** | Stateless | Stateful (.tfstate) | Stateful (PuppetDB) | Stateful (Chef Server) | Stateful (Salt Mine) |
-| **Learning Curve** | Low | Medium | High | High | Medium |
-| **Best For** | Server config, app deployment | Cloud resource provisioning | Large enterprise environments | Complex application configs | Event-driven automation |
-| **Idempotent** | Yes (most modules) | Yes | Yes | Yes (with care) | Yes |
-| **Community** | Very large | Very large | Large | Medium | Medium |
-
-A common pattern in production environments is to use Terraform to provision the infrastructure and Ansible to configure the software on those machines.
-
-### IaC Best Practices
-
-#### Use Version Control for Everything
-
-Every piece of your infrastructure code should live in a Git repository. This includes playbooks, Terraform configurations, variable files, and documentation. Use branching strategies and pull requests to review infrastructure changes before they are applied.
-
-```
-+----------------------------------------------------------------------+
-|                   Git-Based IaC Workflow                              |
-+----------------------------------------------------------------------+
-|                                                                      |
-|   +----------+     +----------+     +----------+     +----------+    |
-|   | Feature  |---->|  Pull    |---->|  CI/CD   |---->|  Merge   |    |
-|   | Branch   |     | Request  |     |  Tests   |     | & Deploy |    |
-|   +----------+     +----------+     +----------+     +----------+    |
-|                         |                |                            |
-|                         v                v                            |
-|                    Peer Review     Lint + Validate                    |
-|                    of changes      + Dry Run                         |
-|                                                                      |
-+----------------------------------------------------------------------+
-```
-
-#### Write Modular, Reusable Code
-
-Break your infrastructure code into small, reusable components. In Ansible, this means using roles. In Terraform, this means using modules. Modularity makes your code easier to test, maintain, and share across projects.
-
-```
-project/
-├── ansible/
-│   ├── site.yml
-│   ├── inventory/
-│   │   ├── production
-│   │   └── staging
-│   └── roles/
-│       ├── common/
-│       ├── webserver/
-│       └── database/
-├── terraform/
-│   ├── modules/
-│   │   ├── networking/
-│   │   └── compute/
-│   ├── environments/
-│   │   ├── production/
-│   │   └── staging/
-│   └── main.tf
-└── README.md
-```
-
-#### Manage Secrets Securely
-
-Never store passwords, API keys, or certificates in plain text within your IaC files.
-I. Use Ansible Vault for encrypting sensitive variables:
-
-```bash
-# Encrypt a variables file
-ansible-vault encrypt group_vars/production/secrets.yml
-
-# Run a playbook that uses encrypted variables
-ansible-playbook site.yml --ask-vault-pass
-```
-
-Vault protects data at rest, not every later use of the decrypted value. Use `no_log: true` on tasks that handle secrets and avoid exposing them through debugging or diff output. See [Ansible Vault's scope](https://docs.ansible.com/ansible/latest/vault_guide/vault.html).
-
-II. Use environment variables or a secrets manager for Terraform:
-
-```hcl
-# Reference a variable without hardcoding the value
-variable "db_password" {
-  description = "Database administrator password"
-  type        = string
-  sensitive   = true
-}
-
-resource "aws_db_instance" "main" {
-  engine         = "mysql"
-  instance_class = "db.t3.micro"
-  username       = "admin"
-  password       = var.db_password
-}
-```
-
-```bash
-# Pass the secret at runtime
-export TF_VAR_db_password="secure-password-from-vault"
-terraform apply
-```
-
-#### Test Your Infrastructure Code
-
-Just as you test application code, you should test infrastructure code before deploying to production.
-
-| Testing Level | Tool | Purpose |
-|---|---|---|
-| Syntax checking | `ansible-playbook --syntax-check`, `terraform validate` | Catch typos and syntax errors |
-| Linting | `ansible-lint`, `tflint` | Enforce best practices and style |
-| Dry runs | `ansible-playbook --check`, `terraform plan` | Preview changes without applying |
-| Integration testing | Molecule, Terratest | Verify behavior in real environments |
-| Compliance testing | InSpec, Open Policy Agent | Ensure security and policy compliance |
-
-### Integrating IaC with Linux Administration
-
-Your existing skills are the foundation. The table below shows how common tasks translate directly into IaC:
-
-| Linux Admin Task | Manual Approach | Ansible Equivalent | Terraform Equivalent |
-|---|---|---|---|
-| Install packages | `apt install nginx` | `apt` module with `state: present` | `user_data` script in instance resource |
-| Manage services | `systemctl enable nginx` | `service` module with `enabled: yes` | Cloud-init or provisioner scripts |
-| Configure firewall | `ufw allow 80/tcp` | `ufw` module with `rule: allow` | Security group resource |
-| Create users | `useradd -m alice` | `user` module with `state: present` | IAM user resource (cloud level) |
-| Edit config files | `vim /etc/nginx/nginx.conf` | `template` module with Jinja2 | N/A (configuration management domain) |
-| Set up cron jobs | `crontab -e` | `cron` module | CloudWatch Events / scheduled tasks |
-| Manage disk mounts | `mount /dev/sdb1 /data` | `mount` module | EBS volume + attachment resources |
-| Configure networking | `ip addr add ...` | `nmcli` or `template` for config files | VPC, subnet, and ENI resources |
-
-The key insight is that Ansible automates the same commands you would run manually, while Terraform operates at a higher level, creating the machines and networks those commands run on.
-
-When building your IaC practice, start with what you know:
-
-I. Take a server you have configured manually and write an Ansible playbook that reproduces that configuration from scratch.
-
-II. Document every manual step you perform during a server setup, then translate each step into a task in a playbook.
-
-III. Use `ansible-playbook --check --diff` to verify that your playbook matches the current state of a manually configured server.
-
-IV. Gradually move from configuring existing servers to provisioning new ones with Terraform and configuring them with Ansible in a single automated pipeline.
-
-### Challenges
-
-1. Install Ansible on your local machine and create an inventory file that groups at least three virtual machines (or containers) into two groups called `webservers` and `dbservers`. Run the `ansible all -m ping` command to verify connectivity to all hosts and troubleshoot any connection failures.
-
-2. Write an Ansible playbook that installs a web server package (such as nginx or Apache) on all hosts in the `webservers` group, ensures the service is running and enabled at boot, and deploys a custom `index.html` file. Run the playbook and verify the result by accessing the web server in a browser or with `curl`.
-
-3. Create an Ansible playbook that configures firewall rules on your servers, allowing HTTP (port 80), HTTPS (port 443), and SSH (port 22) traffic while blocking all other incoming connections. Test the rules by attempting to connect on both allowed and blocked ports.
-
-4. Write an Ansible playbook that creates three user accounts, each belonging to a shared `developers` group and having their own SSH public key deployed to `~/.ssh/authorized_keys`. Run the playbook twice and confirm that the second run reports no changes, demonstrating idempotency.
-
-5. Install Terraform and write a configuration that provisions a single virtual machine (using any cloud provider or a local provider like `libvirt`). Include a VPC or network resource, a security group that allows SSH access, and an output that displays the instance's IP address after creation. Run `terraform plan` to review the execution plan before applying.
-
-6. Extend your Terraform configuration to create two web server instances behind a simple network setup with separate subnets. Use variables for the instance type and region so the same configuration can be reused across environments. Run `terraform apply` and then `terraform destroy` to verify the full lifecycle.
-
-7. Take a server you have previously configured manually and write an Ansible playbook that reproduces the entire setup from a fresh base image. Include package installation, service configuration, user creation, firewall rules, and any custom configuration files. Run the playbook against a clean server and compare the result to the original.
-
-8. Set up a project directory following the modular structure described in the best practices section, with separate Ansible roles for a web server, a database server, and a common baseline configuration. Each role should handle its own packages, services, configuration files, and firewall rules. Write a `site.yml` that applies the appropriate roles to each host group.
-
-9. Create an Ansible Vault-encrypted file containing sensitive variables (such as a database password and an API key) and write a playbook that references those variables. Use `no_log: true` on secret-bearing tasks, run the playbook using `--ask-vault-pass`, and inspect the output for accidental disclosure. Vault encryption alone does not suppress runtime output. Then try running the playbook without the vault password to confirm that decryption fails.
-
-10. Build a complete IaC pipeline that uses Terraform to provision a virtual machine and then uses Ansible to configure it, combining both tools in a single workflow. The Terraform output should generate an Ansible inventory file dynamically, and the Ansible playbook should install and configure a web server with a firewall. Document each step and verify the end-to-end process by accessing the deployed web application.
+</details>

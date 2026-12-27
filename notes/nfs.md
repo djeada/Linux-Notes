@@ -1,1770 +1,386 @@
-## NFS: Network File System
+## NFS: Files on Another Computer
 
-NFS stands for Network File System.
+Five people work on the same project, and everybody has a different version of the plan. So the plan moves to a server, into a directory that appears on every computer as if it were on its own disk. The *Network File System* does this, and the setup takes five minutes.
 
-It is a protocol that allows one computer to share directories with other computers over a network.
+Then the questions begin. Why does it take so long to copy a folder of small files, when a film goes through in a moment? Why do Eva's files belong to Ben on the server? Why does a program hang, sometimes so that not even Ctrl+C helps, when the server is restarted?
 
-The important idea is:
+One idea answers all three. The disk is not in your computer, so your kernel cannot read it. For every file you open, read, write or rename, it sends a request to the server and waits for the reply. Many requests take long. The server has to believe who is asking. And if nobody replies, the program waits.
 
-```text
-A remote directory can appear like a local directory.
-```
-
-For example, a server may export:
-
-```text
-/opt/shared
-```
-
-A client may mount it at:
-
-```text
-/mnt/nfs_shared
-```
-
-Then users on the client can access remote files as if they were local:
-
-```bash
-ls /mnt/nfs_shared
-```
-
-### Big Picture
-
-NFS has two main sides:
-
-- NFS server    shares directories
-- NFS client    mounts and uses those directories
-
-Diagram:
-
-```text
-Client                       Network                      Server
-+--------+                                            +--------+
-| User   |    file open/read/write requests           | NFS    |
-| Space  |  <------------------------------->         | Server |
-+--------+                                            +--------+
-    |                                                     |
-+--------+                                            +--------+
-| NFS    |                                            | NFS    |
-| Client |                                            | Daemon |
-+--------+                                            +--------+
-    |                                                     |
-+--------+                                            +--------+
-| Mount  |                                            | Local  |
-| Point  |                                            | Export |
-+--------+                                            +--------+
-    |                                                     |
-+--------+                                            +--------+
-| Apps   |                                            | Disk   |
-+--------+                                            +--------+
-```
-
-When a client reads or writes a file under the NFS mount point, the NFS client code sends network requests to the server.
-
-The server receives those requests and performs file operations on its own local filesystem.
-
-### Why Use NFS?
-
-NFS is useful when several systems need shared access to files.
-
-Common reasons include:
-
-- centralized storage
-- shared home directories
-- shared project directories
-- cluster storage
-- application data sharing
-- backup centralization
-- reduced duplicate files
-- consistent permissions
-- remote access to common files
-
-Example use cases:
-
-- Several Linux servers need the same software directory.
-- Multiple users need shared project files.
-- A lab needs shared home directories.
-- A compute cluster needs central storage.
-- A backup server exports restore data.
-
-NFS is common in Linux and Unix environments, but clients also exist for macOS and Windows.
-
-### NFS Server and Client Roles
-
-The NFS server owns and exports the real directory.
-
-- Server:
-  - real directory exists on server disk
-  - example: /opt/shared
-
-The NFS client mounts that exported directory.
-
-- Client:
-  - remote directory appears at local mount point
-  - example: /mnt/nfs_shared
-
-Diagram:
-
-```text
-Server filesystem:
-/
-└── opt
-    └── shared
-        ├── file1.txt
-        └── file2.txt
-
-Client filesystem:
-/
-└── mnt
-    └── nfs_shared
-        ├── file1.txt
-        └── file2.txt
-```
-
-The files are physically stored on the server, but visible through the client mount point.
-
-### Important NFS Components
-
-Common NFS-related components include:
-
-- nfs-server       server-side NFS service
-- rpcbind          maps RPC services to network ports
-- mountd           handles mount requests for older NFS versions
-- idmapd           maps user and group names for NFSv4
-- exportfs         manages exported directories
-- /etc/exports     server export configuration
-- /etc/fstab       client persistent mount configuration
-
-NFSv3 often depends on several RPC services and ports.
-
-NFSv4 simplifies firewalling because it mainly uses TCP port 2049.
-
-### NFS Versions
-
-NFS has several versions.
-
-### NFSv2
-
-NFSv2 is old and rarely used today.
-
-Limitations include:
-
-- older design
-- limited file size support
-- usually UDP-based
-- weaker performance and features
-
-### NFSv3
-
-NFSv3 is still widely used.
-
-It introduced improvements such as:
-
-- large file support
-- better error reporting
-- asynchronous writes
-- TCP and UDP support
-- better performance than NFSv2
-
-NFSv3 is stable and common, but it often requires more firewall considerations because supporting services may use multiple ports.
-
-### NFSv4
-
-NFSv4 is newer and usually preferred for modern environments.
-
-Advantages include:
-
-- stateful protocol
-- single main TCP port, 2049
-- better firewall behavior
-- Kerberos support
-- ACL support
-- compound operations
-- improved security options
-- better cross-platform design
-
-For secure or enterprise environments, NFSv4 with Kerberos is often preferred.
-
-### Basic Server Setup
-
-The NFS server needs:
-
-- NFS utilities installed
-- a directory to export
-- an /etc/exports entry
-- NFS services running
-- firewall rules allowing NFS traffic
-
-The basic flow is:
-
-1. Install NFS packages
-2. Create shared directory
-3. Set ownership and permissions
-4. Edit /etc/exports
-5. Apply exports with exportfs
-6. Start and enable NFS service
-7. Open firewall
-8. Verify export
-
-### Installing NFS Packages
-
-On RHEL, CentOS, Rocky, AlmaLinux, or Fedora-style systems:
-
-```bash
-sudo dnf install nfs-utils
-```
-
-On older CentOS 7 systems:
-
-```bash
-sudo yum install nfs-utils
-```
-
-On Debian or Ubuntu systems:
-
-```bash
-sudo apt install nfs-kernel-server nfs-common
-```
-
-Package names vary slightly by distribution, but the main idea is the same:
-
-- server needs NFS server tools
-- client needs NFS client tools
-
-### Creating a Shared Directory
-
-Example server directory:
-
-```bash
-sudo mkdir -p /opt/shared
-```
-
-Add a test file:
-
-```bash
-echo "hello from NFS server" | sudo tee /opt/shared/hello.txt
-```
-
-Set ownership and permissions based on your use case.
-
-For a simple lab:
-
-```bash
-sudo chmod 755 /opt/shared
-```
-
-For a shared writable directory, you may use a group:
-
-```bash
-sudo groupadd nfsusers
-sudo chgrp nfsusers /opt/shared
-sudo chmod 2775 /opt/shared
-```
-
-The `2` in `2775` sets the setgid bit so new files tend to inherit the directory group.
-
-### `/etc/exports`
-
-The server uses `/etc/exports` to define what directories are shared and who can access them.
-
-Example:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash)
-```
-
-Meaning:
-
-- /opt/shared       directory being exported
-- 192.168.1.0/24    allowed client network
-- rw                read-write access
-- sync              write changes safely before replying
-- root_squash       map client root to unprivileged user
-
-A more restrictive example:
-
-```exports
-/opt/shared 192.168.1.50(ro,sync,root_squash)
-```
-
-This allows only one client and gives read-only access.
-
-### Common Export Options
-
-- ro              read-only
-- rw              read-write
-- sync            commit changes before replying
-- async           allow delayed writes for performance
-- root_squash     map client root to anonymous user
-- no_root_squash  allow client root to act as root on server
-- all_squash      map all users to anonymous user
-- no_all_squash   preserve normal user IDs
-- subtree_check   check file location within exported tree
-- no_subtree_check skip subtree checks, common for reliability/performance
-
-A common safe default:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash,no_subtree_check)
-```
-
-Important warning:
-
-- Avoid no_root_squash unless you truly need it.
-- It gives root on the client powerful access to the exported directory.
-
-### Applying Export Changes
-
-After editing `/etc/exports`, apply changes with:
-
-```bash
-sudo exportfs -r
-```
-
-View exports:
-
-```bash
-sudo exportfs -v
-```
-
-Example output:
-
-```text
-/opt/shared  192.168.1.0/24(sync,wdelay,hide,no_subtree_check,sec=sys,rw,root_squash,no_all_squash)
-```
-
-Interpretation:
-
-- The server exports /opt/shared to clients in 192.168.1.0/24.
-- The export is read-write.
-- root_squash is enabled.
-
-### Starting NFS Services
-
-On systemd systems:
-
-```bash
-sudo systemctl enable --now nfs-server
-```
-
-Check status:
-
-```bash
-systemctl status nfs-server
-```
-
-Example output:
-
-```text
-● nfs-server.service - NFS server and services
-     Loaded: loaded
-     Active: active (exited)
-```
-
-Interpretation:
-
-- The service is active.
-- For NFS, active (exited) can be normal because systemd started the required kernel NFS services.
-
-On older setups, you may also see or manage:
-
-```bash
-sudo systemctl enable --now rpcbind
-sudo systemctl enable --now nfs-idmapd
-```
-
-### Firewall Rules for NFS
-
-For NFSv4, TCP port 2049 is the main port.
-
-For NFSv3, additional RPC services such as mountd and rpcbind may be needed.
-
-With firewalld:
-
-```bash
-sudo firewall-cmd --permanent --add-service=nfs
-sudo firewall-cmd --permanent --add-service=mountd
-sudo firewall-cmd --permanent --add-service=rpc-bind
-sudo firewall-cmd --reload
-```
-
-Check:
-
-```bash
-sudo firewall-cmd --list-services
-```
-
-Example output:
-
-```text
-ssh dhcpv6-client nfs mountd rpc-bind
-```
-
-Interpretation:
-
-- The firewall allows NFS-related services.
-- Clients should be able to reach the NFS server if routing and exports are correct.
-
-With UFW, a simple NFSv4 example:
-
-```bash
-sudo ufw allow from 192.168.1.0/24 to any port 2049 proto tcp
-```
-
-### Client Setup
-
-The NFS client needs:
-
-- NFS client utilities
-- a local mount point
-- network access to the server
-- permission from the server export
-- mount command or /etc/fstab entry
-
-Install packages.
-
-RHEL-style:
-
-```bash
-sudo dnf install nfs-utils
-```
-
-Debian/Ubuntu:
-
-```bash
-sudo apt install nfs-common
-```
-
-Create mount point:
-
-```bash
-sudo mkdir -p /mnt/nfs_shared
-```
-
-Mount:
-
-```bash
-sudo mount -t nfs 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-For NFSv4 explicitly:
-
-```bash
-sudo mount -t nfs4 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Check:
-
-```bash
-mount | grep nfs
-```
-
-Example output:
-
-```text
-192.168.1.100:/opt/shared on /mnt/nfs_shared type nfs4 (rw,relatime,vers=4.2,addr=192.168.1.100)
-```
-
-Interpretation:
-
-- The NFS share is mounted.
-- The client is using NFS version 4.2.
-- The mount is read-write.
-
-### Verifying the NFS Mount
-
-List files:
-
-```bash
-ls -l /mnt/nfs_shared
-```
-
-Example output:
-
-```text
--rw-r--r-- 1 root root 22 Jun 1 12:00 hello.txt
-```
-
-Read the test file:
-
-```bash
-cat /mnt/nfs_shared/hello.txt
-```
-
-Example output:
-
-```text
-hello from NFS server
-```
-
-Create a file if write access is allowed:
-
-```bash
-touch /mnt/nfs_shared/client-test.txt
-```
-
-If this works, the mount is writable for your user.
-
-If it fails with permission denied, check Unix permissions, UID/GID mapping, root squashing, and export options.
-
-### Persistent NFS Mounts with `/etc/fstab`
-
-To mount automatically at boot, add an entry on the client.
-
-Example:
-
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs defaults,_netdev 0 0
-```
-
-For NFSv4:
-
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs4 defaults,_netdev 0 0
-```
-
-Important option:
-
-```text
-_netdev means this mount depends on the network.
-```
-
-For systems where the NFS server may not always be available, consider:
-
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs4 defaults,_netdev,nofail,x-systemd.automount 0 0
-```
-
-Meaning:
-
-- nofail              do not fail boot if the mount is unavailable
-- x-systemd.automount mount on first access instead of immediately at boot
-
-Test fstab:
-
-```bash
-sudo mount -a
-```
-
-Check:
-
-```bash
-findmnt /mnt/nfs_shared
-```
-
-### UID and GID Mapping
-
-NFS permissions are based heavily on numeric user IDs and group IDs.
-
-This is a major concept.
-
-Linux file ownership is stored as numbers:
-
-- UID = user ID
-- GID = group ID
-
-Example:
-
-```bash
-id alice
-```
-
-Output:
-
-```text
-uid=1000(alice) gid=1000(alice) groups=1000(alice)
-```
-
-If Alice has UID 1000 on the client but UID 2000 on the server, permissions may not behave as expected.
-
-- Client thinks alice = UID 1000
-- Server thinks alice = UID 2000
-
-- NFS sends numeric UID 1000.
-- Server checks permissions for UID 1000.
-
-This can cause:
-
-- unexpected permission denied
-- wrong file ownership
-- accidental access by the wrong user
-- confusing ls -l output
-
-### Strategies for UID and GID Consistency
-
-Common strategies include:
-
-- centralized identity through LDAP, FreeIPA, or Active Directory
-- consistent manual UID/GID assignment
-- NFSv4 id mapping
-- Kerberos-based NFSv4 authentication
-
-In small labs, manually matching UIDs may be enough.
-
-In larger environments, use centralized identity management.
-
-### NFSv4 and `idmapd`
-
-NFSv4 can use name-based identity mapping through `idmapd`.
-
-The client and server should use the same domain in:
-
-```text
-/etc/idmapd.conf
-```
-
-Example:
-
-```conf
-[General]
-Domain = example.com
-```
-
-Restart relevant services after changes.
-
-Example:
-
-```bash
-sudo systemctl restart nfs-idmapd
-sudo systemctl restart nfs-server
-```
-
-Check identity mapping issues if files appear owned by:
-
-- nobody
-- nfsnobody
-- 4294967294
-
-These often indicate mapping problems.
-
-### Root Squashing
-
-Root squashing protects the server from root users on clients.
-
-With `root_squash`, a request from UID 0 on the client is mapped to an anonymous user on the server.
-
-```text
-Client root UID 0
-      |
-      v
-NFS server maps it to anonymous user
-      |
-      v
-Usually nfsnobody or nobody
-```
-
-This prevents client root from automatically having root privileges on the server export.
-
-Example export:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash)
-```
-
-Dangerous option:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,no_root_squash)
-```
-
-Use `no_root_squash` only in carefully controlled environments.
-
-### `all_squash`
-
-The `all_squash` option maps all client users to the anonymous user.
-
-Example:
-
-```exports
-/opt/public 192.168.1.0/24(rw,sync,all_squash)
-```
-
-This can be useful for simple public drop-box style shares where all access should use one server-side identity.
-
-Common related options:
-
-- anonuid=UID
-- anongid=GID
-
-Example:
-
-```exports
-/opt/public 192.168.1.0/24(rw,sync,all_squash,anonuid=2000,anongid=2000)
-```
-
-This maps all access to UID 2000 and GID 2000.
-
-### Security Considerations
-
-NFS is powerful, but it must be configured carefully.
-
-Good practices:
-
-- export only needed directories
-- allow only trusted client IPs or subnets
-- use read-only exports where possible
-- avoid no_root_squash unless necessary
-- use firewall rules to restrict access
-- prefer NFSv4 for simpler firewalling
-- use Kerberos for stronger authentication where needed
-- do not expose NFS directly to the public internet
-- use VPN or private networks for remote access
-
-A safe export is usually specific:
-
-```exports
-/srv/project 192.168.10.0/24(rw,sync,root_squash,no_subtree_check)
-```
-
-A risky export is broad:
-
-```exports
-/  *(rw,no_root_squash)
-```
-
-Avoid broad exports like that.
-
-### Performance Considerations
-
-NFS performance depends on:
-
-- network latency
-- network bandwidth
-- server disk speed
-- client caching
-- NFS version
-- mount options
-- read/write sizes
-- sync vs async exports
-- workload pattern
-
-Common mount options include:
-
-- rsize     read buffer size
-- wsize     write buffer size
-- hard      retry indefinitely on server failure
-- soft      fail after timeout
-- timeo     timeout value
-- retrans   retry count
-
-Example:
-
-```bash
-sudo mount -t nfs -o rsize=8192,wsize=8192 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Modern systems often negotiate good defaults automatically. Tune only after measuring.
-
-Important safety note:
-
-- async can improve performance but may risk data loss if the server crashes before data is safely written.
-- sync is safer but can be slower.
-
-### Managing Exports with `exportfs`
-
-View exports:
-
-```bash
-sudo exportfs -v
-```
-
-Reload exports:
-
-```bash
-sudo exportfs -r
-```
-
-Unexport one directory:
-
-```bash
-sudo exportfs -u 192.168.1.0/24:/opt/shared
-```
-
-Unexport all:
-
-```bash
-sudo exportfs -ua
-```
-
-Re-export all from `/etc/exports`:
-
-```bash
-sudo exportfs -a
-```
-
-### Scenario 1: Create a Basic NFS Share
-
-Set up a server export and mount it from a client.
-
-#### Server Steps
-
-Install packages:
-
-```bash
-sudo dnf install nfs-utils
-```
-
-Create directory:
-
-```bash
-sudo mkdir -p /opt/shared
-echo "hello from server" | sudo tee /opt/shared/hello.txt
-sudo chmod 755 /opt/shared
-```
-
-Edit `/etc/exports`:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash,no_subtree_check)
-```
-
-Apply:
-
-```bash
-sudo exportfs -r
-sudo systemctl enable --now nfs-server
-sudo exportfs -v
-```
-
-Example output:
-
-```text
-/opt/shared 192.168.1.0/24(sync,wdelay,no_subtree_check,sec=sys,rw,root_squash,no_all_squash)
-```
-
-#### Client Steps
-
-Install client tools:
-
-```bash
-sudo dnf install nfs-utils
-```
-
-Create mount point:
-
-```bash
-sudo mkdir -p /mnt/nfs_shared
-```
-
-Mount:
-
-```bash
-sudo mount -t nfs4 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Check:
-
-```bash
-findmnt /mnt/nfs_shared
-cat /mnt/nfs_shared/hello.txt
-```
-
-Example output:
-
-```text
-hello from server
-```
-
-Interpretation:
-
-- The server exported the directory.
-- The client mounted it successfully.
-- The client can read files stored on the server.
-
-### Scenario 2: Simulate “Access Denied by Server”
-
-Show what happens when the client IP is not allowed by `/etc/exports`.
-
-#### Simulate Problem
-
-On the server, restrict the export to the wrong network:
-
-```exports
-/opt/shared 10.10.10.0/24(rw,sync,root_squash)
-```
+### Two lines
 
-Apply:
+The packages are called `nfs-kernel-server` for the server and `nfs-common` for the clients on Debian and Ubuntu. On Red Hat's family, `nfs-utils` is for both, and you start the server with `systemctl enable --now nfs-server`. In the examples, `server$` is the server and `$` the client `lab`, 192.168.50.10.
 
-```bash
-sudo exportfs -r
-```
-
-On the client:
-
-```bash
-sudo mount -t nfs 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Example output:
-
-```text
-mount.nfs: access denied by server while mounting 192.168.1.100:/opt/shared
-```
-
-#### Check on Server
-
-```bash
-sudo exportfs -v
-```
-
-Example output:
-
-```text
-/opt/shared 10.10.10.0/24(rw,sync,root_squash)
-```
-
-Interpretation:
-
-- The server is exporting the directory only to 10.10.10.0/24.
-- The client is not in that allowed range.
-- The server rejects the mount request.
-
-#### Fix
-
-Use the correct client subnet or IP:
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash,no_subtree_check)
-```
-
-Apply:
-
-```bash
-sudo exportfs -r
-```
-
-### Scenario 3: Simulate NFS Blocked by Firewall
-
-Diagnose when the export is correct but the client cannot reach NFS services.
-
-#### Simulate Problem
-
-On the server, remove NFS firewall services:
-
-```bash
-sudo firewall-cmd --permanent --remove-service=nfs
-sudo firewall-cmd --permanent --remove-service=mountd
-sudo firewall-cmd --permanent --remove-service=rpc-bind
-sudo firewall-cmd --reload
-```
-
-On the client:
-
-```bash
-sudo mount -t nfs 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Possible output:
-
-```text
-mount.nfs: Connection timed out
-```
-
-#### Check Connectivity
-
-```bash
-nc -vz 192.168.1.100 2049
-```
-
-Example output:
-
-```text
-nc: connect to 192.168.1.100 port 2049 (tcp) timed out
-```
-
-#### Check Server Firewall
-
-```bash
-sudo firewall-cmd --list-services
-```
-
-Example output:
-
-```text
-ssh dhcpv6-client
-```
-
-Interpretation:
-
-- The NFS export may be correct.
-- The server firewall is blocking NFS traffic.
-- The client cannot reach port 2049.
-
-#### Fix
-
-```bash
-sudo firewall-cmd --permanent --add-service=nfs
-sudo firewall-cmd --permanent --add-service=mountd
-sudo firewall-cmd --permanent --add-service=rpc-bind
-sudo firewall-cmd --reload
-```
-
-Retest:
-
-```bash
-nc -vz 192.168.1.100 2049
-```
-
-Expected:
-
-```text
-Connection to 192.168.1.100 2049 port [tcp/nfs] succeeded!
-```
-
-### Scenario 4: Simulate Permission Denied from UID/GID Mismatch
-
-Show why matching usernames is not enough if numeric UIDs differ.
-
-#### Situation
-
-On server:
-
-```text
-alice UID = 1001
-```
-
-On client:
-
-```text
-alice UID = 1002
-```
-
-The server directory is owned by UID 1001:
-
-```bash
-ls -ln /opt/shared
-```
-
-Example output on server:
-
-```text
-drwxr-x--- 2 1001 1001 4096 Jun 1 12:00 /opt/shared
-```
-
-On client, Alice tries:
-
-```bash
-touch /mnt/nfs_shared/test.txt
-```
-
-Example output:
-
-```text
-touch: cannot touch '/mnt/nfs_shared/test.txt': Permission denied
-```
-
-#### Check IDs
-
-On client:
-
-```bash
-id alice
-```
-
-Example:
-
-```text
-uid=1002(alice) gid=1002(alice)
-```
-
-On server:
-
-```bash
-id alice
-```
-
-Example:
-
-```text
-uid=1001(alice) gid=1001(alice)
-```
-
-Interpretation:
-
-- NFS uses numeric IDs for permission checks.
-- The server receives UID 1002, not the name alice.
-- The server does not treat UID 1002 as the owner of files owned by UID 1001.
-
-#### Fix Options
-
-- make UIDs and GIDs consistent
-- use centralized identity management
-- configure NFSv4 id mapping
-- use controlled all_squash mapping for simple shared directories
-
-### Scenario 5: Simulate Root Squash Behavior
-
-Show why root on the client may not have root power on the NFS export.
-
-#### Server Export
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,root_squash)
-```
-
-Apply:
-
-```bash
-sudo exportfs -r
-```
-
-On client as root:
-
-```bash
-sudo touch /mnt/nfs_shared/root-created.txt
-```
-
-Possible output:
-
-```text
-touch: cannot touch '/mnt/nfs_shared/root-created.txt': Permission denied
-```
-
-Or if the directory allows anonymous writes, check ownership:
-
-```bash
-ls -ln /mnt/nfs_shared/root-created.txt
-```
-
-Example output:
-
-```text
--rw-r--r-- 1 65534 65534 0 Jun 1 12:30 root-created.txt
-```
-
-Interpretation:
-
-- Client root was mapped to an anonymous unprivileged user.
-- This is root_squash protecting the server.
-- UID 65534 often represents nobody or nfsnobody.
-
-#### Unsafe Alternative
-
-```exports
-/opt/shared 192.168.1.0/24(rw,sync,no_root_squash)
-```
-
-Warning:
-
-- no_root_squash allows client root to act as root on the export.
-- Use only when required and only for trusted clients.
-
-### Scenario 6: Simulate a Stale NFS File Handle
-
-Understand what happens when the server-side exported directory changes while clients still have old references.
-
-#### Simulate
-
-Client mounts:
-
-```bash
-sudo mount -t nfs 192.168.1.100:/opt/shared /mnt/nfs_shared
-cd /mnt/nfs_shared
-```
+On the server, one line in `/etc/exports` says what is shared, with whom, and how:
 
-On the server, rename and recreate the export directory:
-
-```bash
-sudo mv /opt/shared /opt/shared.old
-sudo mkdir /opt/shared
-sudo exportfs -r
-```
-
-On the client:
-
-```bash
-ls
-```
-
-Possible output:
-
-```text
-ls: cannot access '.': Stale file handle
-```
-
-Interpretation:
-
-- The client holds references to objects that no longer match the server-side export.
-- The server-side directory was replaced.
-- The client mount needs to be refreshed.
-
-#### Fix
-
-On the client:
-
-```bash
-cd /
-sudo umount /mnt/nfs_shared
-sudo mount /mnt/nfs_shared
-```
-
-If unmount is busy:
-
-```bash
-sudo lsof +f -- /mnt/nfs_shared
-sudo fuser -vm /mnt/nfs_shared
-```
-
-Then stop the using process or move out of the directory.
-
-### Scenario 7: Simulate Boot Hang from NFS in `/etc/fstab`
-
-Show why NFS mounts should be configured carefully for boot.
-
-#### Problem fstab Entry
-
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs defaults 0 0
-```
-
-If the NFS server is down during boot, the client may wait for a long time.
-
-#### Better Entry
-
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs4 defaults,_netdev,nofail,x-systemd.automount 0 0
-```
-
-#### Apply
-
-```bash
-sudo systemctl daemon-reload
-sudo mount -a
-```
-
-Check systemd mount units:
-
-```bash
-systemctl list-units | grep nfs_shared
-```
-
-Example output:
-
-```text
-mnt-nfs_shared.automount loaded active waiting /mnt/nfs_shared
-```
-
-Interpretation:
-
-- The automount unit waits until the path is accessed.
-- nofail prevents boot failure if the server is unavailable.
-- This is safer for laptops and clients that may boot away from the NFS network.
-
-### Scenario 8: Simulate Read-Only Export
-
-Show how export options override client expectations.
-
-#### Server Export
-
-```exports
-/opt/shared 192.168.1.0/24(ro,sync,root_squash)
-```
-
-Apply:
-
-```bash
-sudo exportfs -r
-```
-
-Client remount:
-
-```bash
-sudo umount /mnt/nfs_shared
-sudo mount -t nfs 192.168.1.100:/opt/shared /mnt/nfs_shared
-```
-
-Try write:
-
-```bash
-touch /mnt/nfs_shared/test.txt
-```
-
-Example output:
-
-```text
-touch: cannot touch '/mnt/nfs_shared/test.txt': Read-only file system
-```
-
-#### Check Mount
-
-```bash
-findmnt /mnt/nfs_shared
-```
-
-Example output:
-
-```text
-TARGET          SOURCE                    FSTYPE OPTIONS
-/mnt/nfs_shared 192.168.1.100:/opt/shared nfs4   rw,relatime,vers=4.2
-```
-
-Interpretation:
-
-- The server exported the directory as read-only.
-- The client mount can still show `rw`; the server enforces the export's `ro` and rejects writes.
-- The client cannot write, even if local commands try to create files.
-
-### Scenario 9: Measure NFS Performance
-
-Check whether NFS is slow and where the bottleneck may be.
-
-#### Write Test
-
-On the client:
-
-```bash
-dd if=/dev/zero of=/mnt/nfs_shared/testfile bs=1M count=512 conv=fdatasync
-```
-
-Example output:
-
-```text
-536870912 bytes copied, 8.2 s, 65.5 MB/s
-```
-
-#### Read Test
-
-```bash
-dd if=/mnt/nfs_shared/testfile of=/dev/null bs=1M
-```
-
-Example output:
-
-```text
-536870912 bytes copied, 4.1 s, 130 MB/s
+```console
+server$ sudo mkdir /srv/shared && sudo chown ada: /srv/shared
+server$ echo "Monday: bread" > /srv/shared/plan.txt
+server$ echo '/srv/shared 192.168.50.10(rw,sync,no_subtree_check)' | sudo tee /etc/exports
+/srv/shared 192.168.50.10(rw,sync,no_subtree_check)
+server$ sudo exportfs -ra
+server$ sudo exportfs -s
+/srv/shared  192.168.50.10(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
 ```
 
-#### Check Mount Stats
+`exportfs -ra` reads the file again, and a restart is not necessary. `exportfs -s` (or `-v`) shows what is shared now, with all the options you did not write. On the client, one command is enough:
 
-```bash
-nfsiostat 1
+```console
+$ sudo mkdir /mnt/shared
+$ sudo mount server:/srv/shared /mnt/shared
+$ cat /mnt/shared/plan.txt
+Monday: bread
+$ echo "Tuesday: cake" >> /mnt/shared/plan.txt
+server$ cat /srv/shared/plan.txt
+Monday: bread
+Tuesday: cake
 ```
-
-Example output:
 
-```text
-op/s    rpc bklog
-120.00  0.00
+There is only one file. Programs do not notice that it is somewhere else. `findmnt` tells you, and it also shows what the two machines have agreed on:
 
-read:  avg RTT  4.0 ms   avg exe  5.0 ms
-write: avg RTT 12.0 ms   avg exe 15.0 ms
+```console
+$ findmnt -no SOURCE,FSTYPE /mnt/shared
+server:/srv/shared nfs4
+$ findmnt -no OPTIONS /mnt/shared | tr , '\n' | grep -E 'vers|size|hard|sec|proto'
+vers=4.2
+rsize=131072
+wsize=131072
+hard
+proto=tcp
+sec=sys
 ```
-
-Interpretation:
-
-- Writes are slower than reads.
-- NFS write latency is higher.
-- Possible causes include sync export behavior, server disk speed, network latency, or competing workloads.
 
-#### Other Checks
+This is version 4.2 of the protocol, over TCP, with up to 128 kB in one request. Older guides recommend setting `rsize` and `wsize` by hand, often to 8192. Do not do that. The two sides choose the largest size that suits them, and a smaller one only makes more requests.
 
-On client:
+### Who may mount it
 
-```bash
-mount | grep nfs
-nfsstat -c
-```
-
-On server:
+A line in `/etc/exports` is a directory followed by any number of clients. A client is an address, a network such as `192.168.50.0/24`, or a name. Its options follow in brackets, *without a space*. This is the most expensive space in the whole system:
 
-```bash
-nfsstat -s
-iostat -xz 1
+```console
+server$ echo '/srv/shared 192.168.50.99 (rw)' | sudo tee /etc/exports
+/srv/shared 192.168.50.99 (rw)
+server$ sudo exportfs -ra
+exportfs: No options for /srv/shared 192.168.50.99: suggest 192.168.50.99(sync) to avoid warning
+exportfs: No host name given with /srv/shared (rw), suggest *(rw) to avoid warning
+server$ sudo exportfs -s | cut -c1-90
+/srv/shared  192.168.50.99(sync,wdelay,hide,no_subtree_check,sec=sys,ro,secure,root_squash
+/srv/shared  *(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squa
 ```
-
-### Scenario 10: Troubleshoot “NFS Server Is Not Responding”
-
-Diagnose a client that hangs or reports server not responding.
 
-#### Symptom
+It should have said that 192.168.50.99 may write. What it says is that 192.168.50.99 gets the default options, which are read-only, and that *everybody else in the world* may write. `exportfs` does warn, but only if you read it. Here are the options you need most often:
 
-Client log or terminal shows:
+| Option | Meaning |
+| --- | --- |
+| `ro`, `rw` | read only (the default), or read and write |
+| `sync` | reply only when the data is on the disk (the default) |
+| `async` | reply at once, and lose data if the server crashes |
+| `root_squash` | root on the client becomes `nobody` (the default) |
+| `no_root_squash` | root on the client is root here, too |
+| `all_squash` | everybody becomes `nobody`, or the user given with `anonuid=` and `anongid=` |
+| `no_subtree_check` | do not check for each file that it is below the directory (the default). The check causes trouble when files are renamed |
 
-```text
-nfs: server 192.168.1.100 not responding, still trying
-```
-
-#### Check Network
+The server enforces these options, whatever the client asks for. Export it read-only, and the client still believes that it may write, until it tries:
 
-```bash
-ping 192.168.1.100
+```console
+server$ echo '/srv/shared 192.168.50.10(ro,sync,no_subtree_check)' | sudo tee /etc/exports
+/srv/shared 192.168.50.10(ro,sync,no_subtree_check)
+server$ sudo exportfs -ra
+$ findmnt -no OPTIONS /mnt/shared | cut -d, -f1
+rw
+$ echo "Wednesday: pie" >> /mnt/shared/plan.txt
+bash: /mnt/shared/plan.txt: Read-only file system
 ```
 
-Check NFS port:
+And if the address is not in the list, the server does not let you in at all:
 
-```bash
-nc -vz 192.168.1.100 2049
+```console
+server$ echo '/srv/shared 192.168.50.99(rw)' | sudo tee /etc/exports
+/srv/shared 192.168.50.99(rw)
+server$ sudo exportfs -ra
+$ sudo umount /mnt/shared
+$ sudo mount server:/srv/shared /mnt/shared
+mount.nfs: access denied by server while mounting server:/srv/shared
 ```
 
-Example failure:
+"Access denied by server" is nearly always about `/etc/exports`: the wrong address, a misspelled directory, or a forgotten `exportfs -ra`. We put it right, for the whole office:
 
-```text
-nc: connect to 192.168.1.100 port 2049 failed: No route to host
+```console
+server$ echo '/srv/shared 192.168.50.0/24(rw,sync,no_subtree_check)' | sudo tee /etc/exports
+/srv/shared 192.168.50.0/24(rw,sync,no_subtree_check)
+server$ sudo exportfs -ra
+$ sudo mount server:/srv/shared /mnt/shared
 ```
-
-#### Check Server Service
-
-On server:
 
-```bash
-systemctl status nfs-server
-sudo ss -tulnp | grep 2049
-```
+### Who are you?
 
-Example output:
+On the server there is a user `ben` with a private file. On the client there is no Ben, but there is an `eva`:
 
-```text
-tcp LISTEN 0 64 0.0.0.0:2049 0.0.0.0:*
+```console
+server$ sudo useradd -u 1001 ben
+server$ echo "I love Eva" | sudo tee /srv/shared/diary.txt > /dev/null
+server$ sudo chown ben: /srv/shared/diary.txt; sudo chmod 600 /srv/shared/diary.txt
+server$ ls -l /srv/shared
+total 8
+-rw------- 1 ben ben 11 Dec 28 09:00 diary.txt
+-rw-rw-r-- 1 ada ada 28 Dec 28 09:00 plan.txt
+$ sudo useradd -u 1001 eva
+$ ls -l /mnt/shared
+total 8
+-rw------- 1 eva eva 11 Dec 28 09:00 diary.txt
+-rw-rw-r-- 1 ada ada 28 Dec 28 09:00 plan.txt
+$ sudo -u eva cat /mnt/shared/diary.txt
+I love Eva
 ```
-
-Interpretation:
 
-- If port 2049 is not reachable, the issue may be server service, firewall, routing, or network outage.
-- If the server is reachable but slow, check server disk and NFS statistics.
+The permissions say that only the owner may read the diary. On the server the owner is Ben, and on the client it is Eva, because an [inode](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md) does not contain a name but only a number, 1001. Each computer looks up the name in its own `/etc/passwd`.
 
-### Scenario 11: Use `showmount` to Inspect Exports
+![Eva has the number 1001 on the client. The request carries only the number, and on the server 1001 is Ben](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/nfs_identity.svg)
 
-Check what the server appears to export.
+So for a shared directory, the same person needs the same number everywhere. In a small network you can take care of that when you create the users (`useradd -u`). In a larger one, a central directory such as [LDAP](https://github.com/djeada/Linux-Notes/blob/main/notes/ldap.md) gives out the numbers.
 
-On client:
-
-```bash
-showmount -e 192.168.1.100
-```
+There is a more serious lesson in this example. Nobody checked whether Eva is really number 1001. The client said so, and the server believed it. Anyone who is root on a client can create a user with any number and read that person's files. This is the normal mode, `sec=sys`, and it is only right where you trust the administrators of all the clients.
 
-Example output:
+The server has one precaution. It does not believe root:
 
-```text
-Export list for 192.168.1.100:
-/opt/shared 192.168.1.0/24
+```console
+$ sudo touch /mnt/shared/from-root.txt
+touch: cannot touch '/mnt/shared/from-root.txt': Permission denied
+server$ sudo chmod 1777 /srv/shared
+$ sudo touch /mnt/shared/from-root.txt
+$ ls -l /mnt/shared/from-root.txt
+-rw-r--r-- 1 nobody nogroup 0 Dec 28 09:00 /mnt/shared/from-root.txt
 ```
-
-Interpretation:
-
-- The server advertises /opt/shared to clients in 192.168.1.0/24.
-
-Important note:
-
-- showmount is most useful with NFSv3-style services.
-- NFSv4-only servers may not behave the same way.
 
-### Scenario 12: Unexport a Shared Directory
+With `root_squash`, the number 0 is replaced by that of `nobody`, who may do very little. With `no_root_squash`, root on a client can put a program with the setuid bit into the directory, and a normal user on the server becomes root with it. Some guides recommend the option when something does not work. Find out what does not work.
 
-Stop sharing a directory without editing many files manually.
+If the clients cannot be trusted, you need *Kerberos*, where a user proves who he is with a ticket. In `/etc/exports` you then write `sec=krb5` (proof of identity), `sec=krb5i` (nobody can change the requests on the way) or `sec=krb5p` (also encrypted). It needs a Kerberos server and is a project of its own. Since Linux 6.5 there is also encryption with TLS (`xprtsec=tls`), which protects the line but does not prove who the user is. Without one of these, everything crosses the network in plain text. So never offer NFS to the internet. Use a VPN.
 
-Check current exports:
+NFS version 4 can send names like `ben@example.com` in place of numbers, and a service called `idmapd` translates them. Many guides tell you to set the `Domain` in `/etc/idmapd.conf` when files belong to `nobody`. On Linux this only matters together with Kerberos. With `sec=sys` both sides send plain numbers, unless somebody has changed this setting:
 
-```bash
-sudo exportfs -v
+```console
+$ cat /sys/module/nfs/parameters/nfs4_disable_idmapping
+Y
 ```
 
-Unexport:
+There, `nobody` usually comes from one of the squash options.
 
-```bash
-sudo exportfs -u 192.168.1.0/24:/opt/shared
-```
-
-Check again:
+### What it costs
 
-```bash
-sudo exportfs -v
-```
+How much slower is a disk that is in another room? We copied 800 kB to an NFS directory, once as a single file and once as 200 files of 4 kB, and made the way to the server longer and longer with an artificial delay:
 
-Interpretation:
+![One file takes less than 0.2 seconds at any distance. 200 small files take 9 seconds at a round trip of 10 milliseconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/nfs_requests.svg)
 
-- The export was removed from the active export table.
-- If the entry remains in /etc/exports, exportfs -r may re-enable it later.
+The amount of data is the same. The number of requests is not. The client keeps count, and for each small file we find four of them:
 
-For a permanent stop, remove or comment out the line in `/etc/exports`.
+`OPEN` (create the file), `WRITE` (the content), `CLOSE`, and `SETATTR` (the permissions).
 
-### Common NFS Problems and Fixes
+`cp` sends one, waits for the answer, and sends the next. So the time is
 
-### Problem: Access Denied by Server
+200 files · 4 requests · 10 ms = 8 seconds,
 
-Symptoms:
+and we measured 8.6, the middle one of three attempts. The large file needs only a few requests, and they are on their way at the same time. This also tells you what helps and what does not. A faster line does not help, because the line is empty most of the time. What helps is fewer requests, or not waiting for each: put many small files into one `tar` archive, run several copies at the same time, or log in to the server and do the work there. Programs that touch thousands of small files, such as compilers, `git` and `npm install`, belong on a local disk.
 
-```text
-mount.nfs: access denied by server
-```
+You can count the requests of your own programs with `sudo nfsstat -c`, and `nfsiostat 5` shows every five seconds how long the replies take.
 
-Check:
+To save requests, the client keeps what it has seen. It asks again when a file is opened, but for the size and the times it relies on its memory for some seconds:
 
-```bash
-sudo exportfs -v
-cat /etc/exports
-showmount -e SERVER
+```console
+$ stat -c %s /mnt/shared/plan.txt
+28
+server$ echo "Wednesday: pie" >> /srv/shared/plan.txt
+$ stat -c %s /mnt/shared/plan.txt
+28
+$ tail -1 /mnt/shared/plan.txt
+Wednesday: pie
+$ stat -c %s /mnt/shared/plan.txt
+43
 ```
 
-Likely causes:
-
-- client IP not allowed
-- wrong export path
-- exports not reloaded
-- DNS or hostname mismatch
-- NFS version mismatch
-
-Fix:
-
-```bash
-sudo exportfs -r
-```
+The second `stat` still shows the old size. Then `tail` opens the file, the client asks the server, and all is right. The promise of NFS is this: when one person has closed a file and another one opens it *after that*, the second sees everything. If two write to the same file at the same time, there is no promise, unless both programs use locks.
 
-and correct `/etc/exports`.
+### When the server is away
 
-### Problem: Connection Timed Out
+We stopped the service for twelve seconds while a program on the client wrote a number every tenth of a second:
 
-Symptoms:
+![The last number before the pause is 40. Thirteen seconds later the program goes on with 41](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/nfs_outage.svg)
 
-```text
-mount.nfs: Connection timed out
-```
+The program stood still and then continued as if nothing had happened. Nothing was lost, and it never got an error. This is what the option `hard` means, which is the default. The client repeats its request until the server is back, for days if necessary.
 
-Check:
+For the person in front of the screen, it looks like this:
 
-```bash
-ping SERVER
-nc -vz SERVER 2049
-systemctl status nfs-server
-sudo firewall-cmd --list-services
+```console
+server$ sudo systemctl stop nfs-server
+$ cat /mnt/shared/plan.txt > /dev/null 2>&1 &
+$ sleep 2; ps -o stat,wchan:20,cmd -C cat
+STAT WCHAN                CMD
+D    rpc_wait_bit_killabl cat /mnt/shared/plan.txt
 ```
-
-Likely causes:
-
-- firewall blocks NFS
-- NFS service stopped
-- network route problem
-- server down
-- wrong IP address
-
-### Problem: Permission Denied While Writing
 
-Symptoms:
+The state `D` means that the program waits inside the kernel (see [Task States](https://github.com/djeada/Linux-Notes/blob/main/notes/task_state_analysis.md)). Ctrl+C ends a simple program like `cat`. But a program that wants to handle Ctrl+C itself, such as Python or `dd`, never gets to do it, because it is not running. Then only `kill -9` helps. Everything that touches the directory gets stuck in the same way, even `df` and `ls /mnt`. This is a frequent reason for a computer that seems half dead. If the server stays away for many minutes, the log of the kernel says `nfs: server server not responding, still trying`. In our three minutes without the server there was no message at all, so do not wait for one.
 
-```text
-touch: Permission denied
-```
-
-Check:
+With the option `soft` the client gives up after some attempts, and the program gets an error:
 
-```bash
-id
-ls -ln /mnt/nfs_shared
-ls -ln /opt/shared
-sudo exportfs -v
+```console
+$ pkill -9 cat
+bash:   859 Killed                  cat /mnt/shared/plan.txt > /dev/null 2>&1
+server$ sudo systemctl start nfs-server
+$ sudo umount /mnt/shared
+$ sudo mount -o soft,timeo=10,retrans=2 server:/srv/shared /mnt/shared
+server$ sudo systemctl stop nfs-server
+$ cat /mnt/shared/plan.txt
+cat: /mnt/shared/plan.txt: Input/output error
+server$ sudo systemctl start nfs-server
 ```
 
-Likely causes:
+That sounds better and is dangerous. Many programs do not check whether every write was successful, and then a file has a hole and nobody knows. Take `soft` only for directories from which you read.
 
-- UID/GID mismatch
-- directory permissions do not allow write
-- read-only export
-- root_squash
-- all_squash mapping
+If you stop the service on Debian 13 for a longer time, look at `top` afterwards. A helper called `nfsdcld` and the log kept nearly two processors busy in our tests until the server was started again. `sudo systemctl stop nfsdcld` ends it, and with the server it starts again.
 
-### Problem: Files Owned by nobody
+### Mounting at every start
 
-Symptoms:
+A line in `/etc/fstab` mounts the directory when the computer starts (more about this file in [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md)). But what if the server is switched off, or the laptop is in a train? Without precautions, the start waits for the server. These options avoid it:
 
-```text
--rw-r--r-- 1 nobody nobody file.txt
+```console
+$ sudo umount /mnt/shared
+$ echo 'server:/srv/shared /mnt/shared nfs _netdev,nofail,x-systemd.automount 0 0' | sudo tee -a /etc/fstab
+server:/srv/shared /mnt/shared nfs _netdev,nofail,x-systemd.automount 0 0
 ```
 
-or numeric:
+`_netdev` says that the network is needed first. `nofail` says that the start should go on if it does not work. And `x-systemd.automount` does not mount at the start at all, but at the moment when somebody enters the directory. We switch off the server and restart the client:
 
-```text
-4294967294
+```console
+server$ sudo systemctl stop nfs-server
+$ sudo reboot
+$ systemctl is-system-running --wait
+running
+$ systemctl list-units --type=automount --plain --no-legend | grep shared
+mnt-shared.automount              loaded active waiting mnt-shared.automount
+server$ sudo systemctl start nfs-server
+$ ls /mnt/shared
+diary.txt
+from-root.txt
+plan.txt
+$ findmnt -t nfs4 -no TARGET,SOURCE
+/mnt/shared server:/srv/shared
 ```
 
-Likely causes:
+The client started without trouble, although the server was away. The first `ls` mounted the directory. If you try a new line without a restart, run `sudo systemctl daemon-reload` and `sudo systemctl start mnt-shared.automount`. (The name of the unit is the path with a dash in place of each slash.)
 
-- NFSv4 id mapping problem
-- domain mismatch in idmapd.conf
-- unknown user on server
-- root_squash or all_squash behavior
+### Versions and the firewall
 
-Check:
-
-```bash
-cat /etc/idmapd.conf
-id username
-nfsidmap -l
-```
+NFS exists since the eighties, and two versions are in use.
 
-### Problem: Stale File Handle
+| | Version 3 | Version 4 |
+| --- | --- | --- |
+| ports | 2049, 111, and several that change | only TCP 2049 |
+| locks | separate services | built in |
+| the server remembers open files | no | yes |
+| Kerberos | possible | intended from the start |
 
-Symptoms:
+Version 2 is history, and a current server does not offer it any more. Version 3 consists of several services. A client asks `rpcbind` on port 111 where they are, and most of them take a random port:
 
-```text
-Stale file handle
+```console
+server$ rpcinfo -p | awk '$3 == "tcp" {print $5, $4}' | sort -u
+mountd 42261
+mountd 50575
+mountd 50767
+nfs 2049
+nfs_acl 2049
+nlockmgr 32825
+portmapper 111
+status 33199
+$ sudo showmount -e server
+Export list for server:
+/srv/shared 192.168.50.0/24
 ```
 
-Likely causes:
+`mountd`, `nlockmgr` (the locks) and `status` get other numbers at every start. `showmount -e` lists what a server shares. It asks `mountd`, one of the old services. If a firewall lets only port 2049 through, `showmount` hangs for two minutes and fails, and yet mounting works. Unless you have very old clients, switch version 3 off:
 
-- server-side directory replaced
-- export changed
-- file deleted while client held reference
-- server reboot or filesystem remount
-
-Fix:
-
-```bash
-cd /
-sudo umount /mnt/nfs_shared
-sudo mount /mnt/nfs_shared
+```console
+server$ printf '[nfsd]\nvers3=n\n' | sudo tee /etc/nfs.conf.d/only-v4.conf
+[nfsd]
+vers3=n
+server$ sudo systemctl restart nfs-server
+server$ sudo cat /proc/fs/nfsd/versions
+-3 +4 +4.1 +4.2
 ```
-
-### Problem: Boot Delays Because NFS Is Unavailable
-
-Symptoms:
 
-- boot waits for remote mount
-- emergency mode because mount failed
+Then one open port is enough. The old services still run, so let the firewall open only this one: `sudo ufw allow from 192.168.50.0/24 to any port 2049 proto tcp`, or with firewalld `sudo firewall-cmd --permanent --add-service=nfs` and `--reload`. For version 3 you would also need the services `mountd` and `rpc-bind`. See [Firewalls](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md).
 
-Fix fstab with:
+### Reading the errors
 
-- _netdev
-- nofail
-- x-systemd.automount
+| What you see | Usual cause |
+| --- | --- |
+| `access denied by server while mounting` | the client is not in `/etc/exports`, the path is wrong, or `exportfs -ra` was forgotten |
+| `mount` hangs and ends with a timeout | the service is stopped or a firewall drops the packets. Check with `nc -zvw 2 server 2049` |
+| `Permission denied` | the numbers of the users differ, or `root_squash`. Compare `ls -ln` on both sides |
+| `Read-only file system` | the server exports it with `ro` |
+| files belong to `nobody` | `root_squash` or `all_squash`, with Kerberos also `idmapd.conf` |
+| `Stale file handle` | the directory was replaced or is no longer exported |
+| `device is busy` with `umount` | somebody is in the directory. `sudo fuser -vm /mnt/shared` shows who |
 
-Example:
+The stale handle needs an explanation. The client does not remember files by name but by a *handle*, a kind of inode number from the server. Watch what happens when somebody on the server replaces the directory by a new one with the same name:
 
-```fstab
-192.168.1.100:/opt/shared /mnt/nfs_shared nfs4 defaults,_netdev,nofail,x-systemd.automount 0 0
+```console
+$ cd /mnt/shared
+server$ sudo mv /srv/shared /srv/old; sudo cp -a /srv/old /srv/shared; sudo exportfs -ra
+$ ls
+ls: cannot open directory '.': Stale file handle
+$ cd ~; sudo umount /mnt/shared
+$ ls /mnt/shared
+diary.txt
+from-root.txt
+plan.txt
 ```
 
-### NFS Troubleshooting Workflow
-
-When NFS fails, troubleshoot in layers.
-
-1. Is the server reachable?
-2. Is NFS service running?
-3. Is port 2049 reachable?
-4. Is the export listed?
-5. Is the client allowed by /etc/exports?
-6. Is the firewall open?
-7. Is the mount command correct?
-8. Are Unix permissions correct?
-9. Are UID/GID mappings correct?
-10. Are logs showing NFS errors?
-
-Useful commands:
-
-```bash
-ping SERVER
-nc -vz SERVER 2049
-systemctl status nfs-server
-sudo exportfs -v
-showmount -e SERVER
-mount | grep nfs
-findmnt /mnt/nfs_shared
-id
-ls -ln
-journalctl -u nfs-server -b
-dmesg -T | grep -i nfs
-```
-
-### Useful Command Summary
+The handle leads to the old directory, which is no longer exported. The name does not help, because the client never asks for it again. After unmounting, the automount from above fetched the new one. If `umount` refuses since programs are in the way, `sudo umount -l` takes the directory out of the tree at once and cleans up when they have finished.
 
-Server setup:
+On Red Hat's family, there is one more suspect. SELinux forbids some services to use NFS, for example a web server that shows files from there. `sudo setsebool -P httpd_use_nfs on` allows it, see [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md).
 
-```bash
-sudo dnf install nfs-utils
-sudo mkdir -p /opt/shared
-sudo vi /etc/exports
-sudo exportfs -r
-sudo exportfs -v
-sudo systemctl enable --now nfs-server
-```
+Is NFS the right tool at all? For Linux computers in one building, it is simple and fast. If Windows computers take part, Samba is the better choice. To fetch a few files from a distant server, [`scp`](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md) or `sshfs` need no setup and are encrypted. And a shared directory is not a backup. A file deleted by one is deleted for all.
 
-Client setup:
+### Exercises
 
-```bash
-sudo dnf install nfs-utils
-sudo mkdir -p /mnt/nfs_shared
-sudo mount -t nfs4 SERVER:/opt/shared /mnt/nfs_shared
-findmnt /mnt/nfs_shared
-```
+**1.** Delete a file that is still open: `exec 3< /mnt/shared/plan.txt; rm /mnt/shared/plan.txt; ls -A /mnt/shared`. What do you find in the place of the file, and why? What happens after `exec 3<&-`?
 
-Firewall:
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo firewall-cmd --permanent --add-service=nfs
-sudo firewall-cmd --permanent --add-service=mountd
-sudo firewall-cmd --permanent --add-service=rpc-bind
-sudo firewall-cmd --reload
-```
+A file with a name like `.nfs0000000000021c5400000001`. On a local disk, an open file goes on living without a name. But another computer has the disk here, and the server would really delete the content. So the client only renames the file and deletes it when the last program closes it. If you find old files of this kind, the client crashed before it could clean up, and you may delete them. If they are still in use, they come back under a new name.
 
-NFS inspection:
-
-```bash
-sudo exportfs -v
-showmount -e SERVER
-nfsstat -s
-nfsstat -c
-nfsiostat 1
-mount | grep nfs
-```
+</details>
 
-Persistent mount:
+**2.** A colleague's program unpacks an archive with 5000 small files into an NFS directory over a VPN with a round trip of 20 ms. How long do you expect it to take? She suggests buying a line with twice the speed. What do you tell her?
 
-```fstab
-SERVER:/opt/shared /mnt/nfs_shared nfs4 defaults,_netdev,nofail,x-systemd.automount 0 0
-```
+<details>
+<summary>Answer</summary>
 
-Unmount:
+About 5000 · 4 · 0.02 s = 400 seconds, nearly seven minutes. The line has nothing to do for most of this time, so a faster one would change nothing. She should copy the archive as one file and unpack it on the server over SSH. Then only one large file has to cross the VPN.
 
-```bash
-sudo umount /mnt/nfs_shared
-```
+</details>
 
-Force investigation if busy:
+**3.** The export has the options `rw,all_squash,anonuid=1000,anongid=1000`. Who owns the files that Eva (1001) and root create on the client? What is such an export good for?
 
-```bash
-sudo lsof +f -- /mnt/nfs_shared
-sudo fuser -vm /mnt/nfs_shared
-```
+<details>
+<summary>Answer</summary>
 
-### Safe Lab Cleanup
+All of them belong to the user 1000 of the server. It makes a shared box into which everybody can put something and in which everybody can change everything, without any agreement about numbers. In return, you no longer know who did what, and nobody has private files.
 
-On the client:
+</details>
 
-```bash
-cd /
-sudo umount /mnt/nfs_shared 2>/dev/null
-sudo rmdir /mnt/nfs_shared 2>/dev/null
-```
+**4.** Ben is a member of the group `project` on the client, and a directory on the server belongs to this group with the permissions `drwxrws---`. The group has the same number on both machines, and still Ben gets "Permission denied". On the server, `id ben` does not show the group. Look into `/etc/nfs.conf` on a Debian server and explain.
 
-Remove fstab test entry if added:
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo vi /etc/fstab
-sudo systemctl daemon-reload
-```
+There is `manage-gids=y` in the section `[mountd]`. A request of the simple kind has room for only 16 groups. To get around this limit, the server ignores the list of groups in the request and looks up which groups the user has *on the server*. So Ben must be a member there. If the users come from LDAP, this is right by itself.
 
-On the server, remove export line from `/etc/exports`, then:
+</details>
 
-```bash
-sudo exportfs -r
-sudo exportfs -v
-```
+**5.** A web server delivers its pages from an NFS directory. The NFS server is down for ten minutes. How does the web server behave with `hard`, and how with `soft`? Which one would you take?
 
-Optionally remove test directory:
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo rm -rf /opt/shared
-```
+With `hard`, every process that wants to read a page waits. Soon all of them are waiting, and then the web server does not answer at all, not even for pages that do not need NFS. After ten minutes it goes on. With `soft`, the visitors get an error page for ten minutes, and the web server stays alive. For reading, `soft` (or `softerr`, which reports a clearer error) with `ro` is defensible here. Better still is a copy of the pages on the local disk, so that the web server does not depend on a second machine.
 
-### Challenges
-
-1. Set up an NFS server that exports `/opt/shared` to one trusted client IP.
-2. Mount the export from a client at `/mnt/nfs_shared` and verify it with `findmnt`.
-3. Add a file on the server and confirm it appears on the client.
-4. Create a file on the client and confirm it appears on the server.
-5. Change the export from `rw` to `ro`, reload exports, remount on the client, and explain the write failure.
-6. Simulate an incorrect client subnet in `/etc/exports` and diagnose the resulting `access denied by server` error.
-7. Block NFS with the firewall and confirm that the client cannot connect to port 2049.
-8. Compare UID and GID values for the same user on client and server. Explain how mismatches affect NFS permissions.
-9. Demonstrate root squashing by trying to write as root from the client and inspecting ownership on the server.
-10. Add an NFS mount to `/etc/fstab` using `_netdev,nofail,x-systemd.automount`, then test it with `mount -a`.
-11. Use `nfsstat` or `nfsiostat` to observe NFS activity during a file copy.
-12. Write a troubleshooting report for one NFS failure. Include symptom, command used, output, interpretation, and fix.
+</details>

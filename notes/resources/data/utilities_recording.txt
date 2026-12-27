@@ -1,0 +1,7 @@
+script|5203
+asciinema|5794
+mp4, crf 35|115887
+mp4, crf 23|192725
+GIF|1149678
+without loss|587446
+seconds|0

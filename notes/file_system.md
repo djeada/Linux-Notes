@@ -1,916 +1,443 @@
 ## Files and Filesystems
 
-In Unix, files and filesystems are important components of the operating system's structure. A file is a collection of data stored on disk, which can include anything from text documents and images to executable programs. Files are organized within directories in a hierarchical structure, allowing for efficient data management and retrieval.
+Three files, three commands, and everything looks the same:
 
-A filesystem, on the other hand, is a method and data structure that the operating system uses to manage files on a disk or partition. It provides a way to store, retrieve, and organize files, supporting features like file permissions, links, and metadata. Common Unix filesystems include `ext4`, `XFS`, and `Btrfs`, each offering different capabilities and optimizations.
-
-### Types of Files in a UNIX Filesystem
-
-Unix and Unix-like systems, including Linux, organize files in a hierarchical structure called a filesystem. Files can be classified based on their purpose, storage method, and visibility.
-
-#### Classification Based on Purpose
-
-1. **Ordinary files** are the most common type, containing text, data, or program code. They cannot contain other files or directories.
-2. **Directory files** function as folders to organize other files, with the root directory (`/`) being the top-level directory of the entire filesystem. Users' files are usually stored in their respective home directories, such as `/home/adam/`.
-3. **Device files** represent hardware devices as if they were files. Block-oriented devices, like hard drives, transfer data in large blocks, whereas character-oriented devices, such as keyboards or modems, handle data one byte at a time.
-4. **Link files** serve as references to other files. Hard links are additional names for the same file (the same inode) and behave identically, while soft links (or symbolic links) act as indirect pointers to a file or directory, similar to shortcuts in Windows.
-
-The `file` command in Linux is a powerful tool that helps identify and classify these file types by analyzing their content and structure. Below are insights on how the `file` command interprets and reports on these various classifications:
-
-| **Classification**  | **file Command Example**                   | **file Command Output Example**                                                   | **Explanation**                                                                 |
-|---------------------|--------------------------------------------|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| **Text Files**      | `file document.txt`                        | `document.txt: ASCII text`                                                        | The `file` command detects text encoding (e.g., ASCII, UTF-8) or identifies binary format for executables. |
-| **Binary Files**    | `file program`                             | `program: ELF 64-bit LSB executable, x86-64, dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2` | Provides detailed information about binary files, including architecture and format. |
-| **Directory Files** | `file /home/user`                          | `/home/user: directory`                                                           | Identified as a "directory". Contains pointers to other files and directories. |
-| **Block Devices**   | `file /dev/sda`                            | `/dev/sda: block special`                                                         | The `file` command distinguishes between block devices (e.g., "block special") and character devices (e.g., "character special"). |
-| **Character Devices** | `file /dev/tty`                          | `/dev/tty: character special`                                                     | Useful for identifying the type of device a file represents. |
-| **Symbolic Links**  | `file /usr/bin/python`                     | `/usr/bin/python: symbolic link to /usr/bin/python3.8`                            | Symbolic links are reported with their target file or directory. |
-| **Hard Links**      | `file hardlinkfile`                        | (Output identical to the original file)                                           | Hard links are identical to the original file in the `file` command output. |
-
-#### Classification Based on Storage
-
-1. **Regular files** contain text, data, or program code and are stored directly in the file system.
-2. **Virtual files** provide an interface to other programs or the kernel. They do not contain traditional data but rather information about processes and system parameters, typically found in directories like `/proc` and `/sys`.
-3. **Remote files** are stored on a remote Network File System (NFS) server. They can be accessed and manipulated as if they were stored locally.
-
-The table below provides the most effective commands for identifying each type of file based on their specific attributes and locations:
-
-| **Classification**  | **Command Example**                       | **Command Output Example**                                                                 | **Explanation**                                                                 |
-|---------------------|-------------------------------------------|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| **Regular Files**   | `file document.txt`                       | `document.txt: ASCII text`                                                                 | The `file` command detects the type of content in regular files, such as text, binary, or executable.              |
-| **Virtual Files**   | `stat /proc/cpuinfo`                      | `File: /proc/cpuinfo\nSize: 0\tBlocks: 0\tIO Block: 4096   regular file\nDevice: 0,5\tInode: 4026532255` | The `stat` command shows a typical file size of 0, located in `/proc` or `/sys`, indicating it's a virtual file. |
-| **Remote Files**    | `df -T /mnt/nfs/remote_file`              | `Filesystem     Type 1K-blocks     Used Available Use% Mounted on\nnfsserver:/export  nfs    1024000   102400    924000   10% /mnt/nfs` | The `df -T` command displays the filesystem type as `nfs`, identifying it as a remote file on an NFS server.  |
-
-#### Classification Based on Visibility
-
-1. **Visible files** are displayed when you list the contents of a directory using commands like `ls`.
-2. **Hidden files** are not displayed in a standard directory listing. They start with a period (`.`) and typically store configuration data or system files. They can be revealed using the `ls -a` command.
-
-> Filenames are case-sensitive. This means the operating system treats "Test," "TEST," and "test" as different files. Also, most file types in Linux are determined by file content and not by the file extension, unlike systems like Windows.
-
-#### Special Directory Names 
-
-In a filesystem, certain directory names have special meanings that simplify navigation and file management:
-
-1. The `./` notation refers to the current directory, meaning the directory where you are presently located. It is commonly used when executing a script or a program located in the current directory. For instance, if you have a script named `script.sh` in the current directory, you can run it using `./script.sh`. This tells the system to look for `script.sh` in the current directory.
-2. The `../` notation refers to the parent directory, which is the directory one level up from the current directory in the filesystem hierarchy. It is useful for navigating upwards in the directory structure. For example, if you are in `/home/user/Documents` and you use `cd ../`, you will move up to `/home/user`.
-3. The `~/` notation is a shorthand for the current user's home directory. The home directory is a personal space allocated to a user where personal files and settings are stored. For example, `~/Documents` would refer to the `Documents` directory within the home directory of the current user. This is especially useful for referencing files and directories in a user's home space without needing to specify the full path.
-
-### Blocks, Superblocks & Pages
-
-Blocks, pages, and the superblock are concepts in storage and memory management. A **block** is the smallest unit of data on disk used by file systems, while a **page** is the smallest unit of memory used in RAM by the operating system. The **superblock** holds metadata about the file system, such as its size and structure. While blocks manage how files are stored, pages manage how memory is accessed, and the superblock helps the system organize everything.
-
-#### Block — the Filesystem Allocation Unit
-
-The ext4 layout below is one concrete example, not the on-disk design of every filesystem. A filesystem block, a device sector, and a virtual-memory page are different units. A 4 KiB filesystem block is not automatically an atomic hardware write: crash guarantees also depend on the device and storage stack.
-
-```
-Entire Disk (logical view divided into 4 KiB blocks)
-┌────────────────────────────────────────────────────────────────────────┐
-│ Block 0 │ Block 1 │ … │ Block 41 │ Block 42 │ Block 43 │ … │ Block N-1 │
-└────────────────────────────────────────────────────────────────────────┘
-                   ↑
-                   │
-            Single 4 KiB Block
-Offset 0     ┌───────────────────────────────────┐  Offset 4095
-             │          DISK BLOCK #42           │
-             └───────────────────────────────────┘
+```console
+$ cat /etc/hostname
+lab
+$ cat /proc/uptime
+6.67 7.74
+$ echo "a thought" > /tmp/draft.txt
 ```
 
-* **Fixed size** chosen at `mkfs` (e.g. ext4 default = 4 KiB).
-* All filesystem metadata/data (bitmaps, inodes, journals) is laid out in whole blocks.
-* The block device layer (`bio`) can aggregate multiple blocks into one I/O.
+But the first file lies on a disk. The second is on no disk at all: the kernel calculates its content, the seconds since the start of the computer, at the moment you ask. The third was only written to memory and will be gone after a reboot.
 
-#### Superblock → Group Descriptor Table → Block Groups
+This is the central idea of files in Linux. There is one tree of names, which begins at `/`, and different *filesystems* provide its branches. A filesystem is the piece of software that answers questions such as "what is in this directory?" and "give me the first 4096 bytes of that file". How it finds the answer is its own business.
 
-```
-Filesystem Layout (ext4, 4 KiB blocks)
-Byte 0         Byte 1024              Block 1
-┌──────────────┬──────────────────────┬──────────────────────────┐
-│ Boot area /  │ Primary Superblock   │ Group Descriptor Table   │
-│ padding      │ (1024 bytes, block 0)│ (blocks 1…GDT size)      │
-└──────────────┴──────────────────────┴──────────────────────────┘
-                                  │
-                                  ▼
-              ┌───────────────────────────────────────────┐
-              │ GDT Entry #2 (for Block Group #2)         │
-              │  • start_block = 17,000                   │
-              │  • free_blocks, free_inodes, flags…       │
-              └───────────────────────────────────────────┘
+![Five paths go through the same kernel interface to different filesystems, which take the bytes from disks, from memory or from the kernel](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/fs_tree.svg)
+
+The layer in the middle is called *VFS*, the virtual filesystem. A program calls `open` and `read`, and VFS passes the call on to the filesystem that is responsible for this part of the tree. `df -T` shows which one that is:
+
+```console
+$ df -hT /etc/hostname /tmp/draft.txt /boot/efi /proc/uptime
+Filesystem     Type   Size  Used Avail Use% Mounted on
+/dev/vda1      ext4    20G  1.3G   18G   7% /
+tmpfs          tmpfs  484M   12K  484M   1% /tmp
+/dev/vda15     vfat   124M  8.9M  115M   8% /boot/efi
+proc           proc      0     0     0    - /proc
 ```
 
-* **Superblock** (at byte offset 1024, inside block 0 when blocks are 4 KiB; backups sit in later block groups, e.g. block 32768) holds global FS metadata plus a pointer (offset) to the start of the Group Descriptor Table (GDT).
-* **GDT** is an array of one descriptor per block group; each descriptor records where that group begins, how many free blocks/inodes remain, etc.
-* When the kernel needs to read a block group’s metadata, it indexes into the GDT to find its on-disk location.
+In the first half of this note we walk through the tree. In the second half we look under it, at how a filesystem turns a disk into files, and what it does when the power fails.
 
-#### Block Group Layout (≈128 MiB @ 4 KiB blocks)
+### Where things are
 
-```
-Descriptor #2
-    ↓
-Block Group #2 Start
-┌───────────────────────────────────────────────────────────────────┐
-│ Block Bitmap    [1 block]                                         │
-├───────────────────────────────────────────────────────────────────┤
-│ Inode Bitmap    [1 block]                                         │
-├───────────────────────────────────────────────────────────────────┤
-│ Inode Table     [ (InodesPerGroup×InodeSize)/BlockSize blocks ]   │
-├───────────────────────────────────────────────────────────────────┤
-│ Data Blocks     [remaining blocks: actual file data]              │
-└───────────────────────────────────────────────────────────────────┘
-                         ↑
-                         │
-                    Block #42  ← lives here, inside this group’s Data Blocks
-```
+Almost all distributions put the same things in the same places. The convention is written down in the Filesystem Hierarchy Standard, and `man file-hierarchy` describes what is usual today.
 
-* **Inode & Block Bitmaps**: track which inodes/blocks are free or in use.
-* **Inode Table**: fixed number of inodes allocated per group.
-* **Data Blocks**: the lion’s share of the group, holding file contents and directory structures.
-* When you ask to read or write block 42, the filesystem:
-    1. Looks up block group via `42 / blocks_per_group` → group index.
-    2. Indexes into the GDT to get that group’s starting block.
-    3. Computes the offset within the group to reach block 42.
+| Directory | What you find there |
+| --- | --- |
+| `/etc` | the configuration of this computer, as text files |
+| `/usr` | programs, libraries and documentation. It belongs to the package manager |
+| `/usr/local` | what you install yourself, for example scripts in `/usr/local/bin` |
+| `/opt` | large packages from other vendors, each in a directory of its own |
+| `/var` | data that programs write while they run: logs in `/var/log`, caches, mail, databases |
+| `/home`, `/root` | the personal files of the users, and those of the administrator |
+| `/srv` | data that this computer serves to others |
+| `/tmp`, `/var/tmp` | temporary files of everybody |
+| `/boot` | the kernel and the files of the boot loader |
+| `/dev` | devices, such as the disk `/dev/vda` |
+| `/proc`, `/sys` | windows into the kernel: processes, settings, hardware |
+| `/run` | the state of running services since the start: sockets, process numbers |
+| `/mnt`, `/media` | places to attach other disks, by hand or automatically |
 
-#### Inode & Extent Trees
+The reason behind most of it is that different people own the parts. An update may replace everything in `/usr`, so a script that you put in `/usr/bin` can be overwritten or lead to a conflict. It is safe in `/usr/local/bin`, which no package touches. An update must not simply replace `/etc`, because it holds your decisions. And if you want to know what to save from a server before you install it anew, `/etc`, `/home`, `/srv` and parts of `/var` are the answer, while `/usr` comes back by itself.
 
-Every file is represented by an inode, which points to extents—contiguous block runs—that efficiently map file data on disk.
+Older texts explain that `/bin` and `/sbin` contain the few programs needed to start and repair the system, and `/usr/bin` all the others. This separation has been given up. The old names are links now:
 
-```
-                    INODE #132 (regular file)
-┌──────────────────────────────────────────────────────────────┐
-│ mode, uid, size, mtime, …  |  EXTENT ROOT → depth = 1        │
-└──────────────────────────────────────────────────────────────┘
-                               │
-                 ┌─────────────┴─────────────┐
-                 ▼                           ▼
-        EXTENT (logical 0-255)       EXTENT (logical 256-511)
-     ┌───────────────────────┐     ┌───────────────────────┐
-     │ start = 8200, len=256 │ ... │ start = 8456, len=256 │
-     └───────────────────────┘     └───────────────────────┘
+```console
+$ ls -ld /bin /sbin /lib
+lrwxrwxrwx 1 root root 7 Nov  8 20:20 /bin -> usr/bin
+lrwxrwxrwx 1 root root 7 Nov  8 20:20 /lib -> usr/lib
+lrwxrwxrwx 1 root root 8 Nov  8 20:20 /sbin -> usr/sbin
 ```
 
-* 1 inode ↔ 1 file/dir.
-* Extents record **contiguous** physical block runs ⇒ bitmap compression, faster I/O submit, no indirect block b-tree lookup for large files.
-* Up to 4 extents fit in the inode; additional extents use index blocks. Tree depth alone does not set the maximum file size: ext4's extent format uses 32-bit logical block numbers, giving a 16 TiB file limit with 4 KiB blocks. Larger filesystem-volume limits are a separate question.
+The two temporary directories differ in how long they keep things. `/var/tmp` survives a reboot. `/tmp` need not. On Debian 13 and Fedora it is a `tmpfs`, a filesystem in memory. In the Red Hat family and on older Debian systems it is a directory on the disk. If a program writes gigabytes to `/tmp`, this difference decides whether it fills the memory or the disk. Debian 13 and AlmaLinux 10 also have a daily job that deletes what has not been used for 10 days in `/tmp` and for 30 days in `/var/tmp`. Never leave anything there that you still need.
 
-#### Directory Entries (dentry blocks)
+`/proc`, `/sys` and `/run` have nothing on a disk. A program such as `ps` or `free` is little more than a reader of `/proc`:
 
-Directories are special files containing entries that map names to inode numbers. ext4 accelerates lookups with a hash-tree index for large directories.
-
-```
-DIR DATA BLOCK
-┌── inode=2048 │ "config" │ rec_len  │ file_type ──┐
-│   ...        │ "lib"    │          │             │
-└── inode=2050 │ "logs"   │          │ END …       ┘
+```console
+$ stat -c '%n: %s bytes, %F' /proc/cpuinfo
+/proc/cpuinfo: 0 bytes, regular empty file
 ```
 
-* Directory contents encode names, inode numbers, and entry metadata, but applications should use directory APIs such as `readdir()` and system calls such as `mkdir()`/`unlink()`. Linux does not let applications edit directory data with ordinary `write()` calls.
-* `htree` index (ext4 dir\_index) upgrades large dirs to O(log n) lookup.
+Zero bytes, and yet there is text in it. The kernel writes the text only when somebody reads, so it cannot tell the length before.
 
-#### Journal (Ordered Mode)
+### Kinds of files
 
-The journal provides write-ahead logging for metadata (and optionally data) to ensure filesystem consistency across crashes.
+"Everything is a file" means that many things can be opened, read and written by name. The first letter of `ls -l` tells you what you have in front of you:
 
-```
-RESERVED JOURNAL AREA
-┌────────────────────────────────────────────────────┐
-│  Descriptor → [block #42, block #99, …]            │
-│  Data payloads (shadow copies)                     │
-│  Commit block (checksum + tid)                     │
-└────────────────────────────────────────────────────┘
-```
-
-* Write-ahead log capturing **metadata** (and optionally data) before main-area overwrite.
-* Ext3/4 default **ordered** mode: data blocks reach media before the metadata that references them is committed → after a crash, files do not point at blocks holding stale data.
-* Replayed by `jbd2` on mount after unclean shutdown.
-
-#### End-to-End Walk-Through
-
-Here’s a high-level sequence tracing a read from the superblock through the block group into actual file data.
-
-```
-[ Superblock ] → [ Group #0 bitmaps ] → [ Inode #132 ] → [ Extent 8200..8455 ] → [ File Data ]
+```console
+$ ls -ld /etc/hostname /etc /bin /dev/vda /dev/tty /run/systemd/notify /run/initctl
+lrwxrwxrwx  1 root root      7 Nov  8 20:20 /bin -> usr/bin
+crw-rw-rw-  1 root tty    5, 0 Dec 28 09:00 /dev/tty
+brw-rw----  1 root disk 254, 0 Dec 28 09:00 /dev/vda
+drwxr-xr-x 67 root root   4096 Dec 27 13:40 /etc
+-rw-r--r--  1 root root      4 Dec 27 13:24 /etc/hostname
+prw-------  1 root root      0 Dec 28 09:00 /run/initctl
+srwxrwxrwx  1 root root      0 Dec 28 09:00 /run/systemd/notify
 ```
 
-#### From Disk Blocks → RAM Pages (Unified Page Cache)
+| Letter | Kind |
+| --- | --- |
+| `-` | a regular file. For the kernel its content is just bytes |
+| `d` | a directory, a list of names |
+| `l` | a symbolic link, a pointer to another path |
+| `b` | a block device. It is read in blocks at any position, like a disk |
+| `c` | a character device. It delivers a stream of bytes, like a terminal or a keyboard |
+| `s` | a socket, through which programs talk in both directions |
+| `p` | a named pipe, one program writes and another reads |
 
-Once blocks are read from disk, they enter the unified page cache, serving both file I/O and memory mappings seamlessly.
+Hard links do not appear here, because they are ordinary names. See [Inodes and Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md). Devices are the subject of [Hardware](https://github.com/djeada/Linux-Notes/blob/main/notes/hardware.md).
 
-```
-+----------------------------------+
-|  FILE -> mapping (address_space) |
-+----------------------------------+
-	        │
-read(2)/mmap    │        writeback
-	        ▼
-RAM phys addr 0x3f7e_0000
-┌──────────────────────────────┐ 4 KiB PAGE
-│  page->mapping  -> inode132  │───┐  state: Clean / Dirty
-│  index = 2 (→ block #8202)   │   │
-└──────────────────────────────┘   │
-		                   │ DMA/PIO
-                       ┌───────────┴───────────────────┐
-	               │        DISK BLOCK #8202       │
-	               └───────────────────────────────┘
-```
+What is *inside* a regular file, only its content can tell. The ending of the name is a hint for people and for desktop programs, and the system ignores it. The command `file` looks at the first bytes:
 
-* **Fault-on-first-touch**: VFS sees a cache miss, allocates a free page, submits `bio` to read the 4 KiB block.
-* Subsequent I/O hits the in-RAM page; mmap’d code/data benefit identically — the cache is unified across read(), mmap(), readdir, etc.
-* Indexing: `page->index` is the file offset in page units (equal to the logical block number when blocks are 4 KiB), which allows constant-time lookup in radix-tree/xarray.
-
-#### Dirty Pages → Write-back Pipeline
-
-Modifications to pages become "dirty" and are eventually written back to disk in optimized batches by the kernel’s write-back machinery.
-
-```
-USER SPACE write(2) / memcpy to mmap
-            │                     flusher thread / sync(2)
-            ▼                                   │
-   page->flags |= DIRTY                         │
-            │                                   ▼
- ┌──────────┴────────────────┐       bio / blk-mq layer
- │  ext4_writepages() merges │  ─────────────────────────►  Media
- └───────────────────────────┘
+```console
+$ cp /usr/bin/ls photo.jpg
+$ file photo.jpg | cut -d, -f1-2
+photo.jpg: ELF 64-bit LSB pie executable, x86-64
+$ ./photo.jpg /srv
+safe
+shop
 ```
 
-* Dirty clustering (`writepages()`): adjacent dirty pages coalesced into single bio up to the device `queue_max_hw_sectors`.
-* Per-device (**bdi**) flusher workers, which replaced `pdflush` in Linux 2.6.32, start background writeback when dirty data exceeds `vm.dirty_background_ratio` or is older than `vm.dirty_expire_centisecs`; at `vm.dirty_ratio` writing processes are throttled.
-* `sync`, `fsync`, `O_SYNC`, and journal commit barriers guarantee persistence semantics demanded by databases and userspace logs.
+Two more things surprise people who come from other systems. Upper and lower case are different, so `Test` and `test` are two files. A name can have up to 255 bytes and contain every character except `/`. And a name that begins with a dot is *hidden*, which only means that `ls` leaves it out unless you add `-a`. Programs keep their settings in such files in your home directory. It is a convention against clutter and protects nothing.
 
-### Directory Hierarchy 
+### From a disk to files
 
-Linux follows the **Filesystem Hierarchy Standard (FHS)**: everything, including devices and running processes, lives somewhere under a single root directory `/`. This predictability lets administrators and software know exactly where to look for binaries, configuration files, logs, and users’ data.
+Now we go below the tree. A disk knows nothing of names. It is a long row of numbered blocks, and the only things it can do are "read block 65536" and "write block 65536". Everything else is bookkeeping, and `mkfs` ("make filesystem") writes the empty books. Here is a new disk of 1 GB:
 
-```
-/
-├── bin/          → Core user commands (ls, cp)
-├── boot/         → Kernel, initramfs, bootloader
-├── dev/          → Device nodes (sda, tty0, random)
-├── etc/          → System-wide configuration
-│   ├── network/  → Networking configs
-│   └── ssh/      → OpenSSH server & client settings
-├── home/
-│   └── <user>/   → Personal files & dotfiles
-│       ├── Desktop/  ─┐
-│       ├── Documents/ ├─ XDG-defined user dirs
-│       └── …          ┘
-├── lib/          → Shared libs for /bin & /sbin
-├── media/        → Auto-mount points (USB, DVD)
-├── mnt/          → Temporary/manual mounts
-├── opt/          → Optional add-on software
-├── proc/         → Kernel & process pseudo-FS
-├── root/         → Superuser’s home (not “/”!)
-├── run/          → Volatile runtime data (PID files)
-├── sbin/         → Core system binaries (fsck, ip)
-├── srv/          → Data served by daemons (HTTP, FTP)
-├── sys/          → Kernel objects (sysfs pseudo-FS)
-├── tmp/          → World-writable temp space, cleared on reboot
-├── usr/
-│   ├── bin/      → Non-essential user programs
-│   ├── lib/      → Libraries for /usr/bin
-│   ├── sbin/     → System binaries not needed for early boot
-│   └── local/    → Admin-installed software (keeps pkg-mgr clean)
-└── var/
-    ├── cache/    → Application caches (dnf, apt)
-    ├── log/      → System & service logs
-    ├── mail/     → Local mail spools
-    └── tmp/      → Persistent temp data between reboots
+```console
+$ sudo mkfs.ext4 -L shop /dev/vdb
+mke2fs 1.47.2 (1-Jan-2025)
+...
+Creating filesystem with 262144 4k blocks and 65536 inodes
+Filesystem UUID: 73a415f8-a3e1-466f-aa71-14ed2af48ec3
+Superblock backups stored on blocks:
+        32768, 98304, 163840, 229376
+
+...
+Creating journal (8192 blocks): done
+...
+$ sudo mount /dev/vdb /srv/shop
+$ sudo chown ada: /srv/shop
+$ cd /srv/shop
 ```
 
-Quick-Reference Table:
+Be careful with the name of the device. `mkfs` starts new books, and whatever the old ones listed is lost.
 
-| Directory               | Typical Contents                                               | Why It Matters                                                                                               |
-| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `/`                     | The root of everything                                         | Removing this directory—or mounting the wrong thing over it—renders the OS unusable.                         |
-| `/bin`, `/sbin`         | Crucial commands and their companions (shell, cp, mount, fsck) | Must be available **early in boot** and in **single-user/emergency** mode.                                   |
-| `/usr/{bin, sbin, lib}` | The bulk of user-space packages                                | Can be mounted read-only or even on a separate partition; not needed until the kernel hands control to init. |
-| `/lib`                  | Loader (`ld-linux`) and libc-style libraries                   | Without it, nothing in `/bin` or `/sbin` executes.                                                           |
-| `/etc`                  | Human-readable config files                                    | Convention: one file per service (e.g., `ssh/sshd_config`). Avoid binaries or large data here.               |
-| `/var`                  | Changing data: logs, queues, databases                         | Grows over time—monitor disk usage here first.                                                               |
-| `/home`                 | Users’ personal space                                          | Keep on its own partition to let OS upgrades/re-installs leave user data untouched.                          |
-| `/proc`, `/sys`, `/run` | Kernel-generated pseudo filesystems                            | Expose live system state; no actual data on disk.                                                            |
-| `/opt`, `/usr/local`    | Third-party or locally built apps                              | Keeps them separate from distro-managed packages—ideal for self-compiled software.                           |
-| `/media`, `/mnt`        | Mount points                                                   | `/media` is auto-managed by udev/udisks; `/mnt` is for you to mount test filesystems quickly.                |
-| `/root`                 | The *root* user’s home                                         | Allows root to function in rescue mode when `/home` might not be available.                                  |
-| `/boot`                 | Kernel(s), GRUB, EFI stubs                                     | Often on its own small, unencrypted partition so the firmware can read it.                                   |
+The numbers in this output can be checked with a pencil. (We count as the tools do, 1 kB is 1024 bytes.) A block has 4 kB, eight of the sectors of 512 bytes in which the disk itself counts. So 1 GB has $2^{30}/2^{12} = 262{,}144$ of them. To remember which blocks are free, ext4 needs one bit for each. It cuts the disk into *block groups* and gives each group exactly one block for these bits. One block has $4096 \cdot 8 = 32{,}768$ bits, so a group has 32,768 blocks, which is 128 MB, and our disk has 8 groups.
 
-* Placing `/home`, `/var`, and `/usr` on separate partitions can improve security and recovery options.
-* Directories like `/proc`, `/sys`, and `/run` change dynamically—*never* store persistent files there.
-* `/tmp` is world-writable (+t sticky bit) and routinely wiped at boot; use `/var/tmp` if you need temp files that survive reboots.
-* Don’t scatter personal scripts in `/usr/bin`; instead use `/usr/local/bin` or add a custom directory (e.g., `~/bin`) to your `$PATH`.
-* Most mainstream distros adhere closely to the FHS, but container images and embedded systems may simplify or rearrange parts of the hierarchy.
+![Map of the disk with eight rows of 128 MB: inode tables at the start, the journal in group 4, a large file in groups 2 to 4, and copies of the superblock in groups 1, 3, 5 and 7](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/fs_layout.svg)
 
-### File System Types
+This is the real position of everything on such a disk after we stored a file of 300 MB. The *superblock* at the beginning describes the filesystem as a whole: its size, its block size, its features. Without it, nothing else can be found, so there are copies in the groups 1, 3, 5 and 7. The inodes, 65,536 of them with 256 bytes each, take 16 MB. The orange part is the journal, to which we will come soon. Together with a few smaller tables, the bookkeeping takes 51 MB, 5% of the disk. Another 5% are kept free for root, see [Disk Usage](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_usage.md).
 
-A file system is a method of organizing, storing, and retrieving data on a storage device, like a hard drive, SSD, or USB drive. It manages the available space on the device, keeping track of which sectors belong to which files and directories.
+Now we store a file and ask where it went:
 
-Several types of file systems can be used on Linux systems, each designed with specific use-cases and features:
-
-- The **ext2** (Second Extended Filesystem) is among the first file systems crafted specifically for Linux, and while it is **efficient**, it lacks advanced features like journaling or encryption.
-- An improved version of ext2, **ext3** (Third Extended Filesystem), includes support for **journaling**, which helps protect against data loss by maintaining a log of changes that are yet to be committed to the file system.
-- A widely used default on Linux distributions, **ext4** (Fourth Extended Filesystem) supports larger file sizes and filesystems, delayed allocation, and journal checksumming. Defaults vary by distribution; Linux does not prescribe one default filesystem.
-- Originally developed by IBM, the **JFS** (Journaled File System) is optimized to **handle** large file systems efficiently and includes journaling capabilities.
-- The **NFS** (Network File System) is not a traditional file system but rather a protocol that allows a system to **access** files over a network as though they were on its local hard drive.
-- Serving as a software layer in the kernel, the **VFS** (Virtual File System) provides a common **interface** to various file systems, enabling the operating system to uniformly access and manage different types of file systems.
-- The **FAT** (File Allocation Table) system is simple and widely used, particularly on removable storage devices, making it a **suitable** choice for interoperability across various operating systems.
-- A standard for Windows NT and its later versions, **NTFS** (New Technology File System) can be **accessed** on Linux but is not native, which may result in a lack of full functionality.
-- **ReiserFS** (Reiser File System) is a historical journaled filesystem known for handling many small files. Keep it in mind when reading older systems documentation; modern installations should use a maintained filesystem supported by their distribution.
-- The **Btrfs** (B-tree File System) is a copy-on-write (CoW) file system for Linux, designed to provide **advanced** features focused on fault tolerance, repair, and simplified administration, with capabilities like snapshots, subvolumes, and built-in RAID.
-- Developed by Silicon Graphics, Inc., **XFS** is a high-performance, **journaling** file system that excels at parallel I/O, making it particularly effective for applications involving large files that require high-performance I/O operations.
-
-| Category                     | ext2                       | ext3                        | ext4                        | JFS                        | NFS                        | VFS                        | FAT                        | NTFS                       | ReiserFS                   | Btrfs                      | XFS                        |
-|------------------------------|----------------------------|-----------------------------|-----------------------------|----------------------------|----------------------------|----------------------------|----------------------------|----------------------------|----------------------------|----------------------------|----------------------------|
-| **Design Purpose**           | Simple Linux file system   | Improved ext2 with journaling | General-purpose Linux filesystem | Large file systems         | Network file access        | Common interface for FS    | Removable storage          | Windows file system        | Small files, servers       | Advanced Linux features    | High-performance, large files |
-| **Journaling**               | No                         | Yes                         | Yes                         | Yes                        | N/A (protocol)             | N/A                        | No                         | Yes                        | Yes                        | CoW transactions (not a traditional journal) | Yes                        |
-| **Performance**              | Efficient for small FS     | Better than ext2            | Better than ext3            | High efficiency            | Depends on network         | N/A                        | Simple, lower performance  | Good, Windows optimized    | Good for small files       | Good, advanced features    | Excellent, parallel I/O    |
-| **Maximum File/FS Size**     | Smaller than ext3/4        | Larger than ext2            | Very large                  | Very large                 | N/A                        | N/A                        | Limited by design          | Very large                 | Large                      | Very large                 | Very large                 |
-| **Suitability**              | Basic, older Linux systems | General Linux use           | Modern Linux systems        | Enterprise, large data     | Network environments       | Kernel-level operations    | Wide compatibility         | Windows environments       | Server use                 | Linux, advanced use        | Large file handling        |
-| **Encryption Support**       | No                         | No                          | Yes (since 4.1)             | No                         | N/A                        | N/A                        | No                         | Yes                        | No                         | Use a layer such as LUKS | No                         |
-| **Data Recovery**            | Harder                     | Easier than ext2            | Easier than ext3            | Good                       | Depends on implementation  | N/A                        | Simpler but riskier        | Good                       | Good                       | Very good                  | Good                       |
-| **Use in Large Servers**     | Less common                | Common                      | Very common                 | Yes                        | Yes, for shared storage    | N/A                        | Less common                | Less common                | Yes                        | Yes                        | Yes                        |
-| **Use in Personal Devices**  | Less common                | Less common                 | Common                      | Less common                | Less common                | N/A                        | Very common                | Common in Windows          | Less common                | Growing                    | Less common                |
-
-The table is a high-level comparison, not a benchmark or recovery guarantee. Btrfs uses copy-on-write transactions rather than a conventional journal. Encryption can also be provided below the filesystem through a layer such as LUKS, so distinguish that from native file-level encryption. See the [Btrfs introduction](https://btrfs.readthedocs.io/en/latest/Introduction.html) and [Debian's Btrfs encryption notes](https://wiki.debian.org/Btrfs).
-
-### Why And When Would You Care About File System?
-
-Knowledge about the file systems is important when you need to make sure that data is stored, accessed, and maintained efficiently, and you should care about them when your applications need to handle simultaneous operations and manage large volumes of files. They become relevant in scenarios where multiple processes perform reading or writing tasks concurrently, where limitations on the number of files and directory entries may affect scalability, and where factors such as disk fragmentation or space constraints can impact overall performance. Understanding how systems like NTFS, ext4, and FAT32 differ can help in selecting the appropriate storage solution and ensuring that mechanisms like *concurrent access* work reliably under varying load conditions.
-
-**Concurrency and File Access:**
-
-- Modern file systems allow multiple processes to access a file concurrently without interruption, and their support for *concurrent reading* enables efficient data retrieval.
-- Concurrent operations, in which one process writes while another reads a file, may lead to inconsistent data access, and this situation exemplifies a potential *read-write conflict*.
-- When multiple processes perform write operations on the same file simultaneously without proper locking, the file may become corrupted, and this risk underscores the challenge of *simultaneous writing*.
-
-The existing illustration below presents one possible scaling comparison. No reproducible dataset, workload, hardware specification, or filesystem versions are linked here, so its ordering and percentages should be treated as illustrative claims, not general benchmark results. Measure the workload you actually plan to run.
-
-![Filesystem scaling plot](https://github.com/user-attachments/assets/b2f741ab-c217-4b48-a2e1-72ca51fe4a00)
-
-* The illustration places **ext4 ahead of XFS with one worker**; that ordering need not hold for another workload.
-* It suggests **XFS scales better** beyond roughly two workers and is about 25% ahead at eight. XFS's allocation groups can help concurrency, but that percentage needs an actual benchmark to substantiate it.
-* It places **F2FS in between**. Flash-oriented design alone does not establish a universal throughput ranking.
-* It places **ZFS and Btrfs behind**. Copy-on-write, checksumming, compression, caching, and allocation policies can change the result in either direction depending on the workload and settings.
-* A single-drive comparison cannot establish that **ext4 is always faster than Btrfs or ZFS**. Compare latency, throughput, durability settings, memory use, and the features you need under equivalent conditions.
-
-**File Limits:**
-
-- FAT32 file counts depend on volume size, cluster allocation, and directory entries. The figure *268,173,300 files per volume* should not be treated as a usable guarantee: directories and file data compete for the available storage.
-- The NTFS file system can handle up to *4,294,967,295 files per volume*, ensuring a larger capacity for file management.
-- ext4's 32-bit inode-number space has a theoretical ceiling of *4,294,967,295* usable inode numbers, but a particular filesystem normally has far fewer inodes configured. Check the actual capacity with `df -i`.
-- Open-file limits are separate from filesystem file counts. *1024* is a common example of a soft file-descriptor limit, not a universal Linux default; inspect `ulimit -Sn` and `ulimit -Hn`, or a service's `LimitNOFILE`. File descriptors also represent sockets and pipes.
-
-**Directory Limits:**
-
-- FAT directory limits depend on the implementation and number of entries each name consumes. The often-quoted *65,535 files per directory* is not a portable FAT32 file-count guarantee, especially with long filenames.
-- ext4 can support very large directories with indexing enabled, but *10 million files per directory* is an example scale to test, not a universal efficiency guarantee or hard limit.
-- Each FAT short-name directory entry uses 32 bytes, and long filenames consume additional entries. The calculation *65,536 × 32 = 2,097,152 bytes* describes a 65,536-entry directory limit where an implementation imposes one; it does not derive a universal FAT32 limit from the entry size alone.
-
-**Space and Performance Considerations:**
-
-- File fragmentation occurs when a file’s data is stored in non-sequential parts on disk, and this *fragmentation effect* can lead to slower data access.
-- Intensive file operations may consume extensive disk space, and monitoring *disk usage* is useful for avoiding shortages that could disrupt system operations.
-
-**File System Limits:**
-
-- Different file systems impose varying maximum file sizes, and the FAT32 file system limits individual files to *4 GiB minus 1 byte* while NTFS and ext4 accommodate larger files.
-- Filename limits depend on encoding and implementation. NTFS supports up to 255 UTF-16 code units per component. FAT's short format is 8.3, while VFAT long-filename support also permits names up to 255 UTF-16 code units; compare equivalent naming modes rather than treating all FAT names as 8.3.
-
-For filesystem-specific limits and layouts, see the [ext4 documentation](https://docs.kernel.org/filesystems/ext4/overview.html), [mke2fs inode settings](https://man7.org/linux/man-pages/man8/mke2fs.8.html), and [Microsoft's filesystem comparison](https://learn.microsoft.com/en-us/windows/win32/fileio/filesystem-functionality-comparison).
-
-**Concurrent Reading and Writing Considerations:**
-
-- When multiple processes write to the same file without proper synchronization, the risk of data corruption increases, and implementing *file locking* helps mitigate this risk.
-- If one process writes to a file while another reads from it, incomplete or inconsistent data may be accessed, and managing *read-write operations* carefully is advisable.
-
-**Scaling Issues with File Systems:**
-
-- Handling millions of write operations per minute necessitates a high-performance file system, and effective *I/O management* is required to support such throughput.
-- Distributed file systems are designed to manage extensive storage and high throughput, and they offer *scalable solutions* for large-scale data operations.
-
-**File System Choices:**
-
-Local file systems generally offer lower latency compared to network file systems, and network protocols such as NFS or SMB may encounter challenges with *network file locking* that affect access performance.
-
-### Managing File Systems
-
-Managing file systems is a fundamental skill that involves various operations such as checking existing file systems, installing necessary tools, creating new file systems on fresh partitions or drives, and modifying existing ones. This comprehensive guide provides detailed steps for each of these tasks, complete with commands, expected outputs, and practical considerations.
-
-#### Checking Existing File Systems
-
-Before performing any file system operations, it's important to have a clear understanding of the current state of your system. This helps in planning safe modifications and identifying any issues that might impact disk usage and performance. 
-
-I. **List Mounted File Systems**
-
-Use the `df -T` command to display all mounted file systems along with their types. This command provides an overview of disk space usage across all mounts and the file system types used, which is helpful for troubleshooting and system monitoring.
-
-```bash
-df -T
+```console
+$ echo "2 kg apples" > order.txt
+$ sync
+$ sudo filefrag -v order.txt
+Filesystem type is: ef53
+File size of order.txt is 12 (1 block of 4096 bytes)
+ ext:     logical_offset:        physical_offset: length:   expected: flags:
+   0:        0..       0:      65536..     65536:      1:             last,eof
+order.txt: 1 extent found
 ```
 
-Expected Output:
+Its 12 bytes lie in one block, whose number is in the column `physical_offset`. To be convinced, we go past the filesystem and read this block directly from the disk:
 
-```
-Filesystem     Type     1K-blocks     Used Available Use% Mounted on
-/dev/sda1      ext4      492G  215G  253G  46% /
-udev           devtmpfs   16G     0   16G   0% /dev
-tmpfs          tmpfs     3.2G  1.3M  3.2G   1% /run
-```
-
-- The output shows each file system along with its type (e.g., `ext4`, `devtmpfs`, `tmpfs`). 
-- Columns such as 1K-blocks, Used, and Available provide details about total capacity, how much of it is currently used, and what remains free.
-- The Use% column indicates how full each file system is, which is vital for capacity planning and identifying potential issues due to low disk space.
-- The Mounted on column displays the directories where each file system is attached, giving insight into the system's directory structure and organization.
-
-II. **List Block Devices with File System Information**
-
-The `lsblk` command with the `-f` option lists all block devices and includes detailed file system information such as file system type, label, UUID, and mount points. This command is useful for understanding the hardware-level layout of storage devices and how partitions are organized.
-
-```bash
-lsblk -f
+```console
+$ block=$(sudo filefrag -v order.txt | awk '$1 == "0:" {print $4 + 0}')
+$ sudo dd if=/dev/vdb bs=4096 skip=$block count=1 status=none | head -c 12
+2 kg apples
 ```
 
-Expected Output:
+There it is. The inode of the file holds a short list of such lines, called *extents*: "from block 0 of the file on, 1 block, beginning at that place on the disk". An extent can describe up to 128 MB, so even the file of 300 MB in the picture needs only a few. Older filesystems noted every block separately. A directory is stored in the same way, except that its blocks contain names and inode numbers. A file can have at most $2^{32}$ blocks, which is 16 TB.
 
+If a disk is nearly full, ext4 finds no long free runs any more and has to scatter a file over many extents. This is *fragmentation*. On a rotating disk it costs time, because the head has to travel. On an SSD it matters much less.
+
+### What a power failure does
+
+When a program writes, the kernel copies the data into memory, says "done", and writes them to the disk later, often only after half a minute. This makes computers fast. It also means that there is always something that exists only in memory. The part of memory with file contents is the *page cache*, and pages that still have to be written are called *dirty*.
+
+Let us pull the plug. The program `xfs_io` can tell a filesystem to stop at once, as if the power had gone (in spite of its name, this works for ext4 too). Of our three files, only the second is brought to the disk with `sync`:
+
+```console
+$ echo apples > first.txt
+$ echo pears > second.txt
+$ sync second.txt
+$ echo plums > third.txt
+$ cat first.txt second.txt third.txt
+apples
+pears
+plums
+$ cd
+$ sudo xfs_io -x -c shutdown /srv/shop
+$ sudo umount /srv/shop
+$ sudo mount /dev/vdb /srv/shop
+$ head -v /srv/shop/*.txt
+==> /srv/shop/first.txt <==
+
+==> /srv/shop/order.txt <==
+2 kg apples
+
+==> /srv/shop/second.txt <==
+pears
 ```
-NAME   FSTYPE LABEL    UUID                                 MOUNTPOINT
-sda                                                      
-├─sda1 ext4   rootfs   a1b2c3d4-e5f6-7890-abcd-ef1234567890 /
-├─sda2 ext4   home     12345678-90ab-cdef-1234-567890abcdef /home
-└─sda3 swap            1a2b3c4d-5e6f-7890-abcd-ef1234567890 [SWAP]
+
+The second file is safe. The third never existed. And the first is there but empty, which is the most confusing of the three. Its *name* had reached the disk together with that of the second file, but its content had not. If you have ever found an empty configuration file after a crash, this was the reason.
+
+So `echo` or `cp` returning without an error does not mean that the data are safe. A program that cares calls `fsync`, as `sync second.txt` did, and waits. To replace a file safely, it writes a new one, calls `fsync`, and then gives the new file the old name. In each moment there is a complete file under this name.
+
+### The journal
+
+There is a second danger in a crash. To create a file, ext4 has to change several places: the bits for used inodes and blocks, the inode, the directory. If the power fails in between, the books contradict each other. A block might be in use and marked as free, and later be given to a second file.
+
+The old filesystem ext2 had to be checked as a whole after every crash. A program compared all inodes with all bitmaps. The bigger the disk, the longer it took. Its successor ext3 brought the *journal*, a small area to which the planned changes are written first, with an end mark. Only then are they made at their places. After a crash there are two cases. If the end mark is there, the changes are repeated from the journal. If it is missing, the entry is ignored, as if nothing had happened. ext4 completes an entry every 5 seconds, or when a program asks for it. Our `sync second.txt` completed the one with the names of the first two files. The entry with `third.txt` was still open. When we mounted the disk again, the kernel reported the recovery:
+
+```console
+$ sudo dmesg | grep EXT4 | tail -2 | cut -d']' -f2 | cut -c1-90
+ EXT4-fs (vdb): recovery complete
+ EXT4-fs (vdb): mounted filesystem 73a415f8-a3e1-466f-aa71-14ed2af48ec3 r/w with ordered d
 ```
 
-- The tree structure (using characters like ├─ and └─) visually represents how partitions (e.g., sda1, sda2, sda3) are organized under the main device (`sda`).
-- Each partition’s file system type is shown (such as `ext4` for typical Linux partitions and `swap` for swap space). This helps in identifying the purpose of each partition.
-- Labels like `rootfs` and `home` help to quickly identify the purpose of partitions, while UUIDs provide unique identifiers, which are critical for consistent mounting across reboots.
-- The mount points indicate where in the directory tree each partition is accessible. The [SWAP] designation shows that a partition is designated for swap space, which is used to support system memory management.
+![Time for a full check grows with the number of files to 0.7 seconds, and the journal always takes less than 0.1 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/fs_recovery.svg)
 
-III. **Check Supported File Systems**
+We measured this on a fast virtual disk that lies in memory for the most part. On a real disk with many millions of files, the orange curve goes to minutes or hours, and the blue one stays where it is.
 
-To list all file systems currently supported by the kernel, use the following command. This command reads the `/proc/filesystems` file and outputs the file systems that your kernel can mount. This is useful for verifying compatibility with different file system types before attempting to mount or format new devices.
+Usually the journal contains only the *metadata*, that is the books and not the contents of files. By default (`data=ordered`), ext4 writes the content of a file before it completes the journal entry that refers to it. Therefore after a crash you may miss the latest data, but you do not find the remains of somebody else's deleted file in yours. The journal protects the filesystem. For your data you still need `fsync`, and for everything else a backup.
 
-```bash
-cat /proc/filesystems
+Safety has a price. When a program saves a small file with `fsync`, the disk has to write more than the file:
+
+![Bytes written per byte of the file: for files of 4 kB 26 on Btrfs, 9 on ext4 and 3 on XFS and ext2, and close to 1 for all of them at 1 MB](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/fs_cost.svg)
+
+For a file of 4 kB, ext4 wrote 36 kB: one block for the content and about eight for the journal. XFS makes shorter notes. Btrfs, which we meet below, has to write a new branch of its tree. From about 1 MB on, the difference is gone. This is why databases put many small changes into one transaction and one `fsync`. The figure was made with [fs_benchmark.py](https://github.com/djeada/Linux-Notes/blob/main/scripts/fs_benchmark.py). You can start it on your own disk with `python3 fs_benchmark.py DIRECTORY --size 0.004 --files 200`, and it also shows the speed with several workers. We print no speeds here, because in our virtual machine they changed by a factor of two from one run to the next. How to measure them properly is the subject of [Disk I/O](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_io_analysis.md).
+
+### When the books are damaged
+
+A journal does not help if the disk itself writes nonsense, or if somebody writes to the wrong device. We destroy the superblock:
+
+```console
+$ sudo umount /srv/shop
+$ sudo dd if=/dev/zero of=/dev/vdb bs=1024 seek=1 count=1 status=none
+$ sudo mount /dev/vdb /srv/shop
+mount: /srv/shop: wrong fs type, bad option, bad superblock on /dev/vdb, missing codepage or helper program, or other error.
+       dmesg(1) may have more information after failed mount system call.
 ```
 
-Expected Output:
+"Wrong fs type, bad option, bad superblock" is the message for nearly everything that can go wrong with `mount`. Here it is the last of the three. The copies help now. With `-n`, `mkfs` only shows what it would do, and so tells us where they are:
 
+```console
+$ sudo mkfs.ext4 -n /dev/vdb
+...
+Superblock backups stored on blocks:
+        32768, 98304, 163840, 229376
+$ sudo e2fsck -b 32768 -p /dev/vdb
+shop was not cleanly unmounted, check forced.
+...
+shop: 15/65536 files (0.0% non-contiguous), 13021/262144 blocks
+$ sudo mount /dev/vdb /srv/shop
+$ cat /srv/shop/order.txt
+2 kg apples
 ```
-nodev   sysfs
+
+`e2fsck` is the checker for ext2, ext3 and ext4, and `fsck` calls the right one for each type. Two rules belong to it. Never let it repair a mounted filesystem, because then two parties write to the same books. (The root filesystem is checked early in the boot, or from a rescue system.) And if you fear that the disk is dying, copy it first and repair the copy. For XFS the program is `xfs_repair`. `fsck.xfs` exists, but it does nothing, by design.
+
+### Which filesystem?
+
+The installer of your distribution has a default, and it is a good choice: ext4 on Debian and Ubuntu, XFS in the Red Hat family, Btrfs on Fedora Workstation and openSUSE.
+
+| | ext4 | XFS | Btrfs |
+| --- | --- | --- | --- |
+| after a crash | journal | journal | never overwrites, so the old state is complete |
+| grow while in use | yes | yes | yes |
+| shrink | yes, unmounted | in practice no | yes, even in use |
+| checksums of the content | no | no | yes |
+| snapshots, compression, several disks | no | no | yes |
+| number of inodes | fixed by `mkfs` | grows as needed | grows as needed |
+
+ext4 is the one with the fewest surprises. XFS comes from the company SGI, was made for large files, and divides the disk into groups that several threads can fill at the same time. That is why it is popular on servers with much parallel work. Btrfs works differently: it never overwrites a block. It writes the changed block to a free place and then switches to the new version (*copy on write*). This makes some things easy that the others cannot do at all.
+
+The first is noticing errors. Disks sometimes return wrong data without an error message. Let us do that to ext4, by changing one character directly on the disk:
+
+```console
+$ echo "transfer 100 EUR to Ben" > /srv/shop/bank.txt
+$ sudo umount /srv/shop
+$ place=$(sudo cat /dev/vdb | tr '\0' '\n' | grep -abo -m1 '100 EUR' | cut -d: -f1)
+$ printf 9 | sudo dd of=/dev/vdb bs=1 seek=$place conv=notrunc status=none
+$ sudo mount /dev/vdb /srv/shop
+$ cat /srv/shop/bank.txt
+transfer 900 EUR to Ben
+```
+
+ext4 hands out 900 EUR and has no idea. Now the same with Btrfs, which stores a checksum for every block. We give it two disks and ask it to keep everything twice:
+
+```console
+$ sudo mkfs.btrfs -q -d raid1 -m raid1 /dev/vdc /dev/vdd
+$ sudo mount /dev/vdc /srv/safe
+$ sudo chown ada: /srv/safe
+$ (echo "transfer 100 EUR to Ben"; yes "nothing else" | head -500) > /srv/safe/bank.txt
+$ sudo umount /srv/safe
+$ for disk in vdc vdd; do
+>   place=$(sudo cat /dev/$disk | tr '\0' '\n' | grep -abo -m1 '100 EUR' | cut -d: -f1)
+>   echo "$disk: $place"
+> done
+vdc: 137756681
+vdd: 116785161
+$ printf 9 | sudo dd of=/dev/vdd bs=1 seek=$place conv=notrunc status=none
+$ sudo mount /dev/vdc /srv/safe
+$ sudo btrfs scrub start -B /srv/safe 2>&1 | grep -A3 summary
+Error summary:    csum=1
+  Corrected:      1
+  Uncorrectable:  0
+  Unverified:     0
+$ head -1 /srv/safe/bank.txt
+transfer 100 EUR to Ben
+```
+
+A *scrub* reads everything and compares it with the checksums. It found the wrong block and replaced it with the good copy from the other disk. With only one disk, reading the file would have ended with "Input/output error". That is less pleasant than a repaired file, but much better than a wrong amount of money.
+
+The second is *snapshots*. As old blocks are not overwritten, keeping an old version costs nothing but not freeing them:
+
+```console
+$ btrfs subvolume create /srv/safe/docs
+Create subvolume '/srv/safe/docs'
+$ echo "first draft" > /srv/safe/docs/letter
+$ sudo btrfs subvolume snapshot -r /srv/safe/docs /srv/safe/docs-monday
+Create readonly snapshot of '/srv/safe/docs' in '/srv/safe/docs-monday'
+$ echo "everything new" > /srv/safe/docs/letter
+$ cat /srv/safe/docs-monday/letter
+first draft
+```
+
+A snapshot on the same disk is still no backup, as it dies with the disk. And there is a price, which the figure above showed. Databases and images of virtual machines, which change small pieces in the middle of large files, are the weak spot of copy on write. ZFS is built on the same ideas and is popular for storage servers, but its licence keeps it out of the kernel, and you have to install it separately.
+
+Some other names you will meet. *FAT32* (`vfat`) and *exFAT* are for memory sticks and cameras, because every system can read them. They know no owners or permissions, and FAT32 cannot store a file of 4 GB or more. *NTFS* is the filesystem of Windows, which Linux reads and writes with the driver `ntfs3`. *NFS* gets its files from another computer, see [NFS](https://github.com/djeada/Linux-Notes/blob/main/notes/nfs.md). *F2FS* is made for flash memory and used in many phones. *JFS* and *ReiserFS* appear in older books, and ReiserFS was removed from the kernel in version 6.13.
+
+Encryption is usually not the task of the filesystem. LUKS encrypts the whole device below it, see [Encryption](https://github.com/djeada/Linux-Notes/blob/main/notes/encryption.md).
+
+The kernel lists those it can handle at the moment. A line with `nodev` needs no disk:
+
+```console
+$ grep -E 'proc|tmpfs|ext4|xfs|btrfs' /proc/filesystems
 nodev   tmpfs
-nodev   bdev
-        ext3
+nodev   proc
+nodev   devtmpfs
         ext4
-        vfat
+        btrfs
+$ sudo modprobe xfs
+$ grep -w xfs /proc/filesystems
         xfs
 ```
 
-- The output lists both pseudo file systems (marked with `nodev`) and physical file systems (those without `nodev`), showing the range of file systems your kernel currently recognizes.
-- Entries like `sysfs` and `tmpfs` are not associated with actual disk storage but represent dynamic or temporary file systems, crucial for system operations.
-- The supported file systems such as `ext3`, `ext4`, `vfat`, and `xfs` indicate what types of file systems you can work with. This knowledge is important when configuring new storage devices or troubleshooting compatibility issues.
-- Being aware of supported file systems helps in planning for future upgrades or migrations, ensuring that the system remains stable and utilizes the most appropriate file system for its workload.
+XFS was missing at first, only because its module had not been needed yet. `mount` loads it automatically. The tools are a separate matter. For `mkfs.xfs` you install `xfsprogs`, for Btrfs `btrfs-progs`.
 
-#### Ensuring File System Support
+### Changing a filesystem
 
-Before creating a new file system, ensure that your system has the necessary support for it. This involves checking for kernel module support, installing the required utilities, and verifying that your system is compatible with the file system you intend to use.
+A few properties can be changed later, without losing the files. The label is one of them. `blkid` shows it, with the type and the UUID that `/etc/fstab` needs (see [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md)):
 
-I. **Check Kernel Support**
-
-To confirm that your kernel supports the desired file system, check if the module is loaded:
-
-```bash
-lsmod | grep xfs
+```console
+$ sudo e2label /dev/vdb market
+$ sudo blkid /dev/vdb
+/dev/vdb: LABEL="market" UUID="0923fee1-18af-40a3-ae88-5088de6aa9b8" BLOCK_SIZE="4096" TYPE="ext4"
 ```
 
-If the output includes lines referencing `xfs`, it indicates that the XFS module is loaded. If no output appears, the module isn’t loaded and may need to be installed or enabled.
+`lsblk -f` lists the same for all disks at once and does not need root. It takes the data from a cache, though, and immediately after such a change it can still show the old label.
 
-II. **Install File System Utilities**
+The size is another. ext4 can grow while it is in use, and shrink only when it is not mounted:
 
-Once kernel support is confirmed, install any necessary tools. For example, to manage the XFS file system, you need the `xfsprogs` package:
-
-```bash
-sudo apt update
-sudo apt install xfsprogs
+```console
+$ sudo resize2fs /dev/vdb 500M
+resize2fs 1.47.2 (1-Jan-2025)
+resize2fs: On-line shrinking not supported
+Filesystem at /dev/vdb is mounted on /srv/shop; on-line resizing required
+$ sudo umount /srv/shop
+$ sudo e2fsck -fp /dev/vdb
+market: 16/65536 files (0.0% non-contiguous), 13022/262144 blocks
+$ sudo resize2fs /dev/vdb 500M
+resize2fs 1.47.2 (1-Jan-2025)
+Resizing the filesystem on /dev/vdb to 128000 (4k) blocks.
+The filesystem on /dev/vdb is now 128000 (4k) blocks long.
+$ sudo mount /dev/vdb /srv/shop
 ```
 
-Expected Output:
+Without a size, `sudo resize2fs /dev/vdb` takes all the space the device has. It never changes the device itself. If the filesystem is on a partition or a logical volume, that has to grow *before* it and shrink *after* it. The two notes on [partitions](https://github.com/djeada/Linux-Notes/blob/main/notes/partitions.md) and [LVM](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md) show how. XFS grows with `xfs_growfs`, and only while mounted. To make it smaller, you save the files, create it anew and copy them back.
 
-```
-Reading package lists... Done
-Building dependency tree       
-Reading state information... Done
-The following NEW packages will be installed:
-  xfsprogs
-...
-Setting up xfsprogs (5.4.0-1ubuntu2) ...
-```
+### Exercises
 
-This output indicates that `xfsprogs` has been successfully installed, and you can now proceed with XFS-specific file system tasks.
+**1.** `/root` and `/` are both called "root". What is each of them, and why is the administrator's home not in `/home`?
 
-**Verify Compatibility**
+<details>
+<summary>Answer</summary>
 
-Ensure that your system’s kernel and hardware support the file system by checking the module information:
+`/` is the top of the tree, the directory that contains all others. `/root` is the home directory of the user root. `/home` is often a separate disk or comes over the network. If it cannot be attached, root must still be able to log in and repair the system, so its home is on the same filesystem as the system.
 
-```bash
-modinfo xfs
-```
+</details>
 
-Expected Output:
+**2.** Convert an ext2 filesystem to ext3 without losing the files. What changes?
 
-This command provides details on the XFS module, including its dependencies, supported versions, and any required firmware. Reviewing this information confirms compatibility with your current setup.
+<details>
+<summary>Answer</summary>
 
-#### Identifying the Device
+Only a journal is added, because that is the whole difference:
 
-Accurate identification of the target device is crucial to avoid modifying the wrong disk, which could result in data loss. These commands will help you list and inspect block devices.
-
-I. **List All Block Devices**
-
-To get an overview of all attached storage devices, use:
-
-```bash
-lsblk
-```
-
-Expected Output:
-
-```
-NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINT
-sda      8:0    0  100G  0 disk 
-└─sda1   8:1    0   50G  0 part /
-sdb      8:16   0  200G  0 disk 
-└─sdb1   8:17   0   50G  0 part /mnt/data
-```
-
-The `lsblk` output lists all block devices and their partitions, along with their sizes and mount points. This lets you identify the device you intend to work with (e.g., `/dev/sdb`).
-
-II. **Detailed Device Information**
-
-To gather further details about each device and its partitions, use `fdisk`:
-
-```bash
-sudo fdisk -l
-```
-
-Expected Output:
-
-```
-Disk /dev/sdb: 100 GiB, 107374182400 bytes, 209715200 sectors
-Units: sectors of 1 * 512 = 512 bytes
-...
-```
-
-This output provides detailed information on each disk, including size, sector count, and partitioning scheme. Use this to confirm the correct device before making any modifications.
-
-III. **Identify Unpartitioned Space**
-
-If your target device is new and unpartitioned, you’ll need to partition it first. Use `fdisk`, `gdisk`, or `parted` to create new partitions.
-
-#### Unmounting the Device (if applicable)
-
-Before modifying a device, it’s essential to ensure that it is not in use. Unmounting prevents accidental data corruption during the process.
-
-I. **Check if the Device is Mounted**
-
-Determine if the target device is currently mounted:
-
-```bash
-mount | grep sdb1
-```
-
-Expected Output:
-
-```
-/dev/sdb1 on /mnt/data type xfs (rw)
-```
-
-If the output lists the device, it means it’s mounted. Note the mount point (e.g., `/mnt/data`) so you can unmount it in the next step.
-
-II. **Unmount the Device**
-
-Unmount the device before making any changes:
-
-```bash
-sudo umount /dev/sdb1
-```
-
-Expected Output:
-
-No output indicates the device was unmounted successfully.
-
-III. **Handle Busy Devices**
-
-If you encounter a “device is busy” error, identify processes using the device:
-
-```bash
-sudo lsof /dev/sdb1
-```
-
-Expected Output:
-
-The output lists any processes using the device. For example:
-
-```
-COMMAND   PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
-bash     1234 user cwd    DIR   8,17    4096   2 /mnt/data
-```
-
-Terminate these processes or stop the services to release the device, allowing it to be unmounted.
-
-#### Creating a File System
-
-Once the target device is unmounted, you can proceed with creating the new file system. The file system type you choose will depend on factors like performance, reliability, and feature support.
-
-I. **Choose the File System Type**
-
-Select a file system type that meets your needs. For example, `ext4` is commonly used for general-purpose storage due to its balance of performance and features. Alternatively, you may choose `xfs` for large filesystems or high-performance needs.
-
-II. **Create the File System**
-
-To format the device with a specific file system type, use the appropriate `mkfs` command. For `ext4`, for instance:
-
-```bash
-sudo mkfs.ext4 /dev/sdb1
-```
-
-Expected Output:
-
-```
-mke2fs 1.45.5 (07-Jan-2020)
-/dev/sdb1 contains a ext4 file system
-Proceed anyway? (y,N) y
-Creating filesystem with 26214400 4k blocks and 6553600 inodes
-Filesystem UUID: 123e4567-e89b-12d3-a456-426614174000
-Superblock backups stored on blocks: 
-	32768, 98304, 163840, 229376, 294912, ...
-
-Allocating group tables: done                            
-Writing inode tables: done                            
-Creating journal (131072 blocks): done
-Writing superblocks and filesystem accounting information: done
-```
-
-This output shows the `mkfs` process. It provides details on block allocation, journal creation, and the UUID for the new file system. If asked to proceed, type `y` to continue. Successful completion indicates the file system is now ready for use.
-
-**3. Label the File System (Optional)**
-
-Assigning a label to your file system makes it easier to identify, especially when managing multiple disks. To label an `ext4` file system:
-
-```bash
-sudo e2label /dev/sdb1 mydata
-```
-
-No output means the label was applied successfully. You can verify the label by running `sudo e2label /dev/sdb1`.
-
-#### Changing Existing File Systems
-
-Modifying existing file systems requires extra caution. Backup any essential data before proceeding to avoid data loss. Here are common operations:
-
-I. **Resizing a File System**
-
-To resize a file system, unmount it first:
-
-```bash
-sudo umount /dev/sdb1
-```
-
-Then, adjust its size. For example, to shrink an `ext4` file system to 50 GB:
-
-```bash
-sudo resize2fs /dev/sdb1 50G
-```
-
-Expected Output:
-
-```
-resize2fs 1.45.5 (07-Jan-2020)
-Resizing the filesystem on /dev/sdb1 to 13107200 (4k) blocks.
-The filesystem on /dev/sdb1 is now 13107200 (4k) blocks long.
-```
-
-This output confirms the new size of the file system. Note that shrinking can cause data loss if the specified size is smaller than the amount of data stored on the partition.
-
-II. **Converting File Systems**
-
-Some file systems support in-place conversions. For example, converting `ext2` to `ext3` to enable journaling can be done as follows:
-
-```bash
-sudo tune2fs -O has_journal /dev/sdb1
-```
-
-Expected Output:
-
-```
-tune2fs 1.45.5 (07-Jan-2020)
-Setting filesystem feature 'has_journal'
+```console
+$ sudo umount /srv/shop
+$ sudo mkfs.ext2 -q -F /dev/vdb
+$ sudo tune2fs -O has_journal /dev/vdb
+tune2fs 1.47.2 (1-Jan-2025)
 Creating journal inode: done
-This filesystem will be automatically checked every 29 mounts or 180 days, whichever comes first.  Use tune2fs -c or -i to override.
+$ sudo blkid -o value -s TYPE /dev/vdb
+ext3
 ```
 
-This output shows that journaling has been enabled on the file system. This feature enhances data integrity but may slightly reduce performance.
+</details>
 
-**3. Backup Before Changes**
+**3.** Two shells run the loop below on the same file at the same time. Each adds 1 five hundred times. What do you expect in the file, and why is it less? Repair it with `flock`.
 
-Backing up important data is always recommended before altering file systems. Tools like `rsync`, `tar`, or `dd` can be used for this purpose. For example:
-
-```bash
-sudo rsync -av /mnt/mydata/ /mnt/backup/
+```console
+$ cat <<'EOF' > count.sh
+> for i in {1..500}; do n=$(cat counter); echo $((n + 1)) > counter; done
+> EOF
+$ echo 0 > counter
+$ bash count.sh & bash count.sh & wait
+$ test $(cat counter) -lt 1000 && echo "less than 1000"
+less than 1000
 ```
 
-#### Mounting the New File System
+<details>
+<summary>Answer</summary>
 
-To make the new file system accessible to your system, you’ll need to mount it. Mounting allows you to interact with the file system and its contents.
+One expects 1000. But both shells can read the same number, add 1 and write the same result, and one step is lost. Filesystems allow several programs to read and write the same file, and leave it to them to agree. `flock` runs a command while it holds a lock on a file, and everyone who asks for the same lock waits:
 
-**1. Create a Mount Point**
-
-Choose a directory to serve as the mount point. If the directory does not exist, create it with:
-
-```bash
-sudo mkdir -p /mnt/mydata
+```console
+$ cat <<'EOF' > count.sh
+> for i in {1..500}; do flock lock bash -c 'n=$(cat counter); echo $((n + 1)) > counter'; done
+> EOF
+$ echo 0 > counter
+$ bash count.sh & bash count.sh & wait
+$ cat counter
+1000
 ```
 
-Expected Output:
+A lock only works among programs that use it. An editor that knows nothing of it can write at any time.
 
-No output indicates successful directory creation.
+</details>
 
-**2. Mount the File System**
+**4.** How much space does ext4 need to remember the free blocks of a disk of 16 TB, and how many block groups are there?
 
-Once the mount point exists, mount the file system:
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo mount /dev/sdb1 /mnt/mydata
-```
+A group has 128 MB, so there are $2^{44}/2^{27} = 131{,}072$ groups. Each has one block of 4 kB for the bits, which makes 512 MB. That is one bit for 32,768 bits of data, or 0.003%.
 
-Expected Output:
-
-There’s no output if the mount is successful. You can verify by listing mounted file systems or checking the mount point with `df`.
-
-**3. Verify the Mount**
-
-To confirm that the file system is mounted correctly, use:
-
-```bash
-df -h /mnt/mydata
-```
-
-Expected Output:
-
-```
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/sdb1        99G   60M   94G   1% /mnt/mydata
-```
-
-The output shows disk usage information for `/dev/sdb1`, confirming it is mounted on `/mnt/mydata`. You’re now ready to use the new file system for storage or data operations.
-
-#### Additional Considerations
-
-When working with file systems, automating mounting, ensuring file system health, and managing permissions are essential practices. Here’s how to handle these additional considerations.
-
-I. **Automate Mounting at Boot**
-
-To ensure your new file system is automatically mounted at system startup, add it to the `/etc/fstab` file.
-
-First, edit the file:
-
-```bash
-sudo nano /etc/fstab
-```
-
-Add the following line to the end of the file (replace the UUID and mount point as needed):
-
-```
-UUID=123e4567-e89b-12d3-a456-426614174000  /mnt/mydata  ext4  defaults  0  2
-```
-
-Entry Components:
-
-- The **UUID** is a unique identifier for the partition, which can be obtained using the `blkid` command, ensuring precise identification of the partition across reboots.
-- **/mnt/mydata** is the mount point, specifying the directory where the partition will be accessible once mounted.
-- The **ext4** refers to the file system type, indicating how data is organized on the partition, with `ext4` being a common choice for Linux systems.
-- **defaults** are the mount options, which typically include settings like read-write access and automatic mounting during startup.
-- A value of **0** means the partition will skip the dump backup process, as backups are not required for this entry.
-- The **2** indicates the order in which `fsck` performs checks on the partition, with `2` meaning it will be checked after the root partition, providing structure for file system checks.
-
-Find the UUID for the device by running:
-
-```bash
-sudo blkid /dev/sdb1
-```
-
-Expected Output:
-
-```
-/dev/sdb1: UUID="123e4567-e89b-12d3-a456-426614174000" TYPE="ext4"
-```
-
-This output provides the UUID for `/dev/sdb1`. Use this identifier in the `/etc/fstab` entry to avoid issues if device names change on reboot. After adding this to `/etc/fstab`, the system will automatically mount the file system at `/mnt/mydata` on startup.
-
-II. **File System Maintenance**
-
-Keeping your file system healthy and monitored is crucial for data integrity and performance.
-
-**Check for Errors:**
-
-Use `fsck` to check the file system for errors and repair any issues. 
-
-```bash
-sudo fsck /dev/sdb1
-```
-
-Expected Output:
-
-```
-fsck from util-linux 2.34
-e2fsck 1.45.5 (07-Jan-2020)
-/dev/sdb1: clean, 10/6553600 files, 262144/26214400 blocks
-```
-
-This output confirms that the file system check is complete. If `fsck` finds no errors, it will indicate that the file system is clean. If it detects issues, `fsck` will attempt to repair them based on the options you specify.
-
-**Monitor Disk Usage:**
-
-Regularly monitor available space and usage with:
-
-```bash
-df -h
-```
-
-Expected Output:
-
-```
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/sdb1        99G   60M   94G   1% /mnt/mydata
-```
-
-This output shows disk usage for all mounted file systems, including the newly created one. Use this information to ensure the file system has enough space for your needs.
-
-III. **Permissions and Ownership**
-
-To control who can access your mounted file system, set ownership and permissions.
-
-Change ownership to a specific user and group:
-
-```bash
-sudo chown user:group /mnt/mydata
-```
-
-No output means the command succeeded.
-
-Set permissions:
-
-```bash
-sudo chmod 755 /mnt/mydata
-```
-
-Again, no output indicates success.
-
-These commands set the ownership of `/mnt/mydata` to a specified `user` and `group`. The `chmod` command assigns permissions, where `755` means the owner has read, write, and execute permissions, while others have read and execute only.
-
-IV. **Security Considerations**
-
-When storing sensitive data, consider additional security measures, such as encryption and access control.
-
-**Encryption:**
-
-Use LUKS (Linux Unified Key Setup) to encrypt the partition:
-
-```bash
-sudo cryptsetup luksFormat /dev/sdb1
-```
-
-Expected Output:
-
-```
-WARNING!
-========
-This will overwrite data on /dev/sdb1 irrevocably.
-
-Are you sure? (Type uppercase yes): YES
-Enter passphrase for /dev/sdb1: 
-Verify passphrase: 
-```
-
-LUKS prompts for confirmation before encrypting the partition. Follow the prompts to set a passphrase, which will be required for future access.
-
-**Access Control (ACL):**
-
-To set fine-grained permissions, enable and configure Access Control Lists (ACLs). For example, to grant a user read access:
-
-```bash
-sudo setfacl -m u:username:r /mnt/mydata
-```
-
-No output, indicating success.
-
-This command grants `username` read-only access to `/mnt/mydata`. Use `getfacl` to verify ACLs or to modify permissions for other users as needed.
-
-### Challenges
-
-1. Can you explain what the root directory is in Linux? How is it different from the root user's home directory?
-2. In the context of the `echo` command in Linux, what is the relationship between `/bin/echo` and typing `echo` at the shell prompt?
-3. Using `/dev/random` or `/dev/urandom`, how would you create a file filled with 100 lines of random characters? Can you write a shell command to do this?
-4. What is the purpose of the `/bin` and `/sbin` directories in a Linux system? Can you list some of the files you would typically find in these directories and briefly describe what they do?
-5. In a Linux system, what is the purpose of `/usr/bin`? What kind of files are typically stored in this directory and why?
-6. Can you explain the difference between character and block device drivers in UNIX? Can the `ls` command be used to determine whether a device file represents a character device or a block device? If so, how?
-7. How do the directories `/etc`, `/usr/bin`, `/var/log`, and `/opt` differ, and why is it important to understand their distinct roles?
-8. By looking at the contents of `/proc/cpuinfo`, can you determine the model of your CPU? What command would you use to display this file's contents?
-9. What hidden files might you expect to find in the `/root` directory? Why might these files be hidden?
-10. What command can you use to create a new file system in Linux? What options does this command typically have, and how are they used? Additionally, explain how you would check disk information and partitions on a device, and describe the steps and commands needed to mount the newly created file system.
+</details>

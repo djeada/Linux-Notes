@@ -1,463 +1,311 @@
-## Xargs and Command Argument Processing
+## Xargs
 
-The `xargs` command builds command lines from standard input. It is commonly used when one command produces a list of items and another command expects those items as command-line arguments rather than as text on standard input.
+A program has printed the names of two files that can be deleted. So we send them to `rm`:
 
-This distinction is important in Unix pipelines:
-
-```text
-Producer                    xargs                         Command
-+-------------+             +------------------+          +------------------+
-| writes text | --stdout--> | reads stdin      | --argv-> | receives args    |
-| to stdout   |             | builds arguments |          | and executes     |
-+-------------+             +------------------+          +------------------+
+```console
+$ printf '%s\n' a.tmp b.tmp | rm
+rm: missing operand
+Try 'rm --help' for more information.
 ```
 
-For example, `rm` expects filenames as arguments:
+"Missing operand" means that `rm` got no file names. But we sent it two! The reason is that a program can receive something in two ways, and `rm` only looks at one of them. A pipe connects the *standard input*, a stream of text from which programs like `cat` and `sort` read their data. File names, however, are usually expected as *arguments*, the words after the command. `rm` never reads its standard input, and neither do `mkdir`, `cp`, `chmod` or `kill`.
 
-```bash
-rm file1.txt file2.txt file3.txt
+`xargs` is the adapter between the two. It reads text from its standard input, makes words of it, and starts a command with these words as arguments:
+
+```console
+$ printf '%s\n' a.tmp b.tmp | xargs rm
+$ ls
+ben's cake.jpg
+bread.jpg
+old list.tmp
+rye.jpg
+summer cake.jpg
 ```
 
-If a previous command prints those filenames, `xargs` can turn the printed values into arguments for `rm`:
+Here it ran `rm a.tmp b.tmp`. That is the whole idea. The rest of this note is about three questions: where one word ends and the next begins, how many words go into one command, and how many commands run at the same time.
 
-```bash
-printf '%s\n' file1.txt file2.txt file3.txt | xargs rm
+### Where does a name end?
+
+There is one file left to delete, and we let `find` look for it:
+
+```console
+$ find . -name '*.tmp' | xargs rm
+rm: cannot remove './old': No such file or directory
+rm: cannot remove 'list.tmp': No such file or directory
 ```
 
-Conceptually, `xargs` transforms the input into a command resembling:
+`xargs` splits at white space, so `./old list.tmp` became two names. Here we were lucky, because neither exists. If there had been a file called `list.tmp`, it would be gone now. Quotes are special to `xargs` too, and a single apostrophe is enough to stop it:
 
-```bash
-rm file1.txt file2.txt file3.txt
+```console
+$ printf '%s\n' *.jpg | xargs ls
+xargs: unmatched single quote; by default quotes are special to xargs unless you use the -0 option
 ```
 
-### Syntax
+The character that would separate names safely is a new line, one might think. But a file name may contain even that. Only two bytes can never be in it, the slash and the zero byte. So there is an agreement among the tools to end each name with a zero byte. `find` does it with `-print0`, and `xargs` understands it with `-0`:
 
-The general form is:
+![The same two names, split at white space into four words, and split at zero bytes into two](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/xargs_split.svg)
 
-```bash
-command-producing-items | xargs [XARGS_OPTIONS] command [COMMAND_OPTIONS]
+```console
+$ find . -name '*.tmp' -print0 | xargs -0 rm --
+$ printf '%s\0' *.jpg | xargs -0 ls -s
+12 ben's cake.jpg
+40 bread.jpg
+32 rye.jpg
+20 summer cake.jpg
 ```
 
-For example:
+With `-0`, nothing is special any more, neither spaces nor quotes nor backslashes. Use the pair `-print0` and `-0` always, not only when you expect strange names. `grep -lZ`, `sort -z` and `git ls-files -z` speak the same language. If a list really has one item per line, for example a list of host names from a file, `xargs -d '\n'` splits only at the ends of lines.
 
-```bash
-printf '%s\n' one two three | xargs echo
+And what is the `--` for? It belongs to `rm`, not to `xargs`, and it means "no more options from here on". A name can also begin with a minus sign:
+
+```console
+$ touch -- -l
+$ printf '%s\0' * | xargs -0 ls
+-rw-rw-r-- 1 ada ada 10000 Dec 28 09:00 ben's cake.jpg
+-rw-rw-r-- 1 ada ada 40000 Dec 28 09:00 bread.jpg
+-rw-rw-r-- 1 ada ada 30000 Dec 28 09:00 rye.jpg
+-rw-rw-r-- 1 ada ada 20000 Dec 28 09:00 summer cake.jpg
+$ printf '%s\0' * | xargs -0 ls --
+-l
+ben's cake.jpg
+bread.jpg
+rye.jpg
+summer cake.jpg
+$ rm -- -l
 ```
 
-produces:
+In the first listing `ls` took the file `-l` for its option. With `rm` and a file called `-rf` the joke would be less funny. (`find .` prints names that start with `./`, so there it cannot happen. It is still a good habit.)
 
-```text
-one two three
-```
+### How many at once?
 
-Here, `printf` writes three items to standard output. `xargs` reads them and executes a command equivalent to:
+Without instructions, `xargs` puts as many words as it can into one command. `-n` sets a maximum:
 
-```bash
-echo one two three
-```
-
-### Standard Input Versus Command Arguments
-
-A pipe (`|`) connects the standard output of one process to the standard input of another process. It does **not** automatically turn each line into a command-line argument.
-
-For example:
-
-```bash
-printf '%s\n' alpha beta | cat
-```
-
-works because `cat` can read data from standard input.
-
-By contrast, commands such as `rm`, `mkdir`, and many uses of `cp` need pathnames supplied as arguments:
-
-```bash
-rm alpha beta
-```
-
-This is where `xargs` is useful:
-
-```bash
-printf '%s\n' alpha beta | xargs rm
-```
-
-A useful mental model is:
-
-```text
-pipe:   stdout -> stdin
-xargs:  stdin  -> argv
-```
-
-where `argv` is the argument list passed to a program.
-
-### Common Options
-
-| Option | Description | Example |
-|--------|-------------|---------|
-| `-n N` | Pass at most `N` input items to each command invocation. | `xargs -n 2 echo` |
-| `-I {}` | Replace `{}` in the command with one input item at a time. | `xargs -I {} mv {} backup/` |
-| `-P N` | Run up to `N` command invocations in parallel. | `xargs -P 4 -n 1 gzip` |
-| `-0` | Read NUL-separated input instead of whitespace-separated input. | `find . -print0 | xargs -0 rm --` |
-| `-t` | Print each generated command before executing it. | `xargs -t echo` |
-| `-r` | On GNU `xargs`, do not run the command when input is empty. | `xargs -r rm --` |
-
-The `-r` option is provided by GNU `xargs` and is not specified by POSIX, so scripts intended for multiple Unix systems should not assume it is available.
-
-### Controlling How Many Arguments Are Passed
-
-By default, `xargs` tries to place as many input items as practical into each command invocation, up to system command-line size limits.
-
-Suppose the input is:
-
-```bash
-printf '%s\n' one two three four
-```
-
-Using `-n 2` runs `echo` with two arguments at a time:
-
-```bash
-printf '%s\n' one two three four | xargs -n 2 echo
-```
-
-Output:
-
-```text
+```console
+$ printf '%s\n' one two three four five | xargs echo
+one two three four five
+$ printf '%s\n' one two three four five | xargs -n 2 echo
 one two
 three four
+five
 ```
 
-This is useful when a command should process only a fixed number of arguments per invocation.
+This is more than cosmetics. The kernel limits how long a command line may be, normally to 2 MB. A pattern that fits too many files hits this limit:
 
-### Replacement with `-I`
-
-The `-I` option defines a replacement token. A common convention is `{}`:
-
-```bash
-printf '%s\n' server1 server2 server3 | xargs -I {} echo "checking {}"
+```console
+$ mkdir readings
+$ seq 100000 | sed 's|.*|readings/sensor-&.txt|' | xargs touch
+$ rm readings/*
+bash: /usr/bin/rm: Argument list too long
+$ printf '%s\0' readings/* | xargs -0 rm
+$ rmdir readings
 ```
 
-Output:
+The shell has turned `readings/*` into 100 000 names and could not start `rm` with them. `xargs` knows the limit and starts as many commands as necessary, each with up to 128 kB of names. (`printf` had no problem, because it is built into the shell, and so no program was started.)
 
-```text
-checking server1
-checking server2
-checking server3
+You can also see why it does not simply start one command for each file. Starting a program costs about a millisecond, and for small tasks this is most of the work. We set the permissions of 5000 files, in groups of different sizes:
+
+![Time for 5000 files against the number of files per command: one file per command takes seconds, a hundred files per command hundredths of a second](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/xargs_batches.svg)
+
+From about a hundred files per command on, there is little left to gain. So use `-n 1` only if the command accepts just one name, or together with `-P`, which comes below.
+
+### The name in the middle
+
+`xargs` appends the words at the end. If they belong somewhere else, `-I` defines a placeholder, usually `{}`:
+
+```console
+$ printf '%s\n' web1 web2 | xargs -I {} echo ssh {} uptime
+ssh web1 uptime
+ssh web2 uptime
+$ mkdir backup
+$ printf '%s\0' *.jpg | xargs -0 -I {} cp -- {} backup/{}.old
+$ ls backup
+ben's cake.jpg.old
+bread.jpg.old
+rye.jpg.old
+summer cake.jpg.old
 ```
 
-Each input item causes a separate command invocation.
+With `-I`, one command is started for each item, and an item is then a whole line, spaces included. (Quotes stay special here too, unless you use `-0` or `-d`.) For copying many files into one directory you do not need it. `cp -t backup` takes the target first, and then `xargs -0 cp -t backup --` can handle all names in one go.
 
-Another example copies files into a backup directory:
+If you need a pipe or a variable for each item, you need a shell, and here is a trap that has opened security holes in real scripts. This looks reasonable:
 
-```bash
-printf '%s\n' config.ini app.conf | xargs -I {} cp -- {} backup/
+```console
+$ touch 'rolls$(touch HACKED).jpg'
+$ find . -name 'rolls*' -print0 | xargs -0 -I {} sh -c 'echo "found {}"'
+found ./rolls.jpg
+$ ls
+HACKED
+backup
+ben's cake.jpg
+bread.jpg
+rolls$(touch HACKED).jpg
+rye.jpg
+summer cake.jpg
 ```
 
-The generated commands are conceptually:
+`xargs` pasted the name into the *program text* of the shell, and the shell executed what was in it. Anybody who can create a file in this directory can run commands under your name. Hand the name over as an argument instead:
 
-```bash
-cp -- config.ini backup/
-cp -- app.conf backup/
+```console
+$ rm HACKED
+$ find . -name 'rolls*' -print0 | xargs -0 -n 1 sh -c 'echo "found $1"' _
+found ./rolls$(touch HACKED).jpg
+$ rm rolls*
 ```
 
-For simple commands where arguments can appear at the end, `-I` is often unnecessary. For example:
+The shell now gets the name in `$1`, as data. The `_` fills the place of `$0`, the name of the script.
 
-```bash
-printf '%s\n' file1 file2 | xargs rm --
+### Several at the same time
+
+`-P` allows a number of commands to run in parallel. Four jobs that each wait for one second:
+
+```console
+$ TIMEFORMAT='%0R s'
+$ time printf '%s\n' 1 1 1 1 | xargs -n 1 sleep
+4 s
+$ time printf '%s\n' 1 1 1 1 | xargs -n 1 -P 4 sleep
+1 s
 ```
 
-is simpler than:
+The `-n 1` is needed here. Without it, `xargs` would put all words into a single command, and there would be nothing to run in parallel. How much you gain depends on what the jobs do. This was measured on a machine with two processors:
 
-```bash
-printf '%s\n' file1 file2 | xargs -I {} rm -- {}
+![Eight jobs that calculate do not get faster beyond two at a time, eight jobs that wait get faster with every step](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/xargs_parallel.svg)
+
+Compressing files keeps a processor busy, so more than two jobs only get in each other's way: with four at a time each one takes twice as long. `nproc` prints the number of processors, and `-P "$(nproc)"` is a good choice for such work. Jobs that wait for a network, as `ssh` and `curl` do, hardly need a processor, and there 20 at a time can be sensible, if the other side does not mind.
+
+Results come in the order in which the jobs finish, and long outputs can be mixed up:
+
+```console
+$ printf '%s\n' 3 1 2 | xargs -n 1 -P 3 sh -c 'sleep $1; echo "job $1 done"' _
+job 1 done
+job 2 done
+job 3 done
 ```
 
-### Parallel Execution with `-P`
+If that matters, let each job write to its own file, or use GNU `parallel`, which collects the output of each job. And do not use `-P` when one job needs the result of another.
 
-The `-P` option allows multiple command invocations to run concurrently:
+### Before and after
 
-```bash
-printf '%s\n' archive1 archive2 archive3 archive4 | xargs -n 1 -P 4 gzip
+A mistake with `xargs rm` cannot be undone. So first let a harmless command take the place of the dangerous one:
+
+```console
+$ printf '%s\0' *cake.jpg | xargs -0 printf 'would remove: %s\n'
+would remove: ben's cake.jpg
+would remove: summer cake.jpg
 ```
 
-In this example:
+`-t` prints each command just before it runs, and `-p` also asks for permission.
 
-- `-n 1` gives one archive name to each `gzip` invocation.
-- `-P 4` permits up to four `gzip` processes to run at the same time.
+What happens if there is nothing to do? GNU `xargs` runs the command once anyway, without arguments. For `rm` that gives an error message, but there are commands for which "no arguments" means "everything here". `-r` prevents it:
 
-Parallel execution can reduce processing time for independent CPU-bound or I/O-bound tasks, but it should not be used when commands depend on running in a specific order or modify the same resource.
-
-### Filenames, Whitespace, and the `-0` Option
-
-The most important safety issue with `xargs` is filename parsing.
-
-By default, `xargs` treats blanks, tabs, newlines, quotes, and backslashes as input syntax. Therefore, this pattern is unsafe for arbitrary filenames:
-
-```bash
-find . -type f | xargs rm
+```console
+$ find . -name '*.nothing' -print0 | xargs -0 ls
+backup
+ben's cake.jpg
+bread.jpg
+rye.jpg
+summer cake.jpg
+$ find . -name '*.nothing' -print0 | xargs -0 -r ls
 ```
 
-A pathname such as:
+The first command listed the whole directory. `-r`, `-0` and `-print0` were extensions for a long time. Since 2024 they are part of the POSIX standard, so you will find them on nearly every system.
 
-```text
-./old reports/report 1.txt
+If one of the commands fails, `xargs` still does the others and reports 123 at the end. A command that ends with 255 stops it at once:
+
+```console
+$ printf '%s\0' bread.jpg missing.jpg rye.jpg | xargs -0 -n 1 ls; echo "status $?"
+bread.jpg
+ls: cannot access 'missing.jpg': No such file or directory
+rye.jpg
+status 123
 ```
 
-contains spaces and can be interpreted incorrectly.
+### Do you need it?
 
-A robust pattern is to use NUL-delimited records:
+Often there is a simpler way. If the shell can describe the files with a pattern, `rm -- *.tmp` is all you need. The often seen `ls | grep .tmp | xargs rm` does the same with three programs and fails with spaces. If `find` has selected the files, it can also start the command:
 
-```bash
-find . -type f -print0 | xargs -0 rm --
+| | |
+| --- | --- |
+| `find . -name '*.tmp' -delete` | for deleting, no other program at all |
+| `find . -name '*.html' -exec chmod 644 {} +` | many names per command, like `xargs` |
+| `find . -name '*.html' -exec chmod 644 {} \;` | one command per file, slow as shown above |
+
+All three are safe for any name, and with no results they do nothing. Then `xargs` remains for two cases: when you want `-P`, and when the names come from something other than `find`. If you want to do several things with each file, a loop is easier to read:
+
+```console
+$ find . -maxdepth 1 -name '*.jpg' -print0 | sort -z | while IFS= read -r -d '' photo; do
+>     echo "$photo: $(wc -c < "$photo") bytes"
+> done
+./ben's cake.jpg: 10000 bytes
+./bread.jpg: 40000 bytes
+./rye.jpg: 30000 bytes
+./summer cake.jpg: 20000 bytes
 ```
 
-Here:
+`IFS=` keeps spaces at the ends of a name, `-r` keeps backslashes, and `-d ''` reads up to a zero byte. One thing to know about this loop: commands in it share its standard input. An `ssh` in there reads the rest of your list and the loop ends after the first round. Give it `ssh -n` or `< /dev/null`. `xargs` does this for its commands by itself.
 
-- `find ... -print0` terminates each pathname with a NUL byte.
-- `xargs -0` reads NUL-separated items.
-- Spaces, tabs, quotes, and newlines inside filenames remain part of the filename.
+More about searching is in [Finding Files](https://github.com/djeada/Linux-Notes/blob/main/notes/finding_files.md).
 
-This is the preferred `find` + `xargs` pattern when arbitrary pathnames are possible.
+### Exercises
 
-### The Meaning of `--`
+**1.** Without running it: what does `echo "a b c" | xargs -I {} echo "[{}]"` print, and what does `echo "a b c" | xargs -n 1 echo` print? Then try it.
 
-Many Unix commands use `--` to mark the end of command options. Arguments appearing after it are treated as operands even if they begin with `-`.
+<details>
+<summary>Answer</summary>
 
-Consider a file literally named:
-
-```text
--rf
+```console
+$ echo "a b c" | xargs -I {} echo "[{}]"
+[a b c]
+$ echo "a b c" | xargs -n 1 echo
+a
+b
+c
 ```
 
-This is dangerous:
+With `-I` an item is a whole line. Otherwise it is a word.
 
-```bash
-rm -rf
+</details>
+
+**2.** Compute the SHA-256 sums of all photos, two at a time, and save them in a file sorted by name.
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ find . -maxdepth 1 -name '*.jpg' -print0 | xargs -0 -n 1 -P 2 sha256sum | sort -k 2 > sums.txt
+$ cut -c1-8,65- sums.txt
+b3ef05ce  ./ben's cake.jpg
+b907c7b5  ./bread.jpg
+f45ba18b  ./rye.jpg
+4eda0e62  ./summer cake.jpg
 ```
 
-because `rm` interprets `-rf` as options.
+The sorting is necessary because the jobs may finish in any order.
 
-To explicitly treat it as a filename:
+</details>
 
-```bash
-rm -- -rf
-```
+**3.** `git branch --merged | grep -v main | xargs git branch -d` deletes old branches. What happens if there are none?
 
-The same rule applies when `xargs` invokes `rm`:
+<details>
+<summary>Answer</summary>
 
-```bash
-printf '%s\n' '-rf' | xargs rm --
-```
+`xargs` runs `git branch -d` once without a name, and git complains that a branch name is required. With `xargs -r` nothing happens. Here it is only ugly, but with a command that does something without arguments it would be an error.
 
-In this command, the `--` belongs to **`rm`**, not to `xargs`. `xargs` constructs a command similar to:
+</details>
 
-```bash
-rm -- -rf
-```
+**4.** A list `users.txt` contains one name per line. Why is `xargs -n 1 -P 8 ./create-user.sh < users.txt` a bad idea if the script does "read the highest ID, add one, write the new user"?
 
-Many tools support this convention, including `rm`, `cp`, `mv`, `grep`, and others.
+<details>
+<summary>Answer</summary>
 
-### Using `find` with `xargs`
+Two scripts can read the same highest ID at the same time and create two users with one ID. Parallel jobs must be independent of each other. What they share has to be protected, for example with `flock`.
 
-A common pattern is to let `find` select files and `xargs` invoke another command.
+</details>
 
-Compress all `.log` files:
+**5.** A colleague uses `xargs wc -l` to count the lines of all his source files, and takes the number in the last line, "total". For large projects the number is much too small. Why?
 
-```bash
-find logs -type f -name '*.log' -print0 | xargs -0 -n 1 gzip
-```
+<details>
+<summary>Answer</summary>
 
-Remove matching temporary files:
+The names did not fit into one command, so `xargs` started `wc` several times, and each one printed a total of its own. The last line is only the sum of the last group. This is the price of the automatic splitting: a command that summarises all its arguments may be started more than once. `find ... -print0 | xargs -0 cat | wc -l` gives the true sum.
 
-```bash
-find . -type f -name '*.tmp' -print0 | xargs -0 rm --
-```
-
-Calculate checksums in parallel:
-
-```bash
-find images -type f -print0 | xargs -0 -n 1 -P 4 sha256sum
-```
-
-### `find -exec` Versus `xargs`
-
-The `find` command can execute commands directly, so `xargs` is not always necessary.
-
-Run once per file:
-
-```bash
-find . -type f -name '*.tmp' -exec rm -- {} \;
-```
-
-Batch many files into each invocation:
-
-```bash
-find . -type f -name '*.tmp' -exec rm -- {} +
-```
-
-The `{} +` form is often a clean alternative to:
-
-```bash
-find . -type f -name '*.tmp' -print0 | xargs -0 rm --
-```
-
-Both approaches safely handle unusual filenames.
-
-A practical comparison is:
-
-| Approach | Characteristics |
-|----------|-----------------|
-| `find ... -exec command {} \;` | Executes once per pathname; simple but may create many processes. |
-| `find ... -exec command {} +` | Batches pathnames safely without requiring `xargs`. |
-| `find ... -print0 | xargs -0 command` | Batches safely and provides features such as `-P` parallelism. |
-
-### Shell Globbing Versus `xargs`
-
-Sometimes `xargs` is unnecessary because the shell can already generate the argument list.
-
-To remove entries beginning with `soi` in the current directory:
-
-```bash
-rm -rf -- soi*
-```
-
-The shell expands `soi*` before `rm` runs, producing a command conceptually similar to:
-
-```bash
-rm -rf -- soi-audio soi-beards soi-maps soi-minimap
-```
-
-A pipeline such as:
-
-```bash
-ls | grep soi | xargs rm -rf --
-```
-
-is less robust. Parsing `ls` output is generally unnecessary, and unusual filenames can make text-based pipelines ambiguous. When a shell glob expresses the selection directly, prefer the glob.
-
-### Previewing Commands Before Running Them
-
-Before using `xargs` with destructive commands, replace the destructive command with `printf` or `echo`, or use `xargs -t`.
-
-For example:
-
-```bash
-find . -type f -name '*.tmp' -print0 | xargs -0 -t rm --
-```
-
-The `-t` option prints commands as they are executed.
-
-For an entirely non-destructive preview:
-
-```bash
-find . -type f -name '*.tmp' -print0 | xargs -0 -n 1 printf 'would remove: %s\n'
-```
-
-This makes it easier to confirm the selected pathnames before deleting anything.
-
-### Empty Input
-
-An important detail is what happens when the producer returns no items.
-
-On GNU systems, `xargs` normally runs the command once even when there is no input. GNU `xargs -r` prevents this:
-
-```bash
-find . -type f -name '*.tmp' -print0 | xargs -0 -r rm --
-```
-
-For scripts that need portability across systems where `-r` may not exist, `find -exec ... {} +` is often a convenient alternative.
-
-### Practical Patterns
-
-#### Change Permissions on Matching Files
-
-```bash
-find public -type f -name '*.html' -print0 | xargs -0 chmod 644
-```
-
-#### Search a Generated File List
-
-```bash
-find logs -type f -name '*.log' -print0 | xargs -0 grep -n -- 'ERROR'
-```
-
-#### Run Four Jobs in Parallel
-
-```bash
-printf '%s\n' host1 host2 host3 host4 | xargs -n 1 -P 4 ping -c 1
-```
-
-#### Process One Item at a Time with a Placeholder
-
-```bash
-printf '%s\n' alpha beta gamma | xargs -I {} sh -c 'printf "item: %s\n" "$1"' _ {}
-```
-
-When a shell command is needed inside `xargs`, pass the item as a positional parameter rather than interpolating untrusted text directly into shell code.
-
-### Common Mistakes
-
-I. **Parsing `ls` output**
-
-Avoid:
-
-```bash
-ls | grep '.log' | xargs rm
-```
-
-Prefer a shell glob when possible:
-
-```bash
-rm -- *.log
-```
-
-or use `find` with NUL delimiters:
-
-```bash
-find . -maxdepth 1 -type f -name '*.log' -print0 | xargs -0 rm --
-```
-
-II. **Forgetting unusual filenames**
-
-Avoid newline-delimited filename processing when filenames may contain spaces or newlines. Use `-print0` together with `-0`.
-
-III. **Confusing pipe input with arguments**
-
-This:
-
-```bash
-printf '%s\n' file1 file2 | rm
-```
-
-does not make `file1` and `file2` arguments to `rm`.
-
-This does:
-
-```bash
-printf '%s\n' file1 file2 | xargs rm --
-```
-
-IV. **Assuming `--` belongs to `xargs`**
-
-In:
-
-```bash
-xargs rm -rf --
-```
-
-`xargs` is being asked to run the command `rm -rf -- ...`. The `--` terminates option processing for `rm`.
-
-V. **Using parallel execution for dependent operations**
-
-Do not use `-P` when one invocation must finish before the next one starts.
-
-### Challenges
-
-1. Use `printf` and `xargs` to create three directories named `alpha`, `beta`, and `gamma`.
-2. Use `xargs -n 2` to print six words two at a time. Observe how many times the command runs.
-3. Use `xargs -I {}` to transform a list of usernames into messages such as `checking alice`.
-4. Create files whose names contain spaces, then compare plain `find | xargs` with the safe `find -print0 | xargs -0` form.
-5. Find all `.tmp` files below a test directory and preview their deletion without deleting them.
-6. Repeat the previous task using `find -exec ... {} +` instead of `xargs`.
-7. Use `xargs -P 4` to calculate checksums for several files concurrently.
-8. Create a file whose name begins with `-` and remove it safely using `rm -- filename`.
-9. Explain the difference between `command1 | command2` and `command1 | xargs command2` in terms of standard input and command arguments.
-10. For a set of files sharing a simple prefix, compare a shell glob with an `ls | grep | xargs` pipeline and identify which approach is simpler and safer.
+</details>

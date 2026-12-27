@@ -78,16 +78,16 @@ docker run --rm alpine ps
 #### Q. You run the commands below. What does the second command print?
 
 ```bash
-docker run --name w alpine sh -c 'echo data > /keep.txt'
+docker run --name web alpine sh -c 'echo data > /keep.txt'
 docker run --rm alpine cat /keep.txt
 ```
 
 * [ ] `data`
 * [ ] An empty line
 * [x] `cat: can't open '/keep.txt': No such file or directory`
-* [ ] An error saying the name `w` is already in use
+* [ ] An error saying the name `web` is already in use
 
-> **Explanation:** The file was written to the writable layer of container `w` only. A new container starts from the unchanged image. The data is still in `w` (`docker cp w:/keep.txt -` or `docker start w` would find it) until `w` is removed.
+> **Explanation:** The file was written to the writable layer of container `web` only. A new container starts from the unchanged image. The data is still in `web` (`docker cp web:/keep.txt -` or `docker start web` would find it) until `web` is removed.
 
 #### Q. In `docker diff` output, what do the letters `A`, `C` and `D` mean?
 
@@ -221,8 +221,8 @@ CMD ["server"]
 #### Q. `/etc/apk` in the `alpine` image contains files. What do the two commands list?
 
 ```bash
-docker volume create v
-docker run --rm -v v:/etc/apk alpine ls /etc/apk
+docker volume create apk
+docker run --rm -v apk:/etc/apk alpine ls /etc/apk
 docker run --rm -v "$PWD/emptydir":/etc/apk alpine ls /etc/apk
 ```
 

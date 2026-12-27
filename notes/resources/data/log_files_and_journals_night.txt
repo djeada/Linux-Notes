@@ -1,0 +1,134 @@
+Created symlink '/etc/systemd/system/multi-user.target.wants/shop.service' → '/etc/systemd/system/shop.service'.
+Tue Dec 29 02:40:38 UTC 2026
+Tue Dec 29 02:41:29 UTC 2026
+Tue Dec 29 02:41:37 UTC 2026
+Tue Dec 29 02:42:21 UTC 2026
+Tue Dec 29 02:42:44 UTC 2026
+Tue Dec 29 02:43:21 UTC 2026
+Tue Dec 29 02:44:12 UTC 2026
+Tue Dec 29 02:44:20 UTC 2026
+Tue Dec 29 02:45:04 UTC 2026
+Tue Dec 29 02:45:27 UTC 2026
+Tue Dec 29 02:46:04 UTC 2026
+Tue Dec 29 02:46:55 UTC 2026
+Tue Dec 29 02:47:03 UTC 2026
+Tue Dec 29 02:47:47 UTC 2026
+Tue Dec 29 02:48:10 UTC 2026
+Tue Dec 29 02:48:47 UTC 2026
+Tue Dec 29 02:49:38 UTC 2026
+Tue Dec 29 02:49:46 UTC 2026
+Tue Dec 29 02:50:30 UTC 2026
+Tue Dec 29 02:50:53 UTC 2026
+Tue Dec 29 02:51:30 UTC 2026
+Tue Dec 29 02:52:21 UTC 2026
+Tue Dec 29 02:52:29 UTC 2026
+Tue Dec 29 02:53:13 UTC 2026
+Tue Dec 29 02:53:36 UTC 2026
+Tue Dec 29 02:54:13 UTC 2026
+Tue Dec 29 02:55:04 UTC 2026
+Tue Dec 29 02:55:12 UTC 2026
+Tue Dec 29 02:55:56 UTC 2026
+Tue Dec 29 02:56:19 UTC 2026
+Tue Dec 29 02:59:56 UTC 2026
+Tue Dec 29 03:01:14 UTC 2026
+Tue Dec 29 03:01:47 UTC 2026
+Tue Dec 29 03:02:16 UTC 2026
+Tue Dec 29 03:03:17 UTC 2026
+Tue Dec 29 03:03:50 UTC 2026
+Tue Dec 29 03:04:19 UTC 2026
+Tue Dec 29 03:05:20 UTC 2026
+Tue Dec 29 03:05:53 UTC 2026
+Tue Dec 29 03:06:22 UTC 2026
+Tue Dec 29 03:07:23 UTC 2026
+Tue Dec 29 03:07:56 UTC 2026
+Tue Dec 29 03:08:25 UTC 2026
+Tue Dec 29 04:12:00 UTC 2026
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+Permission denied, please try again.
+root@203.0.113.80: Permission denied (publickey,password).
+git@203.0.113.80: Permission denied (publickey,password).
+test@203.0.113.80: Permission denied (publickey,password).
+Permission denied, please try again.
+oracle@203.0.113.80: Permission denied (publickey,password).
+admin@203.0.113.80: Permission denied (publickey,password).
+Tue Dec 29 07:31:10 UTC 2026
+Warning: Permanently added '203.0.113.80' (ED25519) to the list of known hosts.
+Permission denied, please try again.
+@@@
+1798513200
+nginx 1798512001.411 200 /
+nginx 1798512038.417 200 /bread
+nginx 1798512089.422 200 /
+nginx 1798512097.427 200 /cake
+nginx 1798512141.432 200 /bread
+nginx 1798512164.437 200 /
+nginx 1798512201.443 200 /bread
+nginx 1798512252.448 200 /
+nginx 1798512260.453 200 /cake
+nginx 1798512304.458 200 /bread
+nginx 1798512327.463 200 /
+nginx 1798512364.468 200 /bread
+nginx 1798512415.473 200 /
+nginx 1798512423.479 200 /cake
+nginx 1798512467.484 200 /bread
+nginx 1798512490.490 200 /
+nginx 1798512527.495 200 /bread
+nginx 1798512578.500 200 /
+nginx 1798512586.506 200 /cake
+nginx 1798512630.515 200 /bread
+nginx 1798512653.521 200 /
+nginx 1798512690.526 200 /bread
+nginx 1798512741.531 200 /
+nginx 1798512749.536 200 /cake
+nginx 1798512793.541 200 /bread
+nginx 1798512816.546 200 /
+nginx 1798512853.551 200 /bread
+nginx 1798512904.555 200 /
+nginx 1798512912.560 200 /cake
+nginx 1798512956.566 200 /bread
+nginx 1798512979.571 404 /favicon.ico
+nginx 1798513200.263 502 /report?year=2026
+nginx 1798513202.010 502 /
+nginx 1798513202.416 502 /bread
+nginx 1798513202.821 502 /bread
+nginx 1798513203.227 502 /
+nginx 1798513203.633 502 /cake
+nginx 1798513213.040 200 /bread
+nginx 1798513274.045 200 /
+nginx 1798513307.050 200 /cake
+nginx 1798513336.055 200 /bread
+nginx 1798513397.060 200 /
+nginx 1798513430.064 200 /cake
+nginx 1798513459.069 200 /bread
+nginx 1798513520.073 200 /
+nginx 1798513553.078 200 /cake
+nginx 1798513582.082 200 /bread
+nginx 1798513643.087 200 /
+nginx 1798513676.091 200 /cake
+journal 1798512000.311679 systemd[1]: Started shop.service - Bread shop.
+journal 1798512000.363991 python3[863]: shop is open
+journal 1798513200.200185 systemd[1]: Starting report.service - Report of the year...
+journal 1798513200.219364 python3[863]: report: loading all orders into memory
+journal 1798513200.263719 systemd[1]: shop.service: A process of this unit has been killed by the OOM killer.
+journal 1798513200.263768 systemd[1]: shop.service: Main process exited, code=killed, status=9/KILL
+journal 1798513200.263793 systemd[1]: shop.service: Failed with result 'oom-kill'.
+journal 1798513200.264112 systemd[1]: shop.service: Consumed 75ms CPU time, 100M memory peak.
+journal 1798513200.265126 systemd[1]: report.service: Main process exited, code=exited, status=22/n/a
+journal 1798513200.265193 systemd[1]: report.service: Failed with result 'exit-code'.
+journal 1798513200.265287 systemd[1]: Failed to start report.service - Report of the year.
+journal 1798513208.500593 systemd[1]: shop.service: Scheduled restart job, restart counter is at 1.
+journal 1798513208.501701 systemd[1]: Started shop.service - Bread shop.
+journal 1798513208.553913 python3[1379]: shop is open
+kernel 1798513200.263242 kernel: Memory cgroup out of memory: Killed process 863 (python3) total-vm:335212kB, anon-rss:102012kB, file-rss:8968kB, shmem-rss:0kB, UID:999 pgtables:276kB oom_score_adj:0

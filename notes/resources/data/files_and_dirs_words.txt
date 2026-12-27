@@ -1,0 +1,4 @@
+card/IMG_0101.jpg|card/IMG_0102.jpg|card/IMG_0103.jpg|
+card/IMG_010?.png|
+card/*.jpg|
+lisbon|porto|faro|

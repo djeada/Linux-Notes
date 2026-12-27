@@ -1,395 +1,334 @@
-## Understanding Users
+## Managing Users
 
-In Linux, user management is a crucial aspect of system administration. A user is essentially an entity that can log into the computer system and perform tasks based on the permissions granted to them. The Linux operating system stores user-related information in a couple of key files: `/etc/passwd` and `/etc/shadow`.
+On Monday Ben starts to work at the bakery. He needs an account on the server, access to the files of the team, and the right to restart one service, but no more than that. On Friday Cleo leaves. From then on she must not be able to log in, but her files are still needed.
 
-### /etc/passwd File
+All of this is easier once you know how little a user is. For the kernel, a user is a number. The name, the password, the home directory and the groups are lines in a few text files, and nearly every command in this note does nothing but change these lines. When something goes wrong, it is usually because a number and a line no longer fit together.
 
-This file contains basic information about each user on the system, including:
+### A user is a number
 
-* **Username**: The name that the user utilizes for logging in.
-* **User ID (UID)**: A unique numeric identifier associated with the user.
-* **Group ID (GID)**: A unique numeric identifier for the primary group of the user.
-* **Home Directory**: The directory where the user is taken upon logging in. This is usually where personal files and configurations are stored.
-* **Default Shell**: The default program that is launched when a user logs in. Typically, this is a command-line shell like bash or sh.
-
-Although `/etc/passwd` does have a field for passwords, modern systems don't store the actual password here. Instead, they use a placeholder (often 'x') and keep the real password data in the `/etc/shadow` file.
-
-To view the content of this file, you can use:
-
-```bash
-less /etc/passwd
+```console
+$ id
+uid=1000(ada) gid=1000(ada) groups=1000(ada)
+$ getent passwd ada
+ada:x:1000:1000:Ada:/home/ada:/bin/bash
 ```
 
-If you want a concise list of all user names in the system, use the following:
+The number of the user is the *UID* and the number of a group the *GID*. Every running program carries them, and every file stores the numbers of its owner and its group, not the names. `ls -l` translates them for you, and `ls -ln` shows what is really there.
 
-```bash
-awk -F: '{ print $1}' /etc/passwd | uniq
+`getent passwd` prints lines from the file `/etc/passwd`. If your company keeps the accounts in a central directory, `getent` finds them there too, but the file does not contain them (see [LDAP](https://github.com/djeada/Linux-Notes/blob/main/notes/ldap.md)). A line has seven fields: name, a placeholder for the password, UID, GID of the main group, a comment (usually the full name), home directory, and the program that is started after login.
+
+```console
+$ getent passwd root sshd nobody
+root:x:0:0:root:/root:/bin/bash
+sshd:x:989:65534:sshd user:/run/sshd:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
 ```
 
-This reads `/etc/passwd` and prints the username field. `uniq` removes only adjacent duplicate lines; use `sort -u` if you need to deduplicate an arbitrary list. `getent passwd` queries configured account sources as well as local files, so it can also show directory-service accounts.
+UID 0 is `root`. It is the number that gives all the power and not the name. Below 1000 are the accounts of services. They exist so that a web server or a database runs with rights of its own, and nobody logs in to them. That is what `nologin` in the last field is for. People get numbers from 1000 on.
 
-### /etc/shadow File
+### A new colleague
 
-The `/etc/shadow` file is more security-sensitive because it contains password hashes and password-aging data, such as:
-
-* **Password Hash**: A salted one-way password hash, or a marker such as `!` or `*` that prevents password authentication. The original password is not stored in decryptable form.
-* **Password Expiration:** Details about when the password was last changed and when it will expire.
-* **Account Aging**: Inactivity and account-expiration fields. Password-reuse history, when configured, is managed separately by authentication modules rather than stored as a history list in `/etc/shadow`.
-
-Because of the sensitive nature of its content, only the root user or users with appropriate privileges can access this file.
-
-To inspect its content:
-
-```bash
-less /etc/shadow
+```console
+$ sudo useradd -m -s /bin/bash -c "Ben" ben
+$ getent passwd ben
+ben:x:1001:1001:Ben:/home/ben:/bin/bash
+$ sudo ls -A /home/ben
+.bash_logout
+.bashrc
+.profile
 ```
 
-Run that command with appropriate administrative privileges and keep its output private. The [shadow format manual](https://man7.org/linux/man-pages/man5/shadow.5.html) describes the fields.
+If you forget the `sudo` on Debian, you read "command not found", because `/usr/sbin` is not in the `PATH` of ordinary users. `-m` creates the home directory and fills it with a copy of `/etc/skel`. If you want every new user to have a certain file, put it there. `-s` chooses the shell. Give both, because the defaults differ. On Debian and Ubuntu `useradd` alone creates no home directory and sets the simple `/bin/sh`. On Fedora and RHEL you get a home directory and Bash. Ben can change his shell later with `chsh -s /bin/zsh`, if the new one is listed in `/etc/shells`.
 
-## The Superuser (root)
+Debian also has `adduser`, which asks for everything and has more comfortable defaults. It is good by hand and bad in scripts, because on Fedora and RHEL the same name is only a link to `useradd`.
 
-The root user's primary purpose is to handle system administration tasks, from installing software system-wide to modifying system configurations. A few key points to remember:
+Ben cannot log in yet, because he has no password. You set it with `sudo passwd ben`, which asks twice. Where nobody can type, `chpasswd` reads it:
 
-- **Login Name**: Typically, the root user's login name is `root`.
-- **Password Access**: A password is typically required to access the root account. This password should be meticulously chosen to ensure it's strong and resilient against brute-force attacks.
-
-🔴 **Caution**: The immense power vested in the root account means you need to exercise caution. For instance, the command `rm -rf /*` executed as root will erase all files in the root directory, rendering the system unusable.
-
-### Adding a User to the sudo Group
-
-Rather than logging in directly as root, many Linux users prefer to employ `sudo` — a command that allows permitted users to execute a command as the superuser.
-
-I. On Debian and its derivatives:
-
-```bash
-usermod -aG sudo adam
+```console
+$ echo 'ben:rye-and-honey' | sudo chpasswd
+$ sudo passwd -e ben
+passwd: password changed.
+$ sudo chage -l ben
+Last password change                                    : password must be changed
+Password expires                                        : password must be changed
+Password inactive                                       : password must be changed
+Account expires                                         : never
+Minimum number of days between password change          : 0
+Maximum number of days between password change          : 99999
+Number of days of warning before password expires       : 7
+$ sudo getent shadow ben
+ben:$y$j9T$IImLo/DJ88VqGsUTXycKe.$lN40Xl4ChKXIZVMOy4LTNbtOcnppPvr/oTWjRmMpEb5:0:0:99999:7:::
 ```
 
-II. For RedHat-based distributions, the equivalent group is wheel:
+`passwd -e` makes the password expire at once (`chage -d 0 ben` does the same), so that Ben has to choose his own at the first login. This is the way to hand over a password that you know. `chage` shows and sets the dates. It can also force a new password every 90 days, but NIST advises against this in its guideline SP 800-63B, because people then choose weaker ones.
 
-```bash
-usermod -aG wheel adam
+The password is not in `/etc/passwd`, which everybody may read, but in `/etc/shadow`, which is for root. And it is not the password either. It is a *hash*, a value that can be calculated from the password but not back. At login the system calculates it again and compares.
+
+![The lines of Ben in the files passwd, group and shadow: the UID and GID connect them](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/users_files.svg)
+
+The hash is made of three parts, separated by `$`: the method (`y` for yescrypt), its settings together with the *salt*, a random text that makes equal passwords look different, and the result. The other fields count days, for example the day of the last change and the day on which the account ends. `!` or `*` in place of a hash fits no password at all.
+
+Methods for passwords are slow on purpose. For you a hundredth of a second at login makes no difference. For somebody who has stolen the file and tries out millions of words, they do:
+
+![Passwords that one processor core can try per second with SHA-256, md5crypt, sha512crypt and yescrypt](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/users_hashes.svg)
+
+Take a list of 100 million passwords that have leaked elsewhere. With a plain checksum one core works through it in 13 seconds, with yescrypt in more than nine days, and because of the salt it has to start again for every user. On graphics cards the distance is even larger, since yescrypt also needs a lot of memory for each attempt. But no method helps a password that is near the top of the list.
+
+There is an option `useradd -p`, and it is a trap. It expects the finished hash. `useradd -p Secret123 ben` writes the text `Secret123` into the place of the hash, and no password will ever fit it. It is also visible in the list of processes and in your history.
+
+### Groups
+
+Every user has one main group, which new files get, and any number of additional ones. On most systems the main group has the same name as the user and nobody else in it. Additional groups are for sharing, as in [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md), where you also find `chown` and `chgrp`.
+
+```console
+$ sudo groupadd bakers
+$ sudo groupadd accounts
+$ sudo usermod -aG bakers,accounts ben
+$ id ben
+uid=1001(ben) gid=1001(ben) groups=1001(ben),1002(bakers),1003(accounts)
+$ getent group bakers
+bakers:x:1002:ben
 ```
 
-### Configuring sudo Access
+The last line shows how groups are stored in `/etc/group`: name, placeholder, GID, members. The members of a *main* group are not listed there, because this is already in `/etc/passwd`.
 
-On default Ubuntu/Debian and Fedora/RHEL installations, the rule for the `sudo` or `wheel` group is already enabled in `/etc/sudoers`, so adding the user to the group is enough; the user must log in again for the new group membership to take effect. If the rule is missing, edit the `/etc/sudoers` file to grant sudo access. The safest way to do this is via the visudo command, which prevents saving a corrupted sudoers file.
+The `a` in `-aG` means append. Without it, the list that you give replaces the old one:
 
-Uncomment (or add) the following line to grant the group sudo access:
-
-```bash
-%wheel ALL=(ALL) ALL
+```console
+$ sudo groupadd cashiers
+$ sudo usermod -G cashiers ben
+$ id -nG ben
+ben cashiers
 ```
 
-### Granting Limited sudo Privileges
+Ben has lost `bakers` and `accounts`. People have removed themselves from the group `sudo` in this way, on servers without another administrator. To take somebody out of one group on purpose, use `gpasswd -d`:
 
-For enhanced security, you might want to allow a user to execute only specific commands as the superuser.
-
-To achieve this, use the visudo command to edit the `/etc/sudoers` file. For instance, if you want the user adam to be able to reboot the system without a password prompt:
-
-```bash
-adam ALL = NOPASSWD:/sbin/reboot
+```console
+$ sudo usermod -aG bakers ben
+$ sudo gpasswd -d ben cashiers
+Removing user ben from group cashiers
+$ id -nG ben
+ben bakers
 ```
 
-🔴 **Caution**: Always use the visudo command when editing the `/etc/sudoers` file. This utility ensures the file's integrity, preventing potentially catastrophic errors. A misconfigured sudoers file can lock you out of system-level tasks, which could be devastating.
+One thing confuses everybody at first. You add yourself to a group, and it does not work:
 
-## Switching Between Users
-
-There are times when it's necessary to change from one user to another without logging out. This is especially useful for administrators and developers who might need to access different user environments or run specific commands with varied privileges. The `su` (Substitute User) command facilitates this switch.
-
-### Using the su Command
-
-I. Switching to the Root User
-
-By default, if you simply enter the `su` command without any arguments, you will be prompted for the root password and, upon successful authentication, granted a shell with root privileges.
-
-```bash
-su
+```console
+$ sudo usermod -aG bakers ada
+$ id -nG ada
+ada bakers
+$ id -nG
+ada
 ```
 
-II. Switching to a Specific User
+`id ada` reads the files, and there the change has arrived. `id` without a name asks the running shell, and that still has the groups it got at login. They are never updated in a running program. Log out and in again, on a desktop out of the whole session. For a single command there is `sg`:
 
-If you want to switch to a specific user account, provide that username as an argument to the `su` command. For instance, to switch to the user named adam:
-
-```bash
-su adam
+```console
+$ sg bakers -c 'id -nG'
+bakers ada
 ```
 
-You'll typically be prompted for adam's password unless you are the root user, who can switch to any account without a password.
+### Working as somebody else
 
-III. Executing a Single Command as Another User
+There are two commands for this. `su - ben` starts a shell as Ben and asks for *Ben's* password. `sudo` runs one command as another user, normally root, and asks for *your* password, if the rules allow you to use it. With `sudo`, nobody has to know the password of root, you do not work with full power longer than necessary, and there is a record of who did what:
 
-The `-c` option allows you to run a specific command as another user. Once the command finishes executing, you're returned to your original session. The command's output will be displayed in your current terminal.
-
-For instance, to execute the whoami command (which prints the username of the current user) as adam:
-
-```bash
-su adam -c "whoami"
+```console
+$ sudo -u ben whoami
+ben
+$ sudo journalctl -t sudo -o cat | grep USER=ben
+     ada : PWD=/home/ada ; USER=ben ; COMMAND=/usr/bin/whoami
 ```
 
-This will print adam if the switch was successful.
+(On older Debian systems and with `rsyslog` the same lines are in `/var/log/auth.log`, on RHEL in `/var/log/secure`.)
 
-### Advanced Tips
+`w` shows who is logged in at the moment and what they are running. `last` lists earlier logins. Debian 13 no longer has it and uses `wtmpdb last` from the package `wtmpdb`.
 
-I. Loading the Target User's Environment
+The dash in `su - ben` matters. It makes a *login shell*, which starts in Ben's home directory and with his settings. Without it you become Ben, but stay where you are and keep most of your own environment. (The first line stands for the new password that Ben has chosen. Until then, `su` refuses.)
 
-By using the `-` or `-l` option with `su`, you can switch to another user and also load that user's environment:
-
-```bash
-su - adam
+```console
+$ echo 'ben:honey-and-rye' | sudo chpasswd
+$ sudo su ben -c 'pwd'
+/home/ada
+$ sudo su - ben -c 'pwd'
+/home/ben
 ```
 
-This provides a login shell, meaning it mimics a full login as adam, loading adam's shell startup files and environment variables.
+`sudo -i` does the same for root, and `sudo -u ben -i` for Ben. If you do not ask for this, `sudo` passes on only a few of your variables and uses its own `PATH`. `sudo -E` asks to keep all of them, if the rules permit it.
 
-II. Passwordless Switch
+Who may use `sudo` for everything? On Debian and Ubuntu the members of the group `sudo`, on Fedora and RHEL those of `wheel`. So `sudo usermod -aG sudo ben` makes Ben an administrator after his next login. Ben, however, should only restart the oven.
 
-If you're the root user or have the necessary sudo privileges, you can switch to another user without needing their password. However, it's essential to be careful with such operations to maintain system security and integrity.
+### Allowing one thing
 
-## Managing Users in Linux
+The rules for `sudo` are in `/etc/sudoers` and in the files of the directory `/etc/sudoers.d`. A mistake there can lock everybody out of `sudo`. Therefore you edit them only with `visudo`, which checks the text before it saves it, for example `sudo visudo -f /etc/sudoers.d/oven`. In a script, write the rule somewhere else first and check it:
 
-User management is an essential part of system administration. Ensuring users can access what they need—and only what they need—keeps your system secure and organized.
-
-### Adding New Users
-
-I. Using `useradd` Command
-
-The `useradd` command provides a quick way to create a new user. At its most basic:
-
-```bash
-useradd adam
+```console
+$ echo 'ben ALL=(root) NOPASSWD /usr/bin/systemctl restart oven' > rule
+$ sudo visudo -cf rule
+rule:1:56: syntax error
+ben ALL=(root) NOPASSWD /usr/bin/systemctl restart oven
+                                                       ^
+$ echo 'ben ALL=(root) NOPASSWD: /usr/bin/systemctl restart oven' > rule
+$ sudo visudo -cf rule
+rule: parsed OK
+$ sudo install -m 440 rule /etc/sudoers.d/oven
 ```
 
-However, there are several flags you can use for customization:
+A colon was missing. Read the rule like this: ben may, on all computers (`ALL`; the same file is often used on many), as root, without a password, run this command. A name with a percent sign is a group, so `%wheel ALL=(ALL) ALL` lets everybody in `wheel` run everything as anybody. Without `NOPASSWD:` Ben would have to enter his password, which is better where a person sits at the keyboard.
 
-- `-m`: Creates a home directory for the user.
-- `-u`: Specifies a unique User ID (UID).
-- `-G`: Adds the user to one or more supplementary groups.
+`sudo -l` shows what you are allowed to do, and with `-U` an administrator sees it for others. Now Ben tries it:
 
-So, to create a user named adam with a home directory:
+```console
+$ sudo -l -U ben
+Matching Defaults entries for ben on lab:
+    env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin, use_pty
 
-```bash
-useradd -m adam
+User ben may run the following commands on lab:
+    (root) NOPASSWD: /usr/bin/systemctl restart oven
+$ sudo -u ben sudo -n systemctl restart oven
+$ sudo -u ben sudo -n systemctl stop oven
+sudo: a password is required
 ```
 
-II. Using `adduser` Command
+(`-n` means that `sudo` should fail instead of asking for a password.) Restarting works and stopping does not, because the arguments are part of the rule. If the rule named only `/usr/bin/systemctl`, Ben could use all of it, and that is the same as being root.
 
-On many systems, `adduser` is a more user-friendly front-end to `useradd`. It often guides you through the user creation process by prompting for relevant details:
+This is the difficult part of such rules. Many harmless programs can start others. Suppose Ben may use `find` as root, to look for files:
 
-```bash
-adduser adam
+```console
+$ echo 'ben ALL=(root) NOPASSWD: /usr/bin/find' | sudo tee /etc/sudoers.d/find
+ben ALL=(root) NOPASSWD: /usr/bin/find
+$ sudo -u ben sudo -n find /etc/hostname -exec whoami \;
+root
+$ sudo rm /etc/sudoers.d/find
 ```
 
-However, keep in mind that `adduser` may not be available on every Linux distribution. If you're scripting user creation across multiple systems, `useradd` is a safer bet.
+In place of `whoami` he could run a shell. The same goes for editors, for `less`, `tar`, `awk` and Python, and for any script that Ben may change himself. So allow exact command lines with full paths, or a small script that belongs to root and does only this one thing.
 
-### Setting and Changing User Passwords
+### Somebody leaves
 
-Using `passwd` Command:
+Cleo has an account with a password and an SSH key, as most people do, and a program of hers is running:
 
-The passwd command allows you to set or change a user's password. For instance, to change the password for the user adam:
-
-```bash
-passwd adam
+```console
+$ sudo useradd -m -s /bin/bash cleo
+$ echo 'cleo:sesame-bun' | sudo chpasswd
+$ sudo install -d -o cleo -g cleo -m 700 /home/cleo/.ssh
+$ sudo install -o cleo -g cleo -m 600 cleo_key.pub /home/cleo/.ssh/authorized_keys
+$ ssh -i cleo_key cleo@localhost whoami
+cleo
+$ ssh -i cleo_key cleo@localhost 'sleep 1000 > /dev/null 2>&1 &'
 ```
 
-Follow the prompts to input and confirm the new password.
+The command that everybody knows for this case locks the password:
 
-### Setting Password During User Creation
-
-If you'd like to set a password during the user creation process, you can use the `-p` flag with the `useradd` command. However, note that the password should be in encrypted form:
-
-```bash
-useradd -m -p encrypted_password adam
+```console
+$ sudo usermod -L cleo
+$ sudo passwd -S cleo
+cleo L 2026-12-28 0 99999 7 -1
+$ ssh -i cleo_key cleo@localhost whoami
+cleo
 ```
 
-If you're unsure how to generate an encrypted password, consider creating the user first and then immediately setting the password using passwd.
+The `L` says "locked", and still Cleo gets in, because a key needs no password. `usermod -L` and `passwd -l` only put a `!` in front of the hash. What closes the account is an end date in the past:
 
-## Group Management
-
-In Linux, groups serve as a mechanism to organize users and define their permissions collectively. By grouping users, administrators can easily manage permissions for multiple users simultaneously, simplifying the task of ensuring that users have the correct access to system resources.
-
-### Viewing Existing Groups
-
-To list all the groups present on your system, display the contents of the `/etc/group` file:
-
-```bash
-cat /etc/group
+```console
+$ sudo usermod -e 1 cleo
+$ ssh -i cleo_key cleo@localhost whoami
+Your account has expired; please contact your system administrator.
+Connection closed by ::1 port 22
 ```
 
-Each line represents a group, detailing the group name, password (usually not used), Group ID (GID), and a list of users belonging to that group.
+We tried it with every usual method, each time with a new account:
 
-### Visualization of Users and Groups
+![Which ways in remain open after each command](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/users_locks.svg)
 
-**Example Users and Groups:**
+`nologin` as the shell looks convincing, but it stops only what needs a shell. Cleo could still use the server as a tunnel into your network. The end date closes all three ways. (`usermod -e ''` opens the account again.) And none of the commands touches what is running already, not even deleting the account. So the complete goodbye has a second step:
 
-```
-Users:
-- alice (UID 1001)
-- bob (UID 1002)
-- charlie (UID 1003)
-
-Groups:
-- staff (GID 2001)
-- developers (GID 2002)
-- admins (GID 2003)
+```console
+$ pgrep -l -u cleo sleep
+957 sleep
+$ sudo pkill -KILL -u cleo
 ```
 
-**User to Group Mapping:**
+Look also for cron jobs (`sudo crontab -l -u cleo`) and at passwords and keys that she knew and others still use.
 
-```
-+--------+-------------------+
-| User   | Groups            |
-+--------+-------------------+
-| alice  | staff, developers |
-| bob    | staff             |
-| charlie| admins            |
-+--------+-------------------+
-```
+Do not confuse any of this with `passwd -d`. It is the opposite of locking. It deletes the password, and with Debian's settings `su cleo` then lets everybody in without asking for one.
 
-### Creating and Managing Groups
+### Deleting, and why to wait with it
 
-I. Adding a New Group
+`userdel` removes the lines from the files, and with `-r` also the home directory and the mailbox. Files in other places stay. They only have a number now, and numbers are used again. Cleo has left a file in `/srv`:
 
-To introduce a new group, utilize the `groupadd` command:
-
-```bash
-groupadd admins
-```
-
-II. Adding a User to a Group
-
-To associate a user with a group, use the `usermod` command combined with the `-aG` flags:
-
-```bash
-usermod -aG admins adam
+```console
+$ echo "salaries 2026" | sudo tee /srv/salaries.txt
+salaries 2026
+$ sudo chown cleo:cleo /srv/salaries.txt
+$ sudo chmod 600 /srv/salaries.txt
+$ sudo userdel -r cleo
+userdel: cleo mail spool (/var/mail/cleo) not found
+$ ls -l /srv/salaries.txt
+-rw------- 1 1002 1005 14 Dec 28 09:00 /srv/salaries.txt
+$ sudo useradd -m dora
+$ sudo -u dora cat /srv/salaries.txt
+salaries 2026
+$ ls -l /srv/salaries.txt
+-rw------- 1 dora dora 14 Dec 28 09:00 /srv/salaries.txt
 ```
 
-Here, adam is added to the admins group.
+(The message about the mail spool only says that Cleo had no mailbox.) Dora is new, and the salaries belong to her. That is a good reason to keep old accounts closed but not deleted for a while. Before you delete one, find its files and give them to somebody else:
 
-III. Removing a User from a Group
-
-To remove a user from a group, use the `gpasswd` command paired with the `-d` flag:
-
-```bash
-gpasswd -d adam admins
+```console
+$ sudo find / -xdev -user dora ! -path '/home/dora*'
+/srv/salaries.txt
+$ sudo find / -xdev -user dora ! -path '/home/dora*' -exec chown -h ada {} +
+$ ls -l /srv/salaries.txt
+-rw------- 1 ada dora 14 Dec 28 09:00 /srv/salaries.txt
 ```
 
-Now, adam is removed from the admins group.
+`find / -xdev -nouser` finds the files that have already lost their owner.
 
-### Adjusting File or Folder Ownership
+The same happens when you change a number. `usermod -u 2001 ben` corrects the files in his home directory, but not those elsewhere, and `groupmod -g` corrects none at all. You need this when computers share files, because over the network usually only the numbers are sent, and the same person should have the same number everywhere (see [NFS](https://github.com/djeada/Linux-Notes/blob/main/notes/nfs.md)).
 
-Permissions are closely associated with ownership. Therefore, understanding how to modify the ownership of files and directories is crucial.
+### Exercises
 
-I. Changing the Owner
+**1.** Which accounts on your computer belong to people? And which accounts have the UID 0?
 
-To reassign the ownership of a file or directory, use the `chown` command:
+<details>
+<summary>Answer</summary>
 
-```bash
-chown adam file.txt
-```
+`getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1}'` prints the first group. `nobody` has 65534 and is left out by the upper limit. `awk -F: '$3 == 0 {print $1}' /etc/passwd` should print only `root`. A second name with this number is a second root, and unless you made it yourself, somebody has broken in.
 
-Here, adam becomes the new owner of file.txt.
+</details>
 
-II. Altering Group Ownership
+**2.** You have forgotten the `-a` in `usermod -aG` and do not know which groups Ben had before. Is there a way to find out?
 
-The `chgrp` command lets you redefine the group associated with a file or directory:
+<details>
+<summary>Answer</summary>
 
-```bash
-chgrp admins file.txt
-```
+The tools keep the previous version of each file, with a dash at the end of the name. `diff /etc/group- /etc/group` shows what the last command changed. Only the last one, so look before you try to repair anything. There are also `/etc/passwd-` and `/etc/shadow-`.
 
-Now, file.txt belongs to the admins group.
+</details>
 
-III. Simultaneous Ownership Changes
+**3.** Ben should be able to read the logs, and somebody suggests `ben ALL=(root) NOPASSWD: /usr/bin/cat /var/log/*.log`. What is wrong with it, and what is better?
 
-The `chown` command can also modify both user and group ownership simultaneously. Separate the user and group by a colon:
+<details>
+<summary>Answer</summary>
 
-```bash
-chown adam:admins file.txt
-```
+In the arguments of a rule the `*` matches everything, also spaces and slashes. `sudo cat /var/log/a.log /etc/shadow /var/log/b.log` fits the rule and prints the hashes of all passwords. Better is a group that may read the logs without `sudo`: on Debian `adm` for the files and `systemd-journal` for the journal.
 
-Using this command sets adam as the owner and assigns the "admins" group to the file.txt.
+</details>
 
-## User ID and Group ID
+**4.** You connect a disk from another computer, and its files belong to "dora", who has never seen them. Why?
 
-In Unix-like systems, each user and group is uniquely identified by a numerical identifier: User ID (UID) for users and Group ID (GID) for groups. These identifiers play a crucial role in maintaining security, permissions, and ownership within the system.
+<details>
+<summary>Answer</summary>
 
-UID and GID in System Files:
+The disk contains only numbers. The files belong to the UID that their owner had on the other computer, and on yours this number is Dora's. If nobody here had it, `ls -l` would show the number itself. Nothing is wrong with the disk. `chown` them if they stay, or mount the disk read only if you just want to look.
 
-- `/etc/passwd`: Stores details about users, including their UIDs. Each line represents a user account.
-- `/etc/group`: Contains information about groups, including their GIDs.
+</details>
 
-When users create files or directories, the system attributes ownership to the corresponding UID and GID of the user and their primary group.
+**5.** `www-data` has the shell `/usr/sbin/nologin`. What does `sudo su - www-data` do, and how can you still check whether this user can read a file?
 
-### Permissions and Ownership
+<details>
+<summary>Answer</summary>
 
-UIDs and GIDs are central to the Unix permissions model:
+It prints "This account is currently not available", because the program after the login is `nologin`, and that is all it does. `sudo -u www-data cat /srv/file` works, because `sudo` starts `cat` directly and does not need the shell. This is the quickest way to test the permissions of a service.
 
-- The `chown` command alters ownership based on UIDs and GIDs.
-- The `chmod` command adjusts file and directory permissions, enabling different levels of access to owners, groups, and others.
-
-The root user is especially notable, possessing a UID and GID of 0. With unmatched privileges, root can access and modify any system resource, making it imperative to exercise caution when operating as this user.
-
-### Retrieving UID and GID
-
-I. For a User
-
-Use the `id` command to display a user's UID, GID, and the groups they're a member of:
-
-```bash
-id adam
-```
-
-Typical output might resemble:
-
-```
-uid=1000(adam) gid=1000(adam) groups=1000(adam),4(adm),24(cdrom),27(sudo),46(plugdev),113(lpadmin),128(sambashare)
-```
-
-This shows the user's UID (uid), primary group GID (gid), and secondary group memberships (groups).
-
-II. For a Group
-
-The `getent` command reveals a group's GID:
-
-```bash
-getent group admins
-```
-
-Typical output:
-
-```
-admins:x:1001:adam
-```
-
-Here, the GID is the third field, while the group members are listed in the last field.
-
-### Modifying UID and GID
-
-I. Change User's UID
-
-The `usermod` command, combined with the `-u` flag, allows to change a user's UID:
-
-```bash
-usermod -u 1001 adam
-```
-
-II. Change Group's GID
-
-The `groupmod` command, paired with the `-g` flag, facilitates GID modification:
-
-```bash
-groupmod -g 1001 admins
-```
-
-### Challenges
-
-1. Display your current username and use the `id` command to retrieve your unique UID, GID, and any groups you belong to. Discuss the significance of these identifiers and how they relate to user identity and access control on a Linux system.
-2. Explain the purpose and capabilities of the root user. Describe how you can temporarily gain root privileges using `sudo` without fully switching to the root user account, and discuss when and why this approach is preferred over a full root login.
-3. Obtain the necessary permissions to view the `/etc/shadow` file. Locate the entry corresponding to your user in this file, and explain the purpose of the `/etc/shadow` file, including what information it stores and why it’s restricted to privileged users.
-4. Review the `/var/log/auth.log` file to identify users who have recently logged in, and use `grep` to extract instances where users have invoked the `sudo` command. Explain how monitoring login and sudo activity contributes to system security and auditing.
-5. Compile a list of users currently logged in to the system, organizing it alphabetically, and detail the command each user is currently executing. Discuss how monitoring active users and their actions can be useful for system management and security.
-6. Create a group named "studygroup" and add your user to it. Then, create two more users, such as "alice" and "bob," and add them to the group. Set up a directory with read and write permissions exclusively for "studygroup" members, and test access by creating and modifying files within it. Finally, remove the extra user accounts and explain how group-based permissions facilitate collaboration.
-7. Grant a user without `sudo` permissions the ability to execute only the `shutdown` command. Test this setup to verify that the user can perform the action and discuss how restricted sudo access can allow users to perform specific administrative tasks without full privileges.
-8. Describe the difference between locking a user account and nullifying its password. Demonstrate both actions using `usermod -L` and `passwd -d`, and discuss the effects on user access and account security.
-9. Change the UID of a test user and the GID of a test group, reflecting on scenarios where it might be necessary to modify these IDs, such as resolving UID or GID conflicts. Explain how these changes can impact user access to files and other resources.
-10. Designate a user with permissions to execute a limited set of commands with superuser rights. Verify these permissions by running the commands as the designated user. Discuss the risks of providing unrestricted sudo access and how selective command permissions can enhance security.
+</details>

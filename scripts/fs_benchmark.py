@@ -1,206 +1,143 @@
 #!/usr/bin/env python3
-"""
-fs_benchmark.py – Measure and plot file-system read / write throughput
-                               versus the number of parallel workers.
-python fs_benchmark.py --directory /tmp --file-size 256 --max-workers 8
-"""
+"""Measure a filesystem with a growing number of parallel workers.
 
-from __future__ import annotations
+    python3 fs_benchmark.py /srv/test                              # one file of 128 MiB per worker
+    python3 fs_benchmark.py /srv/test --size 0.004 --files 500     # many small files instead
+    python3 fs_benchmark.py /srv/test --plot result.png            # and a plot (needs matplotlib)
+
+Every worker is a process that writes its own files, forces each of them to the disk with
+fsync, and reads them back. All workers start together, and the speed is what they wrote
+together divided by the time until the last one was ready. Before the files are read, their
+pages are dropped from memory, so that the disk is measured and not the page cache.
+
+The column "disk wrote" is what the kernel counted at the block device, compared with what
+the program wrote. The difference is journals, metadata and copies, and other programs that
+use the same disk. It is missing where there is no such device, for example on NFS, and it
+counts only the first disk of a Btrfs that has several.
+
+The files are deleted at the end. Nothing else in the directory is touched.
+"""
 
 import argparse
-import concurrent.futures as cf
+import multiprocessing as mp
 import os
-import pathlib
-import random
-import string
-import sys
+import tempfile
 import time
-from typing import Tuple, List, Dict
+from pathlib import Path
 
-import matplotlib.pyplot as plt
-
-
-# ───────────────────────────── helpers ──────────────────────────────
+MIB = 1024 * 1024
+CHUNK = 4 * MIB
 
 
-def _random_name(n: int = 8) -> str:
-    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+def write_file(path, size):
+    block = os.urandom(min(size, CHUNK))
+    with open(path, "wb", buffering=0) as file:
+        file.writelines(block[: size - start] for start in range(0, size, CHUNK))
+        os.fsync(file.fileno())
 
 
-def _write_file(path: pathlib.Path, size_mb: int, chunk_mb: int = 4) -> float:
-    """Write *size_mb* MiB to *path* in *chunk_mb* MiB chunks.
-    Returns elapsed seconds."""
-    chunk = b"\0" * (chunk_mb * 1024 * 1024)
-    chunks = size_mb // chunk_mb
-    leftover = size_mb % chunk_mb
-
-    start = time.perf_counter()
-    with path.open("wb", buffering=0) as fh:
-        for _ in range(chunks):
-            fh.write(chunk)
-        if leftover:
-            fh.write(b"\0" * (leftover * 1024 * 1024))
-        fh.flush()
-        os.fsync(fh.fileno())       # force flush to the device
-    return time.perf_counter() - start
+def forget_file(path):
+    """Ask the kernel to drop the pages of a file, so that the next read needs the disk."""
+    with open(path, "rb") as file:
+        os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
 
 
-def _read_file(path: pathlib.Path, chunk_mb: int = 4) -> float:
-    """Read entire file using *chunk_mb* MiB blocks. Returns elapsed seconds."""
-    bufsize = chunk_mb * 1024 * 1024
-    start = time.perf_counter()
-    with path.open("rb", buffering=bufsize) as fh:
-        while fh.read(bufsize):
-            pass
-    return time.perf_counter() - start
-
-
-def _worker(task: str, path: str, size_mb: int) -> Tuple[str, float]:
-    p = pathlib.Path(path)
-    if task == "write":
-        t = _write_file(p, size_mb)
-    elif task == "read":
-        t = _read_file(p)
-    else:  # pragma: no cover
-        raise ValueError(task)
-    return task, t
-
-
-# ───────────────────────────── benchmark ──────────────────────────────
-
-
-def run_benchmark(
-    directory: pathlib.Path,
-    file_size_mb: int,
-    max_workers: int,
-) -> Tuple[Dict[int, float], Dict[int, float]]:
-    """
-    Returns two dicts: {workers → aggregate MB/s} for writes and reads.
-    """
-    write_bw: Dict[int, float] = {}
-    read_bw: Dict[int, float] = {}
-
-    # Pre-generate file names once – each worker gets its own file
-    filenames = [directory / f"{_random_name()}_{i}.dat" for i in range(max_workers)]
-
-    # ── loop over 1 … max_workers ──────────────────────
-    for n in range(1, max_workers + 1):
-        # pick n files for this round
-        files_n = filenames[:n]
-
-        # WRITE test
-        with cf.ProcessPoolExecutor(max_workers=n) as pool:
-            futures = [
-                pool.submit(_worker, "write", str(p), file_size_mb) for p in files_n
-            ]
-            elapsed = [f.result()[1] for f in cf.as_completed(futures)]
-        # MB / s  = (n · size_MB) / mean(elapsed)
-        write_bw[n] = (n * file_size_mb) / (sum(elapsed) / n)
-
-        # READ test
-        with cf.ProcessPoolExecutor(max_workers=n) as pool:
-            futures = [pool.submit(_worker, "read", str(p), 0) for p in files_n]
-            elapsed = [f.result()[1] for f in cf.as_completed(futures)]
-        read_bw[n] = (n * file_size_mb) / (sum(elapsed) / n)
-
-    # cleanup
-    for p in filenames:
-        try:
-            p.unlink()
-        except FileNotFoundError:
+def read_file(path, _size):
+    with open(path, "rb", buffering=0) as file:
+        while file.read(CHUNK):
             pass
 
-    return write_bw, read_bw
+
+def worker(work, paths, size, barrier, results):
+    barrier.wait()
+    start = time.monotonic()
+    for path in paths:
+        work(path, size)
+    results.put((start, time.monotonic()))
 
 
-# ───────────────────────────── plotting ──────────────────────────────
+def together(work, folders, files, size):
+    """Seconds from the first start to the last end, with one process per folder."""
+    barrier, results = mp.Barrier(len(folders)), mp.Queue()
+    processes = []
+    for folder in folders:
+        paths = [folder / str(i) for i in range(files)]
+        processes.append(mp.Process(target=worker, args=(work, paths, size, barrier, results)))
+        processes[-1].start()
+    times = [results.get() for _ in processes]
+    for process in processes:
+        process.join()
+    return max(end for _, end in times) - min(start for start, _ in times)
 
 
-def plot_results(write_bw: dict[int, float], read_bw: dict[int, float], out: pathlib.Path):
-    workers = sorted(write_bw.keys())
-    plt.figure()
-    plt.plot(workers, [write_bw[w] for w in workers], marker="o", label="Write")
-    plt.plot(workers, [read_bw[w] for w in workers], marker="s", label="Read")
-    plt.xlabel("Parallel workers (processes)")
-    plt.ylabel("Throughput [MB/s]")
-    plt.title("File-system throughput scaling")
-    plt.grid(True, which="both", ls="--", alpha=0.4)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(out)
-    print(f"[+] Plot saved to {out}")
+def disk_of(directory):
+    """The statistics file of the block device that a directory is on, or None."""
+    here = os.stat(directory).st_dev
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        fields, source = line.split(" - ")[0].split(), line.split(" - ")[1].split()[1]
+        # Btrfs shows files a device number of its own, so compare the mount point instead
+        if os.path.exists(fields[4]) and os.stat(fields[4]).st_dev == here and source.startswith("/dev/"):
+            device = os.stat(source).st_rdev
+            return Path(f"/sys/dev/block/{os.major(device)}:{os.minor(device)}/stat")
+    return None
 
 
-# ───────────────────────────── main ───────────────────────────────────
+def written(disk):
+    """Bytes written to the device so far."""
+    os.sync()
+    return int(disk.read_text().split()[6]) * 512
 
 
-def parse_args() -> argparse.Namespace:
-    ap = argparse.ArgumentParser(
-        description="Measure and plot FS read/write throughput scaling."
-    )
-    ap.add_argument(
-        "-d",
-        "--directory",
-        type=pathlib.Path,
-        required=True,
-        help="Directory on the target file-system (must be writable)",
-    )
-    ap.add_argument(
-        "-s",
-        "--file-size",
-        type=int,
-        default=128,
-        metavar="MiB",
-        help="Size of the test file each worker writes (default: 128)",
-    )
-    ap.add_argument(
-        "-n",
-        "--max-workers",
-        type=int,
-        default=os.cpu_count() or 4,
-        help="Maximum number of parallel processes (default: CPU count)",
-    )
-    ap.add_argument(
-        "-o",
-        "--output",
-        type=pathlib.Path,
-        default=pathlib.Path("fs_benchmark.png"),
-        help="Output PNG for the plot",
-    )
-    return ap.parse_args()
+def measure(directory, size, files, workers):
+    with tempfile.TemporaryDirectory(prefix="fs_benchmark-", dir=directory) as top:
+        folders = [Path(top) / f"worker{i}" for i in range(workers)]
+        for folder in folders:
+            folder.mkdir()
+        disk = disk_of(directory)
+        before = written(disk) if disk else 0
+        write_time = together(write_file, folders, files, size)
+        after = written(disk) if disk else 0
+        for folder in folders:
+            for path in folder.iterdir():
+                forget_file(path)
+        read_time = together(read_file, folders, files, size)
+    total = workers * files * size
+    ratio = (after - before) / total if disk else None
+    return total / MIB / write_time, total / MIB / read_time, workers * files / write_time, ratio
 
 
-def main() -> None:
-    if os.geteuid() == 0:
-        print(
-            "Warning: running as root may bypass user-space caches and skew numbers.",
-            file=sys.stderr,
-        )
-    args = parse_args()
+def plot(rows, path):
+    import matplotlib.pyplot as plt
 
-    args.directory.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots()
+    ax.plot([r[0] for r in rows], [r[1] for r in rows], marker="o", label="write")
+    ax.plot([r[0] for r in rows], [r[2] for r in rows], marker="s", label="read")
+    ax.set_xlabel("parallel workers")
+    ax.set_ylabel("MiB/s, all workers together")
+    ax.set_ylim(bottom=0)
+    ax.legend()
+    fig.savefig(path)
 
-    print(
-        f"[*] Benchmarking in {args.directory} – "
-        f"{args.file_size} MiB per worker – up to {args.max_workers} workers"
-    )
-    write_bw, read_bw = run_benchmark(
-        args.directory, args.file_size, args.max_workers
-    )
 
-    # show simple table
-    print("\nWorkers |  Write MB/s  |   Read MB/s")
-    print("-----------------------------------------")
-    for w in sorted(write_bw):
-        print(
-            f"{w:7} | {write_bw[w]:11.0f} | {read_bw[w]:11.0f}"
-        )
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("directory", type=Path, help="a directory on the filesystem to measure")
+    parser.add_argument("--size", type=float, default=128, metavar="MiB", help="size of each file (default 128)")
+    parser.add_argument("--files", type=int, default=1, help="files per worker (default 1)")
+    parser.add_argument("--workers", type=int, default=os.cpu_count(), help="up to this many (default: all CPUs)")
+    parser.add_argument("--plot", type=Path, metavar="FILE", help="save a plot, needs matplotlib")
+    args = parser.parse_args()
 
-    plot_results(write_bw, read_bw, args.output)
+    size, rows = max(1, round(args.size * MIB)), []
+    print("workers  write MiB/s  read MiB/s  files/s  disk wrote")
+    for workers in range(1, args.workers + 1):
+        write, read, per_second, ratio = measure(args.directory, size, args.files, workers)
+        rows.append((workers, write, read))
+        wrote = f"{ratio:9.2f}x" if ratio is not None else "         -"
+        print(f"{workers:7}  {write:11.1f}  {read:10.1f}  {per_second:7.0f}  {wrote}", flush=True)
+    if args.plot:
+        plot(rows, args.plot)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("\nAborted.", file=sys.stderr)
+    main()

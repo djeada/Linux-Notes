@@ -1,0 +1,7 @@
+size,252337007
+0.195 -c zebra
+0.190 -cF zebra
+0.164 -ci zebra
+0.242 -cE zebra|giraffe
+0.359 -cE pay[a-z]*x[0-9]+
+16.330 -cE ([a-z])\1\1

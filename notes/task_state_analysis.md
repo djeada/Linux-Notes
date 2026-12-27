@@ -1,1639 +1,344 @@
-## Task-State Analysis for Monitoring Application Processes
-
-Task-state analysis is a way to understand what processes and threads are doing by looking at their runtime states.
-
-Traditional monitoring often starts with resource usage:
-
-- CPU usage
-- memory usage
-- disk I/O
-- network usage
-- load average
-
-These are useful, but they do not always explain why an application is slow.
-
-For example, an application may feel sluggish even when CPU usage is low. In that case, the problem may be that its threads are waiting on disk I/O, network I/O, locks, signals, or child processes.
-
-Task-state analysis helps answer questions like:
-
-- Are threads running on the CPU?
-- Are they sleeping?
-- Are they blocked on disk I/O?
-- Are they stopped?
-- Are zombie processes accumulating?
-- Are many threads waiting instead of doing useful work?
-
-The main idea is:
-
-- Resource monitoring shows how busy the system is.
-- Task-state analysis shows what processes and threads are actually doing.
-
-### Processes and Threads
-
-- A process is a running instance of a program.
-- A thread is an execution path inside a process.
-- A process can have one thread or many threads.
-
-Threads inside the same process share resources such as memory, open files, and process-level settings.
-
-```text
-+-------------------------------------+
-|             Process A               |
-|                                     |
-|   +-----------+    +-----------+    |
-|   | Thread 1  |    | Thread 2  |    |
-|   +-----------+    +-----------+    |
-|         |                |          |
-|         +----------------+          |
-|              Shared memory          |
-|                                     |
-+-------------------------------------+
-```
-
-Multi-threaded applications can do multiple things at the same time.
-
-For example, a web server may have:
-
-- one thread accepting connections
-- several threads handling requests
-- one thread writing logs
-- one thread talking to a database
-
-If many threads are waiting, users may experience slow responses even if CPU usage looks low.
-
-### Task
-
-In Linux, a “task” is the kernel’s schedulable unit.
-
-A task may represent:
-
-- a process
-- a thread inside a process
-
-This is why Linux tools often expose both:
-
-- PID    process ID
-- TID    thread ID
-
-For a single-threaded process, the PID and TID are usually the same.
-
-For a multi-threaded process, all threads share the same process ID, but each thread has its own thread ID.
-
-### Why Task-State Analysis Matters
-
-Task-state analysis is useful because resource usage alone can be misleading.
-
-Example:
-
-- CPU usage is low.
-- Users say the app is slow.
-- Load average is high.
-
-This may mean the application is not CPU-bound. Instead, threads may be blocked on disk or waiting for locks.
-
-Another example:
-
-- CPU usage is high.
-- Many threads are in R state.
-- The run queue is growing.
-
-This may indicate CPU saturation.
-
-Task-state analysis helps separate different types of problems:
-
-| Condition           | Typical Task State Pattern                                |
-| ------------------- | --------------------------------------------------------- |
-| CPU bottleneck      | Many tasks runnable or running (**R** state)              |
-| I/O bottleneck      | Many tasks blocked in uninterruptible sleep (**D** state) |
-| Idle waiting        | Many tasks sleeping (**S** state)                         |
-| Stopped process     | Tasks stopped (**T**) or stopped by a tracer (**t**)      |
-| Zombie accumulation | Tasks in zombie (**Z** state)                             |
-
-### Common Linux Task States
-
-Linux process and thread states are often shown as letters.
-
-| State | Description           |
-| ----- | --------------------- |
-| **R** | Running or runnable   |
-| **S** | Interruptible sleep   |
-| **D** | Uninterruptible sleep |
-| **T** | Stopped               |
-| **Z** | Zombie                |
-
-Some tools show extra letters after the main state.
-
-For example:
-
-- Ss
-- R+
-- Sl
-
-The first letter is usually the most important state.
-
-### `R`: Running or Runnable
-
-`R` means the task is either currently running on a CPU or ready to run as soon as CPU time is available.
-
-A task in `R` may be:
-
-- actively executing
-- waiting in the CPU run queue
-- ready but not currently scheduled
-
-A few `R` tasks are normal.
-
-Many `R` tasks for a long time may suggest CPU pressure.
-
-```text
-Many R tasks + high CPU usage + high run queue = possible CPU bottleneck
-```
-
-### `S`: Sleeping
-
-`S` means interruptible sleep.
-
-The task is waiting for something and can be woken up by a signal.
-
-Common reasons for `S` state include:
-
-- waiting for user input
-- waiting for a network response
-- waiting for a timer
-- waiting for a lock
-- waiting for a child process
-- sleeping between work cycles
-
-Most processes on a normal Linux system are usually in `S` state most of the time.
-
-This is not automatically bad.
-
-- Many S tasks can be normal.
-- The important question is what they are waiting for.
-
-### `D`: Uninterruptible Sleep
-
-`D` means uninterruptible sleep.
-
-A task in `D` state is usually waiting for a kernel-level operation to finish, often disk I/O or another low-level I/O operation.
-
-Common causes include:
-
-- slow disk
-- stuck network filesystem
-- storage timeout
-- blocked device driver operation
-- filesystem issue
-- I/O congestion
-
-A short-lived `D` state can be normal.
-
-Many tasks stuck in `D` for a long time is a warning sign.
-
-```text
-Many D tasks + high iowait + high disk latency = likely I/O bottleneck
-```
-
-Important note:
-
-- D-state tasks often cannot be killed immediately.
-- They usually leave D state only when the kernel operation finishes.
-
-### `T`: Stopped
-
-`T` means the task is stopped.
-
-This can happen when:
-
-- a user sends SIGSTOP
-- a shell job is suspended with Ctrl+Z
-- a debugger stops the process (shown as lowercase `t`, "tracing stop")
-
-A stopped process is not running. It stays paused until continued.
-
-### `Z`: Zombie
-
-`Z` means zombie.
-
-A zombie process has finished execution, but its parent process has not yet collected its exit status.
-
-A zombie is not using CPU or memory like a normal running process, but it still has an entry in the process table.
-
-A few short-lived zombies are usually harmless.
-
-Many persistent zombies may indicate that a parent process is broken.
-
-```text
-Zombie = child finished, parent has not reaped it
-```
-
-### Viewing Process and Thread States with `ps`
-
-A basic command to view process states is:
-
-```bash
-ps -eo pid,stat,comm
-```
-
-Example output:
-
-```text
-  PID STAT COMMAND
-    1 Ss   systemd
- 1234 S    myprocess
- 1300 R    python3
- 1400 Z    old-worker
-```
-
-Interpretation:
-
-- systemd is sleeping and is a session leader.
-- myprocess is sleeping.
-- python3 is running or runnable.
-- old-worker is a zombie process.
-
-To include threads, use:
-
-```bash
-ps -eLo pid,tid,stat,comm
-```
-
-Example output:
-
-```text
-  PID   TID STAT COMMAND
- 1234  1234 Sl   myprocess
- 1234  1235 Rl   myprocess
- 1234  1236 Sl   myprocess
-```
-
-Interpretation:
-
-- Process 1234 has multiple threads.
-- Thread 1235 is running or runnable.
-- The other threads are sleeping.
-
-### Viewing Threads for One Process
-
-To inspect threads for a specific PID:
-
-```bash
-ps -L -p 1234 -o pid,tid,stat,pcpu,pmem,comm
-```
-
-Example output:
-
-```text
-  PID   TID STAT %CPU %MEM COMMAND
- 1234  1234 Sl    0.0  1.2 myprocess
- 1234  1235 Rl   95.0  1.2 myprocess
- 1234  1236 Sl    0.0  1.2 myprocess
-```
-
-Interpretation:
-
-- Thread 1235 is consuming CPU.
-- The process is multi-threaded.
-- Only one thread appears CPU-heavy in this sample.
-
-### Using `/proc` for Task-State Analysis
-
-The `/proc` filesystem exposes runtime information about processes.
-
-For a process:
-
-```text
-/proc/PID/
-```
-
-For threads inside a process:
-
-```text
-/proc/PID/task/TID/
-```
-
-To view process status:
-
-```bash
-cat /proc/1234/status
-```
-
-Example:
-
-```text
-Name:   myprocess
-State:  S (sleeping)
-Tgid:   1234
-Pid:    1234
-Threads: 3
-```
-
-Interpretation:
-
-- The process is sleeping.
-- It has 3 threads.
-- Tgid is the thread group ID, usually the main process ID.
-
-### `/proc/PID/stat`
-
-The file `/proc/PID/stat` contains many fields.
-
-Example:
-
-```bash
-cat /proc/1234/stat
-```
-
-Example output:
-
-```text
-1234 (myprocess) S 1000 1234 1234 0 -1 4194560 ...
-```
-
-The third field is the state.
-
-- 1234            PID
-- (myprocess)     command name
-- S               state
-
-This means the process is sleeping.
-
-For scripting, `/proc/PID/status` is usually easier to read than `/proc/PID/stat`.
-
-### Counting Task States
-
-A useful quick view is to count states across the system.
-
-```bash
-ps -eo state= | sort | uniq -c
-```
-
-The `=` after `state` removes the column header, which would otherwise be counted as one extra `S`.
-
-Example output:
-
-```text
-  4 D
-  8 R
-230 S
-  1 Z
-```
-
-Interpretation:
-
-- Most tasks are sleeping.
-- Eight tasks are runnable or running.
-- Four tasks are in uninterruptible sleep.
-- One zombie exists.
-
-A few sleeping tasks are normal. Many `D` tasks deserve investigation.
-
-To repeat every second:
-
-```bash
-while true; do
-    date
-    ps -eo state= | sort | uniq -c
-    sleep 1
-done
-```
-
-### Finding D-State Tasks
-
-To show tasks in uninterruptible sleep:
-
-```bash
-ps -eo state,pid,cmd | awk '$1 ~ /^D/ {print}'
-```
-
-Example output:
-
-```text
-D  5678  myprocess
-D  6010  backup-worker
-```
-
-Interpretation:
-
-- These processes are blocked in uninterruptible sleep.
-- They may be waiting on disk, filesystem, or device I/O.
-
-To include kernel wait channel:
-
-```bash
-ps -eo pid,stat,wchan:30,comm | awk '$2 ~ /^D/ {print}'
-```
-
-Example:
-
-```text
-  PID STAT WCHAN                          COMMAND
- 5678 D    wait_on_page_bit_common        myprocess
- 6010 D    io_schedule                    backup-worker
-```
-
-Interpretation:
-
-- The wait channel gives a hint about what the task is waiting for.
-- io_schedule and wait_on_page_bit_common often point toward I/O waits.
-
-### `htop` for Interactive State Viewing
-
-`htop` shows processes interactively.
-
-Run:
-
-```bash
-htop
-```
-
-Useful actions:
-
-- F5        tree view
-- F4        filter
-- F3        search
-- F6        sort
-- H         show or hide user threads
-- K         show or hide kernel threads
-
-In `htop`, look at the state column and CPU usage.
-
-`htop` is useful when you want to interactively explore which process or thread is active.
-
-### `top` for Thread View
-
-To show threads in `top`, run:
-
-```bash
-top -H -p 1234
-```
-
-Meaning:
-
-- -H      show threads
-- -p      monitor a specific process ID
-
-Example output:
-
-```text
-  PID USER  PR NI S %CPU %MEM TIME+ COMMAND
- 1235 user  20  0 R 99.0  1.0 1:20.00 myprocess
- 1236 user  20  0 S  0.0  1.0 0:00.10 myprocess
- 1237 user  20  0 S  0.0  1.0 0:00.05 myprocess
-```
-
-Interpretation:
-
-- Thread 1235 is CPU-bound.
-- The other threads are sleeping.
-
-### `perf top`
-
-`perf` can show where CPU time is being spent.
-
-Run:
-
-```bash
-sudo perf top
-```
-
-Example output:
-
-```text
-Samples: 20K of event 'cycles'
-Overhead  Shared Object      Symbol
-  35.10%  myapp              [.] calculate_hash
-  18.20%  libc.so            [.] memcpy
-   9.50%  kernel             [k] schedule
-```
-
-Interpretation:
-
-- The application spends much CPU time in calculate_hash.
-- memcpy also consumes noticeable CPU.
-- This helps identify CPU hotspots inside code.
-
-`perf` is useful after task-state analysis suggests the application is CPU-bound.
-
-### Combining Task States with Other Tools
-
-Task states are most useful when combined with other metrics.
-
-| Observation      | What to Check                                                           |
-| ---------------- | ----------------------------------------------------------------------- |
-| **Many R tasks** | Check CPU usage with `top`, `uptime`, `vmstat`, `perf`                  |
-| **Many D tasks** | Check disk and I/O with `iostat`, `iotop`, `dmesg`                      |
-| **Many S tasks** | Check locks, network issues, application logs, and database waits       |
-| **Many Z tasks** | Check parent process behavior and whether it is reaping child processes |
-| **Many T tasks** | Check signals, job control, and debugger activity                       |
-
-Task-state analysis tells you where to look next.
-
-### Scenario 1: Simulate CPU-Bound Threads in `R` State
-
-Create CPU pressure and observe runnable/running tasks.
-
-#### Simulate the Bottleneck
-
-Install `stress-ng` if needed:
-
-```bash
-sudo apt install stress-ng
-```
-
-Run four CPU workers:
-
-```bash
-stress-ng --cpu 4 --timeout 60s
-```
-
-#### Check with `top`
-
-```bash
-top
-```
-
-Example output:
-
-```text
-%Cpu(s): 96.0 us,  3.0 sy,  0.0 ni,  1.0 id,  0.0 wa
-
-  PID USER      PR  NI S  %CPU COMMAND
- 4102 user      20   0 R 100.0 stress-ng-cpu
- 4103 user      20   0 R 100.0 stress-ng-cpu
- 4104 user      20   0 R  99.7 stress-ng-cpu
- 4105 user      20   0 R  99.7 stress-ng-cpu
-```
-
-#### Check Task States
-
-```bash
-ps -eLo pid,tid,stat,comm | grep stress-ng
-```
-
-Example output:
-
-```text
- 4102  4102 R    stress-ng-cpu
- 4103  4103 R    stress-ng-cpu
- 4104  4104 R    stress-ng-cpu
- 4105  4105 R    stress-ng-cpu
-```
-
-The parent `stress-ng` process (here PID 4101) sleeps in `S`; each worker is a separate single-threaded process, so its TID equals its PID.
-
-Interpretation:
-- The stress-ng workers are in R state.
-- CPU user time is high.
-- Idle time is very low.
-- This is a CPU-bound workload.
-
-#### What This Means in a Real Application
-
-If an application has many `R` threads and high CPU usage, it may be doing heavy computation or spinning in a loop.
-
-Next tools:
-
-```bash
-top -H -p PID
-sudo perf top
-```
-
-Possible fixes:
-
-- optimize CPU-heavy code
-- reduce worker count
-- add CPU capacity
-- use caching
-- move heavy jobs to off-peak hours
-
-### Scenario 2: Simulate Sleeping Tasks in `S` State
-
-Show that sleeping tasks are often normal.
-
-#### Simulate
-
-Run:
-
-```bash
-sleep 300
-```
-
-In another terminal, find it:
-
-```bash
-ps -eo pid,stat,comm | grep sleep
-```
-
-Example output:
-
-```text
- 4200 S    sleep
-```
-
-Interpretation:
-- The process is sleeping while waiting for its timer to expire.
-- This is normal.
-- It is not consuming CPU.
-
-#### Real Meaning
-
-Many services spend much of their time sleeping because they are waiting for requests.
-
-Examples:
-
-- web server waiting for connections
-- cron waiting for scheduled time
-- daemon waiting for events
-- application waiting for network response
-
-Sleeping alone is not a bottleneck.
-
-The question is whether the sleep is expected.
-
-### Scenario 3: Simulate a Stopped Task in `T` State
-
-Show what happens when a process is paused.
-
-#### Simulate
-
-Run a long sleep:
-
-```bash
-sleep 300
-```
-
-Find its PID:
-
-```bash
-pgrep -n sleep
-```
-
-Example output:
-
-```text
-4300
-```
-
-Stop it:
-
-```bash
-kill -STOP 4300
-```
-
-Check state:
-
-```bash
-ps -p 4300 -o pid,stat,comm
-```
-
-Example output:
-
-```text
-  PID STAT COMMAND
- 4300 T    sleep
-```
-
-Interpretation:
-- T means the process is stopped.
-- It will not continue until it receives SIGCONT.
-
-Continue it:
-
-```bash
-kill -CONT 4300
-```
-
-Check again:
-
-```bash
-ps -p 4300 -o pid,stat,comm
-```
-
-Example output:
-
-```text
-  PID STAT COMMAND
- 4300 S    sleep
-```
-
-#### Real Meaning
-
-A `T` state may appear when:
-
-- a user presses Ctrl+Z
-- a debugger pauses a process
-- SIGSTOP is sent
-- job control suspends the process
-
-### Scenario 4: Simulate a Zombie Process in `Z` State
-
-Create a safe zombie process and learn how to identify it.
-
-#### Simulate with Python
-
-Create a small script:
-
-```bash
-cat > /tmp/make-zombie.py <<'EOF'
-import os
-import time
-
-pid = os.fork()
-
-if pid == 0:
-    os._exit(0)
-else:
-    time.sleep(60)
-EOF
-```
-
-Run it:
-
-```bash
-python3 /tmp/make-zombie.py
-```
-
-In another terminal:
-
-```bash
-ps -eo pid,ppid,state,cmd | awk '$3 == "Z" {print}'
-```
-
-Example output:
-
-```text
- 4451  4450 Z [python3] <defunct>
-```
-
-Interpretation:
-- The child process exited.
-- The parent process has not collected its exit status.
-- The zombie will disappear when the parent exits or reaps it.
-
-#### Real Meaning
-
-A few temporary zombies are not usually a problem.
-
-Many persistent zombies may mean:
-
-- the parent process is buggy
-- the application is not handling child processes correctly
-- a service supervisor is not reaping children
-
-Fix the parent process rather than trying to kill the zombie directly.
-
-### Scenario 5: Simulate Disk I/O Pressure and Look for `D` State
-
-Generate disk pressure, then check for blocked tasks and disk wait.
-
-`D` state is not always easy to reproduce safely because it depends on kernel-level I/O waits. A normal disk test may create high I/O wait without leaving many visible tasks stuck in `D`.
-
-#### Simulate Disk Pressure
-
-Install tools:
-
-```bash
-sudo apt install fio sysstat iotop
-```
-
-Run a random write workload:
-
-```bash
-mkdir -p ~/task-state-lab
-
-fio --name=randwrite-test \
-    --directory="$HOME/task-state-lab" \
-    --size=1G \
-    --rw=randwrite \
-    --bs=4k \
-    --numjobs=4 \
-    --iodepth=32 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based
-```
-
-#### Check Task States
-
-```bash
-ps -eo pid,stat,wchan:30,comm | awk '$2 ~ /^D/ {print}'
-```
-
-Possible output:
-
-```text
- 5012 D    io_schedule                    fio
-```
-
-Or there may be no output:
-
-```text
-```
-
-Interpretation:
-If output shows `D`:
-
-- The process is blocked in uninterruptible sleep.
-- The wait channel suggests it is waiting on I/O.
-
-If there is no `D` output:
-
-- The disk can still be busy.
-- D state may be brief or not captured by the sample.
-- Check disk metrics with iostat and vmstat.
-
-#### Check with `iostat`
-
-```bash
-iostat -xz 1
-```
-
-Example output:
-
-```text
-Device            r/s     w/s    rkB/s    wkB/s   await  aqu-sz  %util
-sda              0.00  5200.00    0.00  20800.0   48.30   25.60  99.90
-```
-
-Interpretation:
-- w/s is high.
-- await is high.
-- aqu-sz is high.
-- %util is almost 100%.
-- The disk is saturated even if D-state sampling does not always catch it.
-
-#### Check with `vmstat`
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-r  b   swpd   free   buff  cache   si   so    bi    bo   in    cs us sy id wa st
-1  8      0 500000  20000 700000    0    0     0 75000 3000 9000  5  8 15 72  0
-```
-
-Interpretation:
-
-- b is high, meaning blocked tasks.
-- wa is high, meaning CPU is waiting on I/O.
-- This confirms an I/O bottleneck.
-
-### Scenario 6: Simulate High Load from CPU vs High Load from I/O
-
-Learn that load average can rise for different reasons.
-
-#### CPU-Based Load
-
-Run:
-
-```bash
-stress-ng --cpu 4 --timeout 60s
-```
-
-Check:
-
-```bash
-uptime
-vmstat 1
-```
-
-Example:
-
-```text
-load average: 4.20, 2.10, 1.00
-
-r  b  us sy id wa
-5  0  95  4  1  0
-```
-
-Interpretation:
-
-- Load is high because tasks are runnable.
-- r is high.
-- CPU user time is high.
-- I/O wait is low.
-- This is CPU pressure.
-
-#### I/O-Based Load
-
-Run the `fio` random write test from Scenario 5.
-
-Check:
-
-```bash
-uptime
-vmstat 1
-```
-
-Example:
-
-```text
-load average: 6.80, 4.10, 2.30
-
-r  b  us sy id wa
-1  8   5  8 15 72
-```
-
-Interpretation:
-
-- Load is high, but CPU is not mostly busy.
-- b and wa are high.
-- The load comes from tasks blocked on I/O.
-
-### Scenario 7: Analyze a Multi-Threaded Process
-
-See thread-level states inside one process.
-
-#### Simulate a Multi-Threaded Python Program
-
-Create a script:
-
-```bash
-cat > /tmp/thread-states.py <<'EOF'
-import threading
-import time
-
-def cpu_worker():
-    while True:
-        pass
-
-def sleep_worker():
-    while True:
-        time.sleep(10)
-
-threads = []
-
-t1 = threading.Thread(target=cpu_worker, name="cpu-worker")
-t2 = threading.Thread(target=sleep_worker, name="sleep-worker")
-t3 = threading.Thread(target=sleep_worker, name="sleep-worker-2")
-
-for t in (t1, t2, t3):
-    t.daemon = True
-    t.start()
-
-time.sleep(300)
-EOF
-```
-
-Run it:
-
-```bash
-python3 /tmp/thread-states.py
-```
-
-Find PID:
-
-```bash
-pgrep -f thread-states.py
-```
-
-Example output:
-
-```text
-5200
-```
-
-#### Check Threads
-
-```bash
-ps -L -p 5200 -o pid,tid,stat,pcpu,comm
-```
-
-Example output:
-
-```text
-  PID   TID STAT %CPU COMMAND
- 5200  5200 Sl    0.0 python3
- 5200  5201 Rl   99.0 python3
- 5200  5202 Sl    0.0 python3
- 5200  5203 Sl    0.0 python3
-```
-
-Interpretation:
-- The process has multiple threads.
-- One thread is CPU-bound in R state.
-- Other threads are sleeping.
-- Thread-level monitoring shows more detail than process-level monitoring alone.
-
-#### Check with `top`
-
-```bash
-top -H -p 5200
-```
-
-This shows CPU usage by thread.
-
-### Scenario 8: Detect Lock or Synchronization Waiting
-
-Show how an application can be slow because threads wait, even when CPU is low.
-
-#### Simulate with File Locking
-
-Terminal 1:
-
-```bash
-flock /tmp/demo.lock sleep 300
-```
-
-Terminal 2:
-
-```bash
-flock /tmp/demo.lock echo "got lock"
-```
-
-The second command waits because the first command holds the lock.
-
-#### Check State
-
-Find the waiting process:
-
-```bash
-ps -eo pid,stat,wchan:30,cmd | grep flock
-```
-
-Example output:
-
-```text
- 5400 S    do_wait                        flock /tmp/demo.lock sleep 300
- 5410 S    locks_lock_inode_wait          flock /tmp/demo.lock echo got lock
-```
-
-Interpretation:
-- The waiting process is sleeping.
-- The wait channel suggests it is waiting on a lock.
-- This is not a CPU bottleneck.
-- It is synchronization or lock contention.
-
-#### Real Meaning
-
-In real applications, many sleeping threads may indicate:
-
-- database lock contention
-- mutex contention
-- thread pool exhaustion
-- waiting on another service
-- waiting for a shared resource
-
-Next tools may include:
-
-- application logs
-- database lock views
-- strace
-- perf
-- language runtime profilers
-
-### Scenario 9: Use `strace` to See What a Sleeping Process Waits On
-
-Connect task state to system calls.
-
-#### Simulate
-
-Run:
-
-```bash
-sleep 300
-```
-
-Find PID:
-
-```bash
-pgrep -n sleep
-```
-
-Attach `strace`:
-
-```bash
-sudo strace -p PID
-```
-
-Example output:
-
-```text
-restart_syscall(<... resuming interrupted nanosleep ...>
-```
-
-Interpretation:
-
-- The process is sleeping in a timer-related system call.
-- This confirms the S state is expected.
-
-For a network server, `strace` might show:
-
-```text
-accept(...)
-poll(...)
-epoll_wait(...)
-```
-
-Interpretation:
-
-```text
-The process is waiting for network events or connections.
-```
-
-Use `strace` carefully on production systems because it can add overhead and expose sensitive data.
-
-### Scenario 10: Create a Simple Task-State Sampler
-
-Collect thread state counts over time.
-
-#### Script
-
-```bash
-cat > ~/task-state-sampler.sh <<'EOF'
-#!/bin/bash
-
-INTERVAL="${1:-1}"
-COUNT="${2:-10}"
-
-for i in $(seq 1 "$COUNT"); do
-    echo "===== $(date) ====="
-    ps -eo state= | sort | uniq -c
-    echo
-    sleep "$INTERVAL"
-done
-EOF
-
-chmod +x ~/task-state-sampler.sh
-```
-
-Run:
-
-```bash
-~/task-state-sampler.sh 1 5
-```
-
-Example output:
-
-```text
-===== Mon Jun  1 15:00:01 CEST 2026 =====
-  6 R
-210 S
-  1 Z
-
-===== Mon Jun  1 15:00:02 CEST 2026 =====
-  8 R
-208 S
-  1 Z
-```
-
-Interpretation:
-- Most tasks are sleeping.
-- Runnable tasks are present but not extreme.
-- One zombie exists.
-- No D-state tasks were captured in this sample.
-
-This kind of sampling helps show trends over time.
-
-### Scenario 11: Sample States for One Application
-
-Track only one process and its threads.
-
-#### Script
-
-```bash
-cat > ~/sample-process-threads.sh <<'EOF'
-#!/bin/bash
-
-PID="$1"
-INTERVAL="${2:-1}"
-COUNT="${3:-10}"
-
-if [ -z "$PID" ]; then
-    echo "Usage: $0 PID [interval] [count]"
-    exit 1
-fi
-
-for i in $(seq 1 "$COUNT"); do
-    echo "===== $(date) ====="
-    ps -L -p "$PID" -o pid,tid,stat,pcpu,pmem,wchan:25,comm
-    echo
-    sleep "$INTERVAL"
-done
-EOF
-
-chmod +x ~/sample-process-threads.sh
-```
-
-Run:
-
-```bash
-~/sample-process-threads.sh 5200 1 5
-```
-
-Example output:
-
-```text
-===== Mon Jun  1 15:05:01 CEST 2026 =====
-  PID   TID STAT %CPU %MEM WCHAN                     COMMAND
- 5200  5200 Sl    0.0  0.5 hrtimer_nanosleep          python3
- 5200  5201 Rl   99.0  0.5 -                          python3
- 5200  5202 Sl    0.0  0.5 hrtimer_nanosleep          python3
- 5200  5203 Sl    0.0  0.5 hrtimer_nanosleep          python3
-```
-
-Interpretation:
-- One thread is CPU-bound.
-- Other threads are sleeping on timers.
-- The application slowdown, if present, would likely be caused by the CPU-heavy thread or single-threaded bottleneck.
-
-### Scenario 12: Database-Like I/O Wait Investigation
-
-Use task states to diagnose a slow, I/O-heavy application.
-
-#### Symptoms
-
-- Users report slow queries.
-- CPU usage is low.
-- Application response time is high.
-
-#### Check Task States
-
-```bash
-ps -eo pid,stat,wchan:30,comm | awk '$2 ~ /^D/ {print}'
-```
-
-Example output:
-
-```text
- 6200 D    wait_on_page_bit_common        postgres
- 6201 D    io_schedule                    postgres
- 6202 D    io_schedule                    postgres
-```
-
-#### Check Disk
-
-```bash
-iostat -xz 1 3
-```
-
-Example output:
-
-```text
-avg-cpu:  %user %system %iowait %idle
-           5.00    2.00   90.00  3.00
-
-Device            r/s    w/s   rkB/s   wkB/s  await  aqu-sz  %util
-sda            100.00  50.00 5120.0  2560.0   50.00    5.00  75.00
-```
-
-Interpretation:
-- Several database processes are in D state.
-- CPU iowait is very high.
-- Disk await is high.
-- The database is likely waiting on storage.
-
-#### Possible Fixes
-
-- optimize queries
-- add indexes carefully
-- increase database cache if memory allows
-- move data to faster storage
-- separate logs and data files
-- reduce competing disk workloads
-- check for disk errors
-
-### Task-State Interpretation Guide
-
-#### Pattern: Many `R` Tasks
-
-Example:
-
-```text
-20 R
-180 S
-```
-
-Likely meaning:
-
-```text
-CPU pressure or many runnable tasks
-```
-
-Check:
-
-```bash
-top
-vmstat 1
-uptime
-sudo perf top
-```
-
-Look for:
-
-- high CPU usage
-- low idle percentage
-- high run queue
-- specific CPU-heavy process
-
-### Pattern: Many `S` Tasks
-
-Example:
-
-```text
-2 R
-250 S
-```
-
-Likely meaning:
-
-```text
-Normal idle waiting, or application-level waiting
-```
-
-Check:
-
-```bash
-ps -eo pid,stat,wchan:30,comm
-application logs
-strace -p PID
+## Task-State Analysis
+
+An application answers slowly. You open `top`, and the CPU is 90 % idle. The program does not have too much to calculate, so what is it doing all the time?
+
+It is waiting. Most slow programs are slow in this way, and the CPU usage says nothing about it. But the kernel knows of every thread whether it runs or waits, and if it waits, in which function of the kernel. This note shows how to ask for that, first once and then many times in a row, because the second is what finds the reason.
+
+### One letter for every thread
+
+What the kernel schedules is called a *task*. A task is a thread. A program with a single thread is one task, and one with twenty threads is twenty, which share their memory and have the same PID but each have a thread ID (TID) of their own. At any moment each of them is in one state, and `ps` shows it as a letter.
+
+![The states R, S, D, T and Z and what leads from one to the other](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/task_state_letters.svg)
+
+`R` wants a CPU, and perhaps has one. `S` and `D` wait for something, and the difference is whether a signal can interrupt the waiting. `T` was stopped, and `Z` is dead but still listed. Kernel threads with nothing to do show an `I`, for idle.
+
+The letters behind the first one are details: `s` is a session leader, `+` belongs to the foreground of a terminal, `l` has several threads, `<` and `N` have a higher or lower priority than normal.
+
+Here is a machine that does nothing in particular, all threads counted:
+
+```console
+$ ps -eLo state= | sort | uniq -c
+     63 I
+      1 R
+     63 S
+```
+
+(The equals sign removes the heading, which would be counted too.) Nearly everything sleeps, and this is how a healthy system looks. `S` is not a problem. The question is always whether a thread sleeps because nobody has asked it for anything, or because it wants to go on and cannot.
+
+### Eight ways to be busy or not
+
+To see the states side by side, we write a program with one thread for each kind of waiting. For the disk we need one that does not answer. `fsfreeze` stops all writing to a filesystem until further notice. Backup programs use it for a moment while they take a snapshot.
+
+```console
+$ sudo fsfreeze -f /srv/data
+$ cat > threads.py <<'EOF'
+> import ctypes, fcntl, os, socket, subprocess, threading, time
+> 
+> def start(name, work):
+>     def run():
+>         ctypes.CDLL(None).prctl(15, name.encode())  # gives the thread a name
+>         work()
+>     threading.Thread(target=run).start()
+> 
+> def compute():
+>     while True:
+>         pass
+> 
+> holder = open("/tmp/lock", "w")
+> fcntl.flock(holder, fcntl.LOCK_EX)
+> mutex = threading.Lock()
+> mutex.acquire()
+> reader, writer = os.pipe()
+> server = socket.create_server(("127.0.0.1", 8080))
+> child = subprocess.Popen(["sleep", "1000"])
+> 
+> start("compute", compute)
+> start("timer", lambda: time.sleep(1000))
+> start("pipe", lambda: os.read(reader, 1))
+> start("network", server.accept)
+> start("file-lock", lambda: fcntl.flock(open("/tmp/lock", "w"), fcntl.LOCK_EX))
+> start("mutex", mutex.acquire)
+> start("child", child.wait)
+> start("disk", lambda: open("/srv/data/new", "w"))
+> EOF
+$ python3 threads.py &
+[1] 770
+$ sleep 1
+$ ps -L -o pid,tid,stat,wchan:22,comm -p $!
+    PID     TID STAT WCHAN                  COMMAND
+    770     770 Sl   futex_wait_queue       python3
+    770     773 Rl   -                      compute
+    770     774 Sl   hrtimer_nanosleep      timer
+    770     775 Sl   pipe_read              pipe
+    770     776 Sl   inet_csk_accept        network
+    770     777 Sl   locks_lock_inode_wait  file-lock
+    770     778 Sl   futex_wait_queue       mutex
+    770     779 Sl   do_wait                child
+    770     780 Dl   percpu_rwsem_wait      disk
+```
+
+`-L` prints a line for each thread. The column WCHAN, the *wait channel*, is the kernel function in which the thread went to sleep. The names are for kernel developers and change a little from version to version, but they can be guessed. `hrtimer_nanosleep` is a timer. `pipe_read` waits until the other end of a pipe writes something, `inet_csk_accept` for a new network connection, `do_wait` for a child process, `locks_lock_inode_wait` for a lock on a file. `futex` is behind nearly all locks between threads, in every programming language. (The first line is the main thread. It has nothing left to do and waits for the others in the same way.) On servers you will also meet `ep_poll`, which means "waiting for any of my connections", the normal life of a web server.
+
+One line has no wait channel, since it does not wait. That is `compute`.
+
+You may ask for the wait channel of your own processes. For those of others you need `sudo`.
+
+### R does not mean that it runs
+
+`R` is a thread that could go on at once. Whether it has a CPU at this moment, the letter does not say. Let us put four endless loops on the two CPUs of our machine:
+
+```console
+$ kill $!
+$ sudo fsfreeze -u /srv/data
+[1]+  Terminated              python3 threads.py
+$ (for i in 1 2 3 4; do timeout 5 sh -c 'while true; do :; done' & done)
+$ sleep 1
+$ ps -o pid,stat,comm -C sh
+    PID STAT COMMAND
+    792 R    sh
+    793 R    sh
+    794 R    sh
+    795 R    sh
+$ pid=$(pgrep -nx sh)
+$ cat /proc/$pid/schedstat; sleep 2; cat /proc/$pid/schedstat
+516289982 525655820 145
+1601613500 1446166935 387
 ```
 
-Look for:
+All four are `R`, and only two of them can have a CPU. The file `schedstat` tells how it is divided. Its first number is the time on a CPU and the second the time spent waiting for one, both in nanoseconds. In the two seconds between our two looks, each of them grew by about one second. This loop needs twice as long as it would alone, although it never sleeps.
 
-- lock waits
-- network waits
-- timer sleeps
-- thread pool exhaustion
-- external service delays
+### D: nobody can wake it
+
+Now the thread that waited for the frozen disk. We do it again with a program of its own, and this time we try to kill it:
 
-### Pattern: Many `D` Tasks
-
-Example:
-
-```text
-1 R
-180 S
-15 D
+```console
+$ sudo fsfreeze -f /srv/data
+$ dd if=/dev/zero of=/srv/data/big bs=1M count=10 status=none &
+[1] 807
+$ sleep 0.5; ps -o pid,stat,wchan:22,comm -p $!
+    PID STAT WCHAN                  COMMAND
+    807 D    percpu_rwsem_wait      dd
+$ kill -KILL $!
+$ sleep 0.5; ps -o pid,stat,wchan:22,comm -p $!
+    PID STAT WCHAN                  COMMAND
+    807 D    percpu_rwsem_wait      dd
 ```
 
-Likely meaning:
+Not even `KILL` works. A thread in the state `D` is in the middle of something in the kernel that must not be left half done, so the signal has to wait. As soon as the disk answers, it is delivered:
 
-```text
-I/O bottleneck or stuck kernel-level wait
+```console
+$ sudo fsfreeze -u /srv/data; sleep 0.5
+[1]+  Killed                  dd if=/dev/zero of=/srv/data/big bs=1M count=10 status=none
+$ ps -o pid,stat,comm -p $!
+    PID STAT COMMAND
 ```
 
-Check:
+Usually the state lasts for some thousandths of a second, while a disk reads a block, and you see it only by luck. If you see the same process in `D` twice, some seconds apart, something is slow or broken: a dying disk, a network filesystem whose server is gone, a driver. Killing is not a solution then. Find the device. The kernel log has more, because the kernel reports every task that hangs in `D` for more than two minutes (`INFO: task dd:807 blocked for more than 120 seconds`, look for it with `journalctl -k`).
 
-```bash
-iostat -xz 1
-vmstat 1
-sudo iotop -o
-dmesg -T | grep -iE 'error|timeout|reset|I/O'
-```
+Threads in `D` count for the load average as if they were computing. So a server with a dead NFS mount can have a load of 50 and an idle CPU. This is explained in [Performance Monitoring](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md).
 
-Look for:
+### T: stopped, and by whom
 
-- high iowait
-- high disk await
-- high disk queue
-- storage errors
-- network filesystem problems
+A process in `T` was stopped by a signal, by `Ctrl+Z` or by `kill -STOP`, and goes on after `kill -CONT` (see [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md)). A small `t` means that a debugger or `strace` holds it. Then `CONT` has no effect, and you have to look for the debugger. `TracerPid` in `/proc/PID/status` names it.
 
-### Pattern: `T` Tasks
+### Z: only the name is left
 
-Example:
+When a process ends, its memory and its files are given back at once. What remains is a line in the process table with the exit status, until the parent has read it. This rest is the *zombie*. A parent that never asks is easily written:
 
-```text
-PID STAT COMMAND
-4300 T    python3
+```console
+$ cat > parent.py <<'EOF'
+> import os, time
+> if os.fork() == 0:
+>     os._exit(3)
+> time.sleep(1000)
+> EOF
+$ python3 parent.py &
+[1] 819
+$ sleep 0.5
+$ ps -o pid,ppid,stat,rss,args --ppid $!
+    PID    PPID STAT   RSS COMMAND
+    821     819 Z        0 [python3] <defunct>
+$ kill -KILL $(pgrep -P $!)
+$ ps -o pid,ppid,stat,rss,args --ppid $!
+    PID    PPID STAT   RSS COMMAND
+    821     819 Z        0 [python3] <defunct>
 ```
 
-Likely meaning:
+The zombie uses no memory (RSS is 0) and no CPU, and a signal cannot reach it. It has ended already. The one to talk to is the parent, in the column PPID. If the parent ends, PID 1 adopts the zombie and reads its status at once:
 
-```text
-process was stopped by signal, shell job control, or debugger
+```console
+$ zombie=$(pgrep -P $!)
+$ kill $!; sleep 0.5
+[1]+  Terminated              python3 parent.py
+$ ps -o pid,stat,args -p $zombie
+    PID STAT COMMAND
 ```
 
-Check:
+A few zombies do no harm. A growing number is an error in the parent program, and in the end there are no free PIDs left, or the limit of processes for the service is reached. Restarting the parent helps for today. A common case is a container whose main program was not written to be PID 1 and never collects the orphans it is given. `docker run --init` puts a small PID 1 in front that does it.
 
-```bash
-jobs
-ps -o pid,ppid,stat,cmd -p PID
-```
+### Who has the thing it waits for?
 
-Fix:
+The wait channel gives the kind of waiting. Often you want the name, too: which file, which lock, which server? For a lock on a file, `lslocks` lists who holds it and who waits:
 
-```bash
-kill -CONT PID
+```console
+$ flock /tmp/report.lock sleep 1000 &
+[1] 828
+$ sleep 0.2
+$ flock /tmp/report.lock echo "my turn" &
+[2] 831
+$ sleep 0.2
+$ ps -o pid,stat,wchan:22,args -C flock
+    PID STAT WCHAN                  COMMAND
+    828 S    do_wait                flock /tmp/report.lock sleep 1000
+    831 S    locks_lock_inode_wait  flock /tmp/report.lock echo my turn
+$ lslocks | grep -E 'PID|report'
+COMMAND   PID  TYPE SIZE MODE   M START END PATH
+flock     831 FLOCK      WRITE* 0     0   0 /tmp/report.lock
+flock     828 FLOCK      WRITE  0     0   0 /tmp/report.lock
 ```
-
-### Pattern: `Z` Tasks
 
-Example:
+The line with the star in MODE is the one that waits, and the other one, with the same path, holds the lock. For everything else there is `strace -p`, which prints the system call in which the process sits:
 
-```text
-PID PPID STAT CMD
-4451 4450 Z    [python3] <defunct>
+```console
+$ sudo timeout 1 strace -q -o trace -p $!; cat trace
+flock(3, LOCK_EX <detached ...>
+$ ls -l /proc/$!/fd/3
+lr-x------ 1 ada ada 64 Dec 28 09:00 /proc/831/fd/3 -> /tmp/report.lock
+$ kill %1; sleep 0.2
+my turn
+[1]-  Terminated              flock /tmp/report.lock sleep 1000
+[2]+  Done                    flock /tmp/report.lock echo "my turn"
 ```
 
-Likely meaning:
+The first argument of most calls is a number, a *file descriptor*, and `/proc/PID/fd` tells what is behind it: a file, a pipe, or a socket, whose other end you find with `ss -tnp`. Two warnings. `strace` stops the process at every system call and can slow it down very much, so on a busy server use it for seconds only. And it shows the data, passwords included.
 
-```text
-child process exited but parent did not reap it
-```
-
-Check:
+### Counting instead of looking once
 
-```bash
-ps -eo pid,ppid,state,cmd | awk '$3 == "Z" {print}'
-```
+One look with `ps` is a snapshot. It may hit the one moment in which the program did something unusual. If you look 200 times, the picture becomes clear: a thread that is in `D` in 60 of 200 looks spends about 30 % of its life there.
 
-Fix:
+On our machine runs a service with three workers. They read from a table on `/srv/data`, and users say it has become slow.
 
-```text
-restart or fix the parent process
+```console
+$ sudo systemctl start app; sleep 20
+$ top -b -d 2 -n 2 | grep '%Cpu' | tail -1
+%Cpu(s):  5.2 us,  9.0 sy,  0.0 ni, 36.3 id, 48.3 wa,  0.0 hi,  1.2 si,  0.0 st
+$ for i in $(seq 200); do ps -o stat=,wchan:24= -C worker; sleep 0.01; done > samples
+$ sort samples | uniq -c | sort -rn | head -3
+    341 S    locks_lock_inode_wait
+    199 D    iomap_dio_rw
+     60 R    -
 ```
-
-### Practical Troubleshooting Workflow
-
-When an application is slow:
-
-1. Identify the process ID.
-2. Check overall CPU, memory, and load.
-3. Inspect thread states.
-4. Count state patterns.
-5. Check wait channels.
-6. Correlate with disk, network, or logs.
-7. Use deeper tools only when needed.
-
-### Step 1: Identify the PID
 
-```bash
-pgrep -af myprocess
-```
+The CPUs are mostly idle, as expected. More than half of the samples show `locks_lock_inode_wait`, a lock. A third shows `iomap_dio_rw`, and the `dio` in the middle stands for direct I/O: a read from the disk. Only one sample in ten finds a worker computing.
 
-Example:
+At first this looks like a problem with the lock, and somebody will propose to start more workers. But a lock is only as slow as the one who holds it, so the next question is what the holder does.
 
-```text
-1234 /usr/local/bin/myprocess --config /etc/myprocess.conf
-```
+Here is what the workers did in one second, read from `/proc` every 5 milliseconds:
 
-### Step 2: Check Overall System Health
+![Three workers over one second, one in D at a time while the others wait for the lock](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/task_state_timeline.svg)
 
-```bash
-uptime
-top
-free -h
-vmstat 1
-```
+Whoever has the lock is in `D`. He holds it while he reads, and the reading is slow, a tenth of a second for a single page. The disk is the reason, and the lock only spreads the waiting to everybody. More workers would make the green parts longer and nothing faster. (In this case we know why the disk is slow. We have limited the service to ten reads per second.)
 
-This tells you whether the system is CPU-bound, memory-bound, or I/O-bound.
+How many samples do you need? If the true share is $p$, then the share in $n$ independent looks scatters around it with the standard deviation
 
-### Step 3: Inspect Threads
+$$\sigma = \sqrt{\frac{p(1-p)}{n}}$$
 
-```bash
-ps -L -p 1234 -o pid,tid,stat,pcpu,pmem,wchan:30,comm
-```
+For $p = 1/3$ and $n = 200$ this is $\sqrt{0.22/200}$ = 3.3 %, so the result is within 7 % in 95 of 100 cases. That is good enough to see where the time goes, and a hundred times more samples would make it only ten times better. The looks should not follow each other too quickly, though. If you look twice during the same wait, you have learned nothing new.
 
-Look for:
+![Estimated share against the number of samples, the points lie in a funnel around the true value](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/task_state_samples.svg)
 
-- many R threads
-- many D threads
-- many sleeping threads on the same wait channel
+### Pressure: the same question for the whole system
 
-### Step 4: Check Disk If D-State Appears
+The kernel can do this counting itself, without gaps, for all tasks together. It is called *pressure stall information* (PSI), and there is one file for each of CPU, memory and disk:
 
-```bash
-iostat -xz 1
-sudo iotop -o
-dmesg -T | grep -iE 'I/O|error|timeout|reset'
+```console
+$ sleep 10; cat /proc/pressure/io
+some avg10=47.30 avg60=21.29 avg300=5.46 total=18002587
+full avg10=45.73 avg60=20.59 avg300=5.28 total=17247904
 ```
 
-### Step 5: Check CPU Hotspots If R-State Dominates
+`some avg10` is the share of the last 10 seconds in which at least one task was held up by the disk, in percent. `full` is the share in which nobody could work, because everybody who wanted to was held up. The next two columns are averages over 1 and 5 minutes, and `total` is a counter in microseconds. (The kernel keeps these times for each CPU and then takes an average. This is why we see about 50 % on our two CPUs, although one worker waits for the disk at nearly every moment.)
 
-```bash
-top -H -p 1234
-sudo perf top
-```
+This says something that neither the CPU usage nor the load can say: how much time is *lost*. A CPU that is 100 % busy with one program has no pressure, because nobody waits. We compare the counter `total` before and after three seconds, first with two endless loops on our two CPUs, then with four:
 
-### Step 6: Check Application Logs
-
-```bash
-journalctl -u myservice.service -b
-tail -f /var/log/myapp.log
+```console
+$ sudo systemctl stop app
+$ stalled() { awk -F= '/some/ {print $NF}' /proc/pressure/cpu; }
+$ (for i in 1 2; do timeout 5 sh -c 'while true; do :; done' & done); sleep 1
+$ old=$(stalled); sleep 3; echo "$(( ($(stalled) - old) / 30000 )) %"
+0 %
+$ sleep 2
+$ (for i in 1 2 3 4; do timeout 5 sh -c 'while true; do :; done' & done); sleep 1
+$ old=$(stalled); sleep 3; echo "$(( ($(stalled) - old) / 30000 )) %"
+100 %
 ```
 
-Logs can reveal errors that task states alone cannot explain.
+In both cases the CPUs are 100 % busy, and `top` would show the same. But two loops do not disturb each other, and with four there is always somebody who waits.
 
-### Caveats of Task-State Analysis
+Each control group has such files too, so you can ask for one service: `/sys/fs/cgroup/system.slice/app.service/io.pressure`. On Red Hat systems PSI is switched off, and the directory `/proc/pressure` does not exist until you add `psi=1` to the kernel command line.
 
-Task-state analysis is powerful, but it has limitations.
+### Where to go from here
 
-- Tasks can change state very quickly.
-- Sampling may miss short events.
-- State letters do not explain the full cause.
-- High sampling frequency can add overhead.
-- Some wait channels require kernel knowledge.
-- Application context still matters.
+| Most samples show | The program | Look at |
+| --- | --- | --- |
+| `R` | computes, or waits for a free CPU | `top -H`, `perf top`, `schedstat` |
+| `D` | waits for a disk or a network filesystem | `iostat -x 1`, `iotop`, `journalctl -k` |
+| `S` in `futex...` or `locks...` | waits for a lock | who holds it, and what *that* one waits for |
+| `S` in `ep_poll`, `accept`, `...nanosleep` | has nothing to do | the program in front of it |
+| `S` in `tcp_recvmsg`, `sk_wait_data` | waits for an answer from the network | the server at the other end |
+| `T` | was stopped | `kill -CONT`, or the debugger |
 
-A task in `S` state is not necessarily healthy or unhealthy.
+The tools for CPU and memory are in [Performance Monitoring](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md), those for disks in [Disk I/O Analysis](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_io_analysis.md).
 
-A task in `D` state is not always a disaster if it is brief.
+The method has its limits. It sees where a thread waits, but not why it was sent there. If a program asks the database a thousand times instead of once, all its samples say "network", and the network is innocent. And modern servers often have few threads and many requests. A program built on an event loop, such as nginx or Node.js, always waits in `ep_poll`, no matter which of its thousand connections is late. There you need the logs or the tracing of the application itself.
 
-Interpret states together with:
+### Exercises
 
-- CPU metrics
-- disk metrics
-- network metrics
-- logs
-- application behavior
-- user reports
-
-### Useful Command Summary
-
-Process and thread states:
-
-```bash
-ps -eo pid,stat,comm
-ps -eLo pid,tid,stat,comm
-ps -L -p PID -o pid,tid,stat,pcpu,pmem,wchan:30,comm
-```
+**1.** `ps` shows a web server with 50 threads, all in `S` with the wait channel `ep_poll` or `futex_wait_queue`. Is it overloaded?
 
-Count states:
+<details>
+<summary>Answer</summary>
 
-```bash
-ps -eo state= | sort | uniq -c
-```
+Probably it is just idle. An overloaded server would have threads in `R`, or in `D`, or waiting for locks and answers while requests are open. The state alone does not decide it. Compare with a busy moment, or ask whether requests are waiting: `ss -ltn` shows in `Recv-Q` how many connections nobody has accepted yet.
 
-Find D-state tasks:
+</details>
 
-```bash
-ps -eo pid,stat,wchan:30,comm | awk '$2 ~ /^D/ {print}'
-```
+**2.** Write a one-line command that lists all tasks in `D` with their wait channel, and run it until something appears while you copy a large file.
 
-Find zombies:
+<details>
+<summary>Answer</summary>
 
 ```bash
-ps -eo pid,ppid,state,cmd | awk '$3 == "Z" {print}'
+while sleep 0.2; do ps -eLo state=,pid=,wchan:24=,comm= | grep ^D; done
 ```
 
-Inspect `/proc`:
+During a big copy you will mostly see kernel threads that write to the disk, with names such as `kworker` and `jbd2`, and sometimes `cp` itself. Without `sudo` the wait channel of processes that are not yours stays empty.
 
-```bash
-cat /proc/PID/status
-cat /proc/PID/stat
-ls /proc/PID/task
-```
+</details>
 
-Interactive tools:
+**3.** A program was in `D` in none of 100 samples. Can you say that it never waits for the disk?
 
-```bash
-top -H -p PID
-htop
-sudo perf top
-```
+<details>
+<summary>Answer</summary>
 
-Correlate with system metrics:
+No, only that it does so rarely. If the true share were 3 %, the chance of missing it in 100 looks would be $0.97^{100}$, about 5 %. So with 95 % certainty the share is below 3 %, which is often all you want to know. (The general rule is $3/n$.) Short waits are not a problem for the method. It misses single events, but the total time comes out right.
 
-```bash
-uptime
-vmstat 1
-iostat -xz 1
-sudo iotop -o
-free -h
-journalctl -u service.service -b
-```
+</details>
 
-### Safe Lab Cleanup
+**4.** After an update you find 300 zombies, all with the same PPID 812. `kill -9` on the zombies has no effect, of course. What do you do, now and later?
 
-Remove test files:
+<details>
+<summary>Answer</summary>
 
-```bash
-rm -f /tmp/make-zombie.py
-rm -f /tmp/thread-states.py
-rm -f ~/task-state-sampler.sh
-rm -f ~/sample-process-threads.sh
-rm -rf ~/task-state-lab
-```
+`ps -o args= -p 812` shows whose children they are. Restart this service at a good moment, and PID 1 will clean up. Later report the error: the program starts children and never calls `wait`. The updated version probably lost a signal handler for `SIGCHLD`.
 
-Stop leftover test processes if needed:
+</details>
 
-```bash
-pkill -f thread-states.py
-pkill -f stress-ng
-pkill -f fio
-```
+**5.** The load of a server with 8 CPUs is 40, and the CPU is 95 % idle. Which command do you type first?
 
-Be careful with `pkill` on shared systems. Confirm process names first with:
+<details>
+<summary>Answer</summary>
 
-```bash
-pgrep -af process-name
-```
+`ps -eLo state,pid,wchan:24,comm | grep ^D`, with `sudo`. A high load with an idle CPU means many tasks in `D`. If they all have the same wait channel, for example one with `nfs` or `rpc` in its name, you have found the culprit in one step.
 
-### Challenges
-
-1. Use the `ps` command to view the current states of all threads in a specific process. Record the states and explain the significance of each, such as `R` for running, `S` for sleeping, and `D` for uninterruptible sleep. Then, check the `/proc/[PID]/stat` file for the same process and compare the results with `ps`. Discuss how these commands help monitor thread behavior over time.
-2. Write a Bash script that samples thread states every second for a specific process and logs the count of each state (`R`, `S`, `D`, etc.). Run the script for a few minutes while the process is under load, then analyze the log to determine the predominant thread state. Discuss what the observed states reveal about the application’s behavior and possible bottlenecks.
-3. Identify a process with threads in the `D` (uninterruptible sleep) state, suggesting that it is waiting for I/O. Use `iostat` to measure disk performance during this time and analyze the output to identify potential disk bottlenecks. Discuss how `iowait` can impact application performance and propose ways to address high I/O wait times.
-4. Launch `htop` and configure it to display thread information for a specific process. Observe the states of the threads over time. Discuss how interactive tools like `htop` complement command-line sampling for real-time monitoring of thread behavior.
-5. Use a tool like `dd` or `stress-ng` to simulate high disk I/O on your system. While the tool is running, monitor thread states for various processes using `ps` and `htop`. Record the proportion of threads in the `D` state and explain how simulated disk stress impacts thread states across the system.
-6. Run a multi-threaded application on your system and monitor its threads over time. Pay special attention to any threads in the `S` (sleeping) state and determine if they are waiting for locks or synchronization events. Discuss how sleeping threads might indicate contention issues and propose potential optimizations to reduce waiting times.
-7. If possible, install a database server (like MySQL or PostgreSQL) and run several queries to put it under load. Use `ps` or `top` to observe the states of database threads, particularly looking for `D` or `S` states. Explain how Task-State Analysis can help diagnose database performance issues related to I/O waits or lock contention.
-8. Use both `scp` and `sftp` to transfer a large file and monitor the task states of each tool’s threads during the transfer. Record the observed states and transfer times, then compare the results. Discuss which protocol is more efficient in terms of thread activity and overall performance.
-9. Use the `perf top` command while running a multi-threaded application to identify functions that are consuming significant CPU time. Discuss how `perf` can supplement Task-State Analysis by providing insights into CPU-bound threads and hotspots in the code, offering a more complete view of application performance.
-10. Imagine a scenario where a web application is experiencing slow response times. Use Task-State Analysis to monitor the application’s threads over time, identifying threads that are predominantly in the `S` or `D` state. Based on your observations, suggest possible reasons for the performance issue and recommend adjustments, such as increasing resources or optimizing specific parts of the application.
+</details>

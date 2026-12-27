@@ -1,1735 +1,330 @@
-## Disk I/O Analysis and Performance Monitoring
+## Disk I/O Analysis
 
-Disk I/O analysis is the process of observing how data is read from and written to storage devices.
+The processors are idle, there is enough memory, and still every click takes seconds. In a case like this the programs are usually waiting for a disk. But "the disk is slow" is not yet an answer. Is it broken? Is it simply too much work? Who produces the work, and does it have to be done now?
 
-Disk I/O matters because many applications depend heavily on storage performance. Databases, file servers, virtual machines, build systems, backup jobs, logging systems, and data-processing workloads can all slow down if the disk cannot keep up.
+A disk can be described by surprisingly few numbers: how long one request takes, how many it can work on at the same time, and how many arrive. This note explains these numbers, shows where to read them, and then looks for the culprit. For the experiments we need a disk that behaves the same every time. Our virtual machine has two imitated ones (the [setup file](https://github.com/djeada/Linux-Notes/blob/main/examples/disk_io_analysis.sh) shows how):
 
-A system can have plenty of CPU and memory but still feel slow if processes are waiting for disk reads or writes to finish.
+- `/dev/slow` handles one request at a time and needs 5 ms for each, like a good hard disk. It is mounted at `/srv/data`.
+- `/dev/fast` handles up to 32 at the same time and needs 0.1 ms for each, like a simple SSD.
 
-In simple terms:
+### Does it reach the disk at all?
 
-```text
-Disk I/O bottleneck = the system is waiting too long for storage
-```
-
-Common symptoms include:
-
-- applications respond slowly
-- commands hang while reading or writing files
-- high load average with low CPU usage
-- high iowait percentage
-- long disk queues
-- slow database queries
-- slow file copies
-- processes stuck in D state
-
-Disk I/O analysis helps answer questions like:
-
-- Is the disk busy?
-- Which process is using the disk?
-- Is the workload read-heavy or write-heavy?
-- Is the workload sequential or random?
-- Are requests waiting in a queue?
-- Is latency high?
-- Is the storage device saturated?
-
-### How Disk I/O Works
-
-When an application reads or writes data, the request passes through several layers before reaching the physical storage device.
-
-```text
-+--------------------+
-|    Application     |
-+--------------------+
-          |
-          v
-+--------------------+
-|  File System API   |
-| read(), write()    |
-+--------------------+
-          |
-          v
-+--------------------+
-|    File System     |
-|  ext4, xfs, btrfs  |
-+--------------------+
-          |
-          v
-+--------------------+
-|   Block Device     |
-| /dev/sda, nvme0n1  |
-+--------------------+
-          |
-          v
-+--------------------+
-|    Disk Driver     |
-+--------------------+
-          |
-          v
-+--------------------+
-| Physical Storage   |
-| HDD, SSD, NVMe     |
-+--------------------+
-```
-
-- The application asks for data using system calls such as `read()` or `write()`.
-- The filesystem translates file-level operations into block-level operations.
-- The block device layer sends requests to the storage device.
-- The disk driver communicates with the hardware.
-- Finally, the physical storage device reads or writes the data.
-
-### Read Operations
-
-A read operation happens when an application requests data from storage.
-
-```text
-Application asks for data
-        |
-        v
-Kernel checks page cache
-        |
-        +--> If data is cached, return it from RAM
-        |
-        +--> If data is not cached, read from disk
-                         |
-                         v
-              Data is returned to application
-```
-
-- A read may be fast if the data is already in memory.
-- A read may be slow if the system must fetch the data from disk.
-- This is why repeated reads of the same file often become faster: the data may be cached in RAM.
-
-### Write Operations
-
-A write operation happens when an application sends data to be stored.
-
-```text
-Application writes data
-        |
-        v
-Kernel stores data in memory buffer
-        |
-        v
-Data is written to disk now or later
-        |
-        v
-Application receives confirmation
-```
-
-Linux often caches and buffers writes for performance. This means an application may finish writing before the data is physically committed to storage.
-
-This improves speed but also means that sudden power loss or device removal can risk data loss if writes have not been flushed.
-
-The `sync` command can force cached writes to be flushed:
-
-```bash
-sync
-```
-
-### Important Disk I/O Concepts
-
-Disk I/O performance is usually described using a few important metrics.
-
-| Metric          | Description                                 |
-| --------------- | ------------------------------------------- |
-| **Latency**     | How long one I/O request takes              |
-| **Throughput**  | How much data is transferred per second     |
-| **IOPS**        | Input/output operations per second          |
-| **Queue depth** | How many I/O requests are waiting or active |
-| **Utilization** | How busy the device is                      |
-| **iowait**      | CPU idle time while waiting for I/O         |
-
-### Latency
-
-Latency is the delay for an I/O operation to complete.
-
-For example, if a program asks the disk for a small file and waits 20 milliseconds, the read latency is about 20 ms.
-
-Low latency is important for:
-
-- databases
-- interactive applications
-- virtual machines
-- small random reads and writes
-- metadata-heavy workloads
-
-High latency often makes systems feel slow, even if total throughput is not very high.
-
-### Throughput
-
-Throughput is the amount of data transferred per second.
-
-It is usually measured in:
-
-```text
-KB/s
-MB/s
-GB/s
-```
-
-High throughput is important for:
-
-- copying large files
-- backups
-- video processing
-- scientific data processing
-- large sequential reads and writes
-
-A disk can have good throughput but poor latency, or good latency but limited throughput. The workload determines which metric matters most.
-
-### IOPS
-
-IOPS means Input/Output Operations Per Second.
-
-This measures how many individual read or write operations the storage system can handle per second.
-
-IOPS is especially important for random workloads.
-
-Examples:
-
-- database transactions
-- many small files
-- mail servers
-- virtual machine disks
-- container storage
-
-An HDD may handle sequential reads reasonably well but perform poorly with random I/O because the mechanical disk head must move around.
-
-SSDs and NVMe drives handle random I/O much better because they have no moving parts.
-
-### Queue Depth
-
-Queue depth is the number of I/O requests waiting or being processed.
-
-A short queue usually means the storage device is keeping up.
-
-A long queue often means requests are arriving faster than the disk can complete them.
-
-```text
-Application requests
-        |
-        v
-+----------------------+
-| Disk I/O Queue       |
-| req1 req2 req3 req4  |
-+----------------------+
-        |
-        v
-Storage device processes requests
-```
-
-If the queue keeps growing, users may experience slow response times.
-
-### I/O Wait
-
-I/O wait is the percentage of time the CPU is idle while waiting for I/O to complete.
-
-In tools such as `top`, `vmstat`, and `iostat`, I/O wait often appears as:
-
-```text
-wa
-```
-
-or:
-
-```text
-%iowait
-```
-
-High I/O wait can mean the CPU has work to do but cannot continue because it is waiting for storage.
-
-However, I/O wait must be interpreted carefully. A low iowait value does not always mean disk performance is good, especially on systems with many CPU cores.
-
-### Sequential vs Random I/O
-
-Sequential I/O reads or writes data in order.
-
-Example:
-
-```text
-read block 1
-read block 2
-read block 3
-read block 4
-```
-
-Sequential I/O is common when copying large files, streaming video, or writing large backups.
-
-Random I/O jumps around the disk.
-
-Example:
-
-```text
-read block 900
-read block 12
-read block 4501
-read block 33
-```
-
-Random I/O is common in databases, virtual machines, and workloads with many small files.
-
-HDDs are much slower at random I/O because the disk head must physically move. SSDs and NVMe drives are much better at random I/O.
-
-### HDD, SSD, and NVMe Performance
-
-Different storage technologies behave differently.
-
-HDD:
-
-- mechanical
-- slower random access
-- higher latency
-- cheaper per GB
-- good for large capacity storage
-
-SSD:
-
-- no moving parts
-- faster latency
-- better random I/O
-- more expensive per GB than HDD
-
-NVMe:
-
-- SSD technology over PCIe
-- very high throughput
-- very low latency
-- excellent for demanding workloads
-
-A workload that performs badly on an HDD may perform much better on SSD or NVMe storage.
-
-### Disk Scheduling
-
-The Linux kernel uses I/O schedulers to decide how disk requests are ordered.
-
-The scheduler can affect latency, fairness, and throughput.
-
-Older scheduler names include:
-
-- CFQ
-- Deadline
-- Noop
-
-Newer systems may use schedulers such as:
-
-- mq-deadline
-- kyber
-- bfq
-- none
-
-The available schedulers depend on the kernel and storage device.
-
-To see the scheduler for a device:
-
-```bash
-cat /sys/block/sda/queue/scheduler
-```
-
-Example output:
-
-```text
-[mq-deadline] kyber bfq none
-```
-
-The scheduler in brackets is currently active.
-
-To temporarily change the scheduler:
-
-```bash
-echo bfq | sudo tee /sys/block/sda/queue/scheduler
-```
-
-This change is temporary and may reset after reboot.
-
-### Elevator Algorithm
-
-One classic way to understand disk scheduling is the elevator algorithm.
-
-The disk head moves in one direction, servicing requests along the way, then reverses direction.
-
-```text
-Cylinder Positions:
-0---|---|---|---|---|---|---|---|---|---|---|
-    2   10      20 22       35    40
-
-Requests: 10, 22, 20, 35, 2, 40
-
-Disk arm starts at 20 and moves upward:
-
-1. Service 20
-2. Service 22
-3. Service 35
-4. Service 40
-5. Reverse direction
-6. Service 10
-7. Service 2
-```
-
-This reduces unnecessary disk head movement compared to simply handling every request in arrival order.
-
-This matters more for HDDs than SSDs because HDDs have mechanical seek time.
-
-### Useful Disk I/O Tools
-
-Linux has many tools for monitoring disk I/O.
-
-| Tool         | Description                                  |
-| ------------ | -------------------------------------------- |
-| **iostat**   | Device-level I/O statistics                  |
-| **vmstat**   | CPU, memory, process, and block I/O overview |
-| **iotop**    | Per-process live I/O usage                   |
-| **pidstat**  | Per-process I/O over time                    |
-| **sar**      | Historical system activity reports           |
-| **dstat**    | Combined live system statistics              |
-| **fio**      | Generate controlled I/O workloads            |
-| **blktrace** | Detailed block layer tracing                 |
-| **perf**     | Performance event tracing                    |
-
-The most useful beginner tools are:
-
-- iostat
-- vmstat
-- iotop
-- pidstat
-- fio
-
-### Installing Common Tools
-
-On Debian or Ubuntu:
-
-```bash
-sudo apt update
-sudo apt install sysstat iotop fio
-```
-
-On Red Hat, CentOS, or Fedora:
-
-```bash
-sudo dnf install sysstat iotop fio
-```
-
-or on older systems:
-
-```bash
-sudo yum install sysstat iotop fio
-```
-
-The `sysstat` package provides tools such as:
-
-- iostat
-- pidstat
-- sar
-
-### Using `iostat`
-
-`iostat` shows CPU and disk I/O statistics.
-
-A common command is:
-
-```bash
-iostat -xz 1
-```
-
-This shows extended disk statistics every second.
-
-Important columns include:
-
-| Metric     | Description                   |
-| ---------- | ----------------------------- |
-| **r/s**    | Reads per second              |
-| **w/s**    | Writes per second             |
-| **rkB/s**  | Kilobytes read per second     |
-| **wkB/s**  | Kilobytes written per second  |
-| **await**  | Average time for I/O requests |
-| **aqu-sz** | Average queue size            |
-| **%util**  | How busy the device is        |
-
-Example output:
-
-```text
-Device            r/s     w/s     rkB/s    wkB/s   await  aqu-sz  %util
-sda              2.00  950.00     80.0  98000.0   45.20   12.40  99.80
-```
-
-Interpretation:
-
-| Observation           | Meaning                               |
-| --------------------- | ------------------------------------- |
-| **w/s is high**       | Many writes are happening             |
-| **wkB/s is high**     | Large amount of data is being written |
-| **await is 45.20 ms** | Requests are taking noticeable time   |
-| **aqu-sz is 12.40**   | Queue is building                     |
-| **%util is 99.80**    | Disk is almost fully busy             |
-
-This suggests the disk is saturated by write activity.
-
-### Using `vmstat`
-
-`vmstat` gives a broad system overview.
-
-Run:
-
-```bash
-vmstat 1
-```
-
-Important columns include:
-
-| Field  | Description                       |
-| ------ | --------------------------------- |
-| **r**  | Runnable processes                |
-| **b**  | Blocked processes                 |
-| **bi** | Blocks received from block device |
-| **bo** | Blocks sent to block device       |
-| **us** | User CPU time                     |
-| **sy** | System CPU time                   |
-| **id** | Idle CPU time                     |
-| **wa** | I/O wait time                     |
-
-Example output:
-
-```text
-procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
- r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
- 1  8      0 300000  20000 900000    0    0    10 85000 2000 4000  3  4 20 73  0
-```
-
-Interpretation:
-
-```text
-b = 8       eight processes are blocked, likely waiting for I/O
-bo = 85000  many blocks are being written
-wa = 73     CPU is spending much time waiting on I/O
-```
-
-This strongly suggests disk I/O pressure.
-
-### Using `iotop`
-
-`iotop` shows per-process disk I/O usage.
-
-Run:
-
-```bash
-sudo iotop -o
-```
-
-The `-o` option shows only processes currently doing I/O.
-
-Example output:
-
-```text
-Total DISK READ: 0.00 B/s | Total DISK WRITE: 115.42 M/s
-TID  PRIO  USER  DISK READ  DISK WRITE  SWAPIN  IO>  COMMAND
-2451 be/4  user    0.00 B/s  112.00 M/s  0.00 % 89%  fio --name=write-test
-```
-
-Interpretation:
-
-```text
-fio is writing heavily
-IO> is high
-this process is likely responsible for disk pressure
-```
-
-`iotop` is one of the easiest tools for answering:
-
-```text
-Which process is using the disk right now?
-```
-
-### Using `pidstat`
-
-`pidstat` can show disk I/O per process over time.
-
-Run:
-
-```bash
-pidstat -d 1
-```
-
-Example output:
-
-```text
-Linux 6.x (host)     05/31/2026
-
-12:00:01 UID       PID   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
-12:00:02 1000     2451      0.00  98000.00      0.00     120  fio
-```
-
-Interpretation:
-
-- PID 2451 is writing about 98 MB/s
-- iodelay is increasing
-- fio is a major disk writer
-
-`pidstat -d` is useful when you want per-process disk activity but do not want a full-screen interactive tool.
-
-### Using `sar`
-
-`sar` records and reports historical system activity.
-
-To view disk statistics every second for five samples:
-
-```bash
-sar -d 1 5
-```
-
-Example output:
-
-```text
-12:00:01 DEV       tps   rkB/s    wkB/s   await  %util
-12:00:02 sda    950.00    0.00 98000.00   44.50  99.40
-```
-
-Interpretation:
-
-```text
-sda is almost fully utilized
-writes dominate
-average wait time is high
-```
-
-`sar` is especially useful for answering:
-
-```text
-Was the disk busy earlier, when the problem happened?
-```
-
-### Using `fio`
-
-`fio` is a flexible I/O workload generator.
-
-It can simulate:
-
-- sequential reads
-- sequential writes
-- random reads
-- random writes
-- mixed read/write workloads
-- database-like workloads
-- high queue depth workloads
-- latency-sensitive workloads
-
-Important warning:
-
-- Only run fio against test files or safe scratch space.
-- Do not run destructive tests on important disks.
-- Avoid using raw devices unless you know exactly what you are doing.
-
-A safe test usually writes to a regular file in a test directory.
-
-Example:
-
-```bash
-mkdir -p ~/fio-test
-```
-
-### Scenario 1: Simulate a Sequential Write Bottleneck
-
-This scenario simulates a large write-heavy workload, such as backups, log generation, file copying, or data export.
-
-Create heavy sequential writes and observe disk saturation.
-
-#### Simulate the Bottleneck
-
-Run this in one terminal:
-
-```bash
-mkdir -p ~/fio-test
-
-fio --name=seq-write-test \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=write \
-    --bs=1M \
-    --numjobs=1 \
-    --iodepth=16 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based \
-    --group_reporting
-```
-
-What this does:
-
-```text
---rw=write       sequential write workload
---bs=1M          writes in large 1 MB blocks
---iodepth=16     allows multiple outstanding requests
---direct=1       bypasses page cache
---runtime=60     runs for 60 seconds
-```
-
-#### Check with `iostat`
-
-In another terminal, run:
-
-```bash
-iostat -xz 1
-```
-
-Example output:
-
-```text
-Device            r/s     w/s     rkB/s     wkB/s   await  aqu-sz  %util
-sda              0.00  420.00      0.00  420000.0   38.10   14.20  99.90
-```
-
-Interpretation:
-
-- wkB/s is very high
-- %util is close to 100%
-- await is elevated
-- aqu-sz is high
-
-This means the disk is busy handling sequential writes and may be saturated.
-
-If applications are slow during this test, the disk is likely the bottleneck.
-
-#### Check with `iotop`
-
-Run:
-
-```bash
-sudo iotop -o
-```
-
-Example output:
-
-```text
-Total DISK WRITE: 410.00 M/s
-TID  PRIO USER DISK READ DISK WRITE IO> COMMAND
-3124 be/4 user 0.00 B/s  408.00 M/s 95% fio --name=seq-write-test
-```
-
-Interpretation:
-
-- fio is the process generating the write pressure
-- IO> is very high
-- the bottleneck is caused by heavy writes
-
-### Scenario 2: Simulate a Random Read Bottleneck
-
-This scenario simulates workloads such as databases, virtual machines, or many small-file reads.
-
-Generate random reads and observe latency and IOPS behavior.
-
-#### Prepare a Test File
-
-First create a file:
-
-```bash
-mkdir -p ~/fio-test
-
-fio --name=prepare-file \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=write \
-    --bs=1M \
-    --direct=1 \
-    --numjobs=1
-```
-
-#### Simulate Random Reads
-
-Run:
-
-```bash
-fio --name=random-read-test \
-    --directory="$HOME/fio-test" \
-    --filename=randomfile \
-    --size=2G \
-    --rw=randread \
-    --bs=4k \
-    --numjobs=4 \
-    --iodepth=32 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based \
-    --group_reporting
-```
-
-What this does:
-
-```text
---rw=randread    random read workload
---bs=4k          small 4 KB reads
---numjobs=4      four worker jobs
---iodepth=32     many outstanding requests
-```
-
-#### Check with `iostat`
-
-```bash
-iostat -xz 1
-```
-
-Example output:
-
-```text
-Device            r/s     w/s    rkB/s   wkB/s  await  aqu-sz  %util
-sda           5800.00    0.00 23200.0    0.00   22.80   31.50  99.60
-```
-
-Interpretation:
-
-| Observation           | Meaning                          |
-| --------------------- | -------------------------------- |
-| **r/s is high**       | Many read operations per second  |
-| **rkB/s is moderate** | Small reads, not huge throughput |
-| **await is high**     | Reads are taking time            |
-| **aqu-sz is high**    | Queue is building                |
-| **%util is near 100** | Device is saturated              |
-
-This is typical of random I/O bottlenecks.
-
-On an HDD, this workload may perform very poorly. On an SSD or NVMe drive, it should perform much better.
-
-### Scenario 3: Simulate a Random Write Bottleneck
-
-Random writes are common in databases, logs, virtual machines, and metadata-heavy workloads.
-
-Generate small random writes and observe queueing and latency.
-
-#### Simulate the Bottleneck
-
-```bash
-fio --name=random-write-test \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=randwrite \
-    --bs=4k \
-    --numjobs=4 \
-    --iodepth=32 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based \
-    --group_reporting
-```
-
-#### Check with `vmstat`
-
-Run:
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
- r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
- 2 10      0 200000  40000 800000    0    0     0 72000 3500 7000  5  8 15 72  0
-```
-
-Interpretation:
+We write a file of 100 MB to the slow disk:
 
-| Observation    | Meaning                |
-| -------------- | ---------------------- |
-| **b = 10**     | Many blocked processes |
-| **bo = 72000** | Heavy block output     |
-| **wa = 72**    | High I/O wait          |
+```console
+$ cd /srv/data
+$ time dd if=/dev/urandom of=film bs=1M count=100
+100+0 records in
+100+0 records out
+104857600 bytes (105 MB, 100 MiB) copied, 0.179122 s, 585 MB/s
 
-This indicates that processes are waiting on disk writes.
-
-#### Check with `pidstat`
-
-```bash
-pidstat -d 1
-```
-
-Example output:
-
-```text
-12:10:01 UID       PID   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
-12:10:02 1000     3381      0.00  71000.00      0.00     300  fio
-```
-
-Interpretation:
-
-- fio is writing heavily
-- iodelay is high
-- this process is contributing to disk wait
-
-### Scenario 4: Simulate High I/O Wait
-
-High I/O wait appears when the CPU is idle but the system has pending disk operations.
-
-Create enough disk pressure that CPU time shifts into I/O wait.
-
-#### Simulate the Bottleneck
-
-Use a random read/write workload:
-
-```bash
-fio --name=high-iowait-test \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=randrw \
-    --rwmixread=50 \
-    --bs=4k \
-    --numjobs=8 \
-    --iodepth=64 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based \
-    --group_reporting
-```
-
-#### Check with `top`
-
-Run:
-
-```bash
-top
-```
-
-Look at the CPU line near the top.
-
-Example:
-
-```text
-%Cpu(s):  3.0 us,  6.0 sy,  0.0 ni, 18.0 id, 72.0 wa,  0.0 hi,  1.0 si,  0.0 st
-```
-
-Interpretation:
-
-- us = user CPU time
-- sy = system CPU time
-- id = idle CPU time
-- wa = I/O wait
-
-Here:
-
-```text
-wa = 72.0
-```
-
-This means the CPU is spending a large amount of time waiting for I/O.
-
-Important note:
-
-- top shows iowait as a CPU-level metric.
-- It does not reliably show per-process iowait.
-- Use iotop or pidstat -d to identify the responsible process.
-
-#### Confirm with `iostat`
-
-```bash
-iostat -xz 1
-```
-
-Example:
-
-```text
-Device            r/s     w/s    rkB/s    wkB/s   await  aqu-sz  %util
-sda           3200.00 3100.00 12800.0 12400.0   55.30   45.00 100.00
-```
-
-Interpretation:
-
-- mixed reads and writes are active
-- await is high
-- queue size is high
-- disk utilization is 100%
-
-This confirms storage saturation.
-
-### Scenario 5: Simulate a Background Job Interfering with Foreground Work
-
-This scenario shows how a background disk-heavy task can slow down normal work.
-
-Run a heavy background write job, then observe how it affects another command.
-
-#### Simulate the Background Job
-
-Terminal 1:
-
-```bash
-fio --name=background-writer \
-    --directory="$HOME/fio-test" \
-    --size=4G \
-    --rw=write \
-    --bs=1M \
-    --direct=1 \
-    --runtime=120 \
-    --time_based
-```
-
-#### Run a Foreground Test
-
-Terminal 2:
-
-```bash
-time find /usr -type f > /tmp/file-list.txt
-```
-
-This command walks many files and writes output to `/tmp/file-list.txt`.
-
-#### Check Disk Usage
-
-Terminal 3:
-
-```bash
-sudo iotop -o
-```
-
-Example output:
-
-```text
-TID  PRIO USER DISK READ DISK WRITE IO> COMMAND
-4001 be/4 user 0.00 B/s  360.00 M/s 92% fio --name=background-writer
-4050 be/4 user 4.00 M/s    2.00 M/s 35% find /usr -type f
-```
-
-Interpretation:
-
-- fio is consuming most disk bandwidth
-- find is also waiting on I/O
-- foreground work may slow down because the disk is busy
-
-#### Reduce Background Impact with `ionice`
-
-Stop the fio job, then rerun it with idle I/O priority:
-
-```bash
-ionice -c3 fio --name=background-writer \
-    --directory="$HOME/fio-test" \
-    --size=4G \
-    --rw=write \
-    --bs=1M \
-    --direct=1 \
-    --runtime=120 \
-    --time_based
-```
-
-The `-c3` option means idle I/O class.
-
-Interpretation:
-
-- The background job should only receive disk time when other processes are not using the disk.
-- This can reduce the impact on interactive or foreground workloads.
-
-### Scenario 6: Compare I/O Priorities Using `ionice`
-
-This scenario does not make the disk physically slower. Instead, it changes how aggressively a process competes for disk access.
-
-Show how I/O priority affects competing disk workloads.
-
-`ionice` sets scheduling priority, not a fixed IOPS or bandwidth limit. Its effect depends on the active I/O scheduler, kernel, device, and type of I/O; an idle-class job may still use the full device when there is no contention. Inspect `/sys/block/<device>/queue/scheduler` and do not infer a failed command just because throughput is unchanged. For an explicit rate ceiling, use a supported control such as cgroup v2 `io.max` or fio's rate options in a lab.
-
-#### Run a Low-Priority Job
-
-```bash
-ionice -c3 fio --name=idle-writer \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=write \
-    --bs=1M \
-    --direct=1 \
-    --runtime=60 \
-    --time_based
-```
-
-#### Run a Normal Job at the Same Time
-
-In another terminal:
-
-```bash
-fio --name=normal-reader \
-    --directory="$HOME/fio-test" \
-    --size=2G \
-    --rw=read \
-    --bs=1M \
-    --direct=1 \
-    --runtime=60 \
-    --time_based
-```
-
-#### Check with `iotop`
-
-```bash
-sudo iotop -o
-```
-
-Example output:
-
-```text
-TID  PRIO USER DISK READ DISK WRITE IO> COMMAND
-5102 be/4 user 300.00 M/s 0.00 B/s 40% fio --name=normal-reader
-5088 idle user 0.00 B/s  40.00 M/s 15% fio --name=idle-writer
-```
-
-Interpretation:
-
-- normal-reader receives more disk service
-- idle-writer runs only when disk has spare capacity
-- ionice can make background jobs less disruptive
-
-### Scenario 7: Simulate Cache Effects
-
-Linux uses RAM as page cache. This can make repeated reads much faster.
-
-Show the difference between cached and uncached reads.
-
-#### Create a Test File
-
-```bash
-dd if=/dev/zero of=~/fio-test/cache-test.img bs=1M count=1024 status=progress
-```
-
-#### First Read
-
-```bash
-time cat ~/fio-test/cache-test.img > /dev/null
-```
-
-#### Second Read
-
-Run it again:
-
-```bash
-time cat ~/fio-test/cache-test.img > /dev/null
-```
-
-Example output:
-
-```text
-First read:
-real    0m4.800s
-
-Second read:
-real    0m0.420s
-```
-
-Interpretation:
-
-- The second read is faster because the file was cached in RAM.
-- This does not necessarily mean the disk became faster.
-- It means Linux avoided reading from disk again.
-
-#### Drop Cache for Testing
-
-For lab testing only:
-
-```bash
-sync
-echo 3 | sudo tee /proc/sys/vm/drop_caches
-```
-
-Then repeat the read.
-
-Warning:
-
-```text
-Do not drop caches on production systems just to test performance.
-It can temporarily reduce performance for running workloads.
-```
-
-### Scenario 8: Simulate Many Small Files
-
-Many small files can create metadata pressure. This affects build systems, package managers, source trees, and mail directories.
-
-Create many small files and observe metadata-heavy I/O.
-
-#### Simulate the Workload
-
-```bash
-mkdir -p ~/small-files-test
-
-for i in $(seq 1 50000); do
-    echo "test $i" > ~/small-files-test/file_$i.txt
-done
-```
-
-#### Check with `iostat`
-
-```bash
-iostat -xz 1
-```
-
-Example output:
-
-```text
-Device            r/s     w/s    rkB/s    wkB/s  await  aqu-sz  %util
-sda             20.00 1800.00   500.0  9000.0   18.40    8.20  88.00
-```
-
-Interpretation:
-
-- w/s is high
-- throughput is not extremely high
-- many small writes are happening
-- metadata operations may be significant
-
-This is different from large sequential writes. The disk is handling many small operations rather than a few large transfers.
-
-#### Clean Up
-
-```bash
-rm -rf ~/small-files-test
-```
-
-### Scenario 9: Simulate Swap-Related Disk Pressure
-
-When a system runs out of RAM, it may use swap. Heavy swapping can create severe disk I/O pressure.
-
-Observe how memory pressure can become disk pressure.
-
-#### Safer Simulation Method
-
-Use `stress-ng` if available:
-
-```bash
-sudo apt install stress-ng
-```
-
-Then run a memory stress test carefully:
-
-```bash
-stress-ng --vm 2 --vm-bytes 70% --timeout 60s
-```
-
-#### Check with `vmstat`
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
- r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
- 3  4 900000  50000  10000 120000 1200 1800  8000 12000 4000 8000 20 15 40 25  0
-```
-
-Interpretation:
-
-```text
-si is high    swap-in activity
-so is high    swap-out activity
-wa is high    CPU waits on disk
-system may feel very slow
-```
-
-If swap activity is high, the problem may not be the disk itself. The root cause may be memory pressure.
-
-### Process States and Disk I/O
-
-Linux processes can enter different states.
-
-A process waiting on disk I/O may enter uninterruptible sleep, shown as:
-
-```text
-D
-```
-
-This is often called D state.
-
-To look for processes in D state:
-
-```bash
-ps -eo pid,stat,comm,wchan:30 | awk '$2 ~ /D/ {print}'
-```
-
-Example output:
-
-```text
-PID   STAT COMMAND         WCHAN
-5678  D    myapp           wait_on_page_bit_common
-```
-
-Interpretation:
-
-```text
-The process is blocked in uninterruptible sleep.
-It may be waiting for disk, filesystem, or storage-related I/O.
-```
-
-Important:
-
-```text
-A few short-lived D-state processes can be normal.
-Many processes stuck in D state for a long time may indicate an I/O bottleneck or storage problem.
-```
-
-### I/O Priority with `ionice`
-
-`ionice` controls a process’s I/O scheduling priority.
-
-There are three main classes:
-
-```text
--c1   real-time
--c2   best-effort
--c3   idle
-```
-
-Best-effort has priority levels from 0 to 7:
-
-```text
-0 = highest priority
-7 = lowest priority
-```
-
-Example: set an existing process to best-effort priority 0:
-
-```bash
-sudo ionice -c2 -n0 -p 5678
-```
-
-Example: run a backup job with idle priority:
-
-```bash
-ionice -c3 rsync -a /data/ /backup/
-```
-
-Interpretation:
-
-```text
-Use idle priority for background tasks.
-Avoid real-time I/O priority unless absolutely necessary.
-Real-time I/O can starve other processes.
-```
-
-### Filesystem Choices
-
-Different filesystems have different strengths.
-
-```text
-ext4:
-- common general-purpose Linux filesystem
-- stable and widely supported
-- good default choice
-
-XFS:
-- strong performance with large files and parallel I/O
-- common on servers
-- good for large storage volumes
-
-Btrfs:
-- supports snapshots, checksums, compression, and pooling
-- useful for advanced storage features
-- may require more understanding and operational care
-```
-
-The filesystem alone rarely fixes a bad workload, but it can affect performance, reliability, and manageability.
-
-### Mount Options for I/O Performance
-
-Mount options can affect disk behavior.
-
-Common options include:
-
-```text
-noatime
-relatime
-data=writeback
-discard
-```
-
-#### `noatime`
-
-The `noatime` option disables access-time updates when files are read.
-
-Example `/etc/fstab` option:
-
-```text
-UUID=xxxx  /data  ext4  defaults,noatime  0  2
-```
-
-Benefit:
-
-```text
-Reduces small metadata writes caused by file reads.
-```
-
-#### `data=writeback`
-
-This ext4 option may improve performance but can reduce data safety after crashes.
-
-Use carefully.
-
-```text
-Higher performance
-Higher risk during crashes
-```
-
-#### `discard`
-
-The `discard` option enables online TRIM for SSDs.
-
-However, many systems prefer periodic TRIM using:
-
-```bash
-systemctl status fstrim.timer
-```
-
-Periodic TRIM is often less disruptive than continuous discard.
-
-### RAID and Disk I/O
-
-RAID can affect performance and reliability.
-
-```text
-RAID 0:
-- stripes data across disks
-- improves performance
-- no redundancy
-
-RAID 1:
-- mirrors data
-- improves redundancy
-- read performance may improve
-- write performance often similar to one disk
-
-RAID 5/6:
-- uses parity
-- provides redundancy
-- write performance can suffer due to parity overhead
-
-RAID 10:
-- combines striping and mirroring
-- good performance and redundancy
-- requires more disks
-```
-
-RAID is not a backup. It protects against some disk failures, but it does not protect against accidental deletion, corruption, ransomware, or disasters.
-
-### Bottleneck Interpretation Guide
-
-When checking disk I/O, use several metrics together.
-
-#### High `%util`
-
-Example:
-
-```text
-%util = 99%
+real    0m0.191s
+user    0m0.000s
+sys     0m0.180s
+$ grep '^Dirty' /proc/meminfo
+Dirty:            106016 kB
+$ time sync
+real    0m4.361s
+user    0m0.001s
+sys     0m0.000s
 ```
 
-Possible meaning:
+A fraction of a second, and `dd` says it is done. It is not. The data is only in memory, in the *page cache*, and marked as *dirty*, which means that it still has to be written. `sync` waits until this has happened, and that took more than ten times as long. Reading works in the same way:
 
-```text
-The disk is very busy.
-It may be saturated.
+```console
+$ echo 3 | sudo tee /proc/sys/vm/drop_caches
+3
+$ time cat film > /dev/null
+real    0m6.137s
+user    0m0.000s
+sys     0m0.061s
+$ time cat film > /dev/null
+real    0m0.008s
+user    0m0.000s
+sys     0m0.009s
 ```
 
-But on modern fast devices, `%util` can be less clear because devices may process many requests in parallel.
+The first line empties the cache. (Do this only for experiments. On a server it makes everything slow for a while.) After that the first `cat` really has to go to the disk, and the second one finds everything in memory. So before you measure anything, ask whether you measure the disk or the memory. The kernel uses all free memory for this cache, and it is the best cure for a slow disk that exists.
 
-#### High `await`
+For writing the cache has a price. By default data stays in memory for up to 30 seconds before the kernel writes it. If the power fails in between, it is gone. A program that cannot accept this calls `fsync`, and gets the answer only when the data is on the disk. Here is a shop that notes 100 orders:
 
-Example:
-
-```text
-await = 80 ms
+```console
+$ cat > orders.py <<'EOF'
+> import os, sys, time
+> start = time.time()
+> with open("orders.txt", "w") as file:
+>     for number in range(100):
+>         print("order", number, file=file, flush=True)
+>         if "safe" in sys.argv:
+>             os.fsync(file.fileno())
+> print(f"{time.time() - start:.3f} s for 100 orders")
+> EOF
+$ python3 orders.py
+0.000 s for 100 orders
+$ python3 orders.py safe
+1.528 s for 100 orders
 ```
-
-Possible meaning:
 
-```text
-I/O requests are taking a long time.
-Applications may feel slow.
-```
+The second run is slower by a factor of more than a thousand. Each order costs about 15 ms, three requests of 5 ms: the line itself and two for the journal of the filesystem ([Files and Filesystems](https://github.com/djeada/Linux-Notes/blob/main/notes/file_system.md) explains it). This is why databases are so sensitive to slow disks, and why they put many changes into one transaction.
 
-#### High `aqu-sz`
+### Three numbers
 
-Example:
+*Latency* is the time for one request. *IOPS* is the number of requests per second. *Throughput* is the number of bytes per second. People often name only one of them, usually the largest. We ask the slow disk for blocks at random places, in three sizes. `fio` is a program that produces such load, and `--direct=1` goes past the page cache:
 
-```text
-aqu-sz = 30
+```console
+$ fio --name=t --filename=film --rw=randread --bs=4k --direct=1 --runtime=2 --time_based | grep IOPS
+  read: IOPS=197, BW=791KiB/s (810kB/s)(1584KiB/2002msec)
+$ fio --name=t --filename=film --rw=randread --bs=64k --direct=1 --runtime=2 --time_based | grep IOPS
+  read: IOPS=196, BW=12.3MiB/s (12.9MB/s)(24.6MiB/2005msec)
+$ fio --name=t --filename=film --rw=randread --bs=1M --direct=1 --runtime=2 --time_based | grep IOPS
+  read: IOPS=21, BW=21.8MiB/s (22.9MB/s)(44.0MiB/2015msec)
 ```
 
-Possible meaning:
+With 4 KiB and 64 KiB there are about 200 requests per second, which is one every 5 ms. The larger blocks bring sixteen times as many bytes in the same time. At 1 MiB the number falls, because the kernel cuts such a block into pieces that this disk can take.
 
-```text
-The I/O queue is building.
-Requests are waiting.
-```
+A real disk adds the time for the transfer. If a request takes *t* before the first byte comes and the disk then delivers *B* bytes per second, a block of *s* bytes needs
 
-#### High `wa`
+$$T = t + \frac{s}{B}$$
 
-Example:
+With this formula and rounded typical values we can calculate how long it takes to read one gigabyte, once in one piece and once in 250 000 blocks of 4 kB from random places, one after the other:
 
-```text
-wa = 70%
-```
+| | *t* | *B* | in one piece | in random blocks |
+| --- | --- | --- | --- | --- |
+| hard disk | 8 ms | 200 MB/s | 5 s | 33 min |
+| SSD at the SATA port | 0.1 ms | 550 MB/s | 1.8 s | 27 s |
+| NVMe SSD | 0.05 ms | 5000 MB/s | 0.2 s | 13 s |
 
-Possible meaning:
+The same disk, the same amount of data, and a factor of four hundred. On a hard disk a head has to move to the right track and then wait until the right place comes around. An SSD has no head, but it also has to start a new request each time. So a backup that reads files from beginning to end is easy work even for an old disk, and a database that looks up single rows is hard work. In our slow disk only the first part of the formula counts, which makes the effect very visible with small files:
 
-```text
-CPU is often idle while waiting for I/O.
-The workload may be storage-bound.
+```console
+$ mkdir many
+$ for i in $(seq 1000); do echo "$i" > many/$i; done
+$ sync
+$ echo 3 | sudo tee /proc/sys/vm/drop_caches
+3
+$ time cat many/* > /dev/null
+real    0m5.120s
+user    0m0.000s
+sys     0m0.071s
 ```
 
-#### High `r/s` or `w/s` with Low Throughput
+These thousand files contain 4 kB of text altogether, and reading them took about as long as the film with its 100 MB. A thousand files are at least a thousand requests. Compilers, package managers and mail servers live with this every day. It helps to put the files into one archive, or to buy an SSD.
 
-Example:
+### The queue
 
-```text
-r/s = 5000
-rkB/s = 20000
-```
+What happens if several programs want something at the same time? We let `fio` keep 1, 2, 4 and up to 128 requests on their way, and count:
 
-Possible meaning:
+![Requests per second and time per request against the number of requests in flight. The fast disk rises to about 200 000 per second at 32 and then stays. The slow disk stays at 200 per second, and the time per request grows from 5 ms to about 500 ms](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/disk_io_analysis_queue.svg)
 
-```text
-Many small reads are happening.
-This may be random I/O.
-```
+The fast disk can work on 32 requests at once. Up to that point more requests mean more work done, and nobody has to wait longer. After that the additional ones only stand in line. The slow disk is at its limit with the first request. Whatever we add makes the waiting longer and nothing else.
 
-#### High Throughput with Moderate IOPS
+The two diagrams belong together. If *L* requests are on their way, and *X* are finished per second, each of them takes
 
-Example:
+$$W = \frac{L}{X}$$
 
-```text
-w/s = 200
-wkB/s = 400000
-```
+This is *Little's law*, and it holds for every queue, also in a supermarket. For the slow disk with 8 requests: 8 / 197 = 0.041 s, and 40 ms is what `fio` measured. It is useful in both directions. If somebody promises you a disk with "one million IOPS", ask for the queue. With one program that asks for one block after the other, *L* is 1, and a latency of 0.05 ms gives 20 000.
 
-Possible meaning:
+### Reading iostat
 
-```text
-Large sequential writes are happening.
-This may be backups, copying, streaming, or export jobs.
-```
+Now we let a program with 8 requests at a time work on the slow disk, and look at it from outside. `iostat` is in the package `sysstat`. It prints more than 20 columns, and we choose a few with `awk`:
 
-### Practical Troubleshooting Workflow
-
-When a system feels slow and disk I/O may be involved, follow a structured process.
-
-```text
-1. Check overall system load
-2. Check CPU iowait
-3. Check disk utilization and latency
-4. Identify the process causing I/O
-5. Determine workload type
-6. Check for memory pressure and swapping
-7. Check filesystem or disk errors
-8. Decide on mitigation
+```console
+$ fio --name=db --filename=film --rw=randread --bs=4k --direct=1 --runtime=25 --time_based --ioengine=libaio --iodepth=8 > /dev/null &
+$ sleep 2
+$ iostat -dxy 1 1 slow | awk 'NF > 9 {print $1, $2, $3, $6, $7, $(NF-1), $NF}' | column -t
+Device  r/s     rkB/s   r_await  rareq-sz  aqu-sz  %util
+slow    199.00  796.00  5.02     4.00      1.00    99.60
 ```
-
-### Step 1: Check Overall System Load
 
-Use:
+| Column | Meaning |
+| --- | --- |
+| `r/s`, `w/s` | requests per second, for reading and writing |
+| `rkB/s`, `wkB/s` | kilobytes per second |
+| `r_await`, `w_await` | milliseconds per request, with the time in the queue (`await` in older versions, for both together) |
+| `rareq-sz`, `wareq-sz` | average size of a request in kB |
+| `aqu-sz` | average number of requests in the queue and at the disk |
+| `%util` | share of the time in which at least one request was on its way |
 
-```bash
-uptime
-```
+The size tells you what kind of work it is. 800 kB/s with 200 requests per second makes 4 kB per request, so these are small random reads. A backup would show a few hundred requests and a hundred times as many bytes. The time per request tells you whether anybody suffers. 5 ms are normal for a hard disk, and suspicious for an SSD.
 
-Example:
+One number does not seem to fit. The program keeps 8 requests on their way, so by Little's law each of them takes 8 / 199 = 0.040 s, and not 5 ms. `iostat` counts from the moment in which a request gets a place in the queue of the disk, and it matters how many places there are:
 
-```text
-12:00:00 up 3 days,  load average: 12.50, 10.20, 8.70
+```console
+$ cat /sys/block/slow/queue/nr_requests
+1
 ```
 
-High load with low CPU usage may suggest processes are blocked on I/O.
+The other seven are waiting in front of the door, where `iostat` does not see them. Real disks have many more places, and there the waiting is part of `r_await`. But the rule remains: what the program feels can be worse than what the disk reports. Only the program itself, or a tool such as `fio`, knows the whole time.
 
-### Step 2: Check CPU I/O Wait
+Usually you type `iostat -xz 1` and watch. `-z` hides the disks that do nothing. Ignore the first block of numbers. It shows the average since the start of the computer, and only the next ones show the present (`-y` leaves the first one out).
 
-Use:
+`%util` misleads people more than any other column. We give the fast disk one request at a time, and then 32:
 
-```bash
-top
+```console
+$ wait
+$ fio --name=t --filename=/dev/fast --rw=randread --bs=4k --direct=1 --runtime=4 --time_based --ioengine=libaio --iodepth=1 > /dev/null 2>&1 &
+$ sleep 1
+$ iostat -dxy 1 1 fast | awk 'NF > 9 {print $1, $2, $6, $NF}' | column -t
+Device  r/s      r_await  %util
+fast    9515.00  0.10     95.20
+$ wait
+$ fio --name=t --filename=/dev/fast --rw=randread --bs=4k --direct=1 --runtime=4 --time_based --ioengine=libaio --iodepth=32 > /dev/null 2>&1 &
+$ sleep 1
+$ iostat -dxy 1 1 fast | awk 'NF > 9 {print $1, $2, $6, $NF}' | column -t
+Device  r/s        r_await  %util
+fast    228354.00  0.10     97.20
+$ wait
 ```
 
-Look at:
+Both times the disk is "busy" nearly all the time, and the second time it does more than twenty times as much. For a disk that does one thing at a time, 100 % means that it is full. For SSDs and for RAID it only means that there was always something to do. There the time per request is the better witness: if it rises when the load rises, the limit is reached.
 
-```text
-wa
-```
+### Who is it?
 
-Example:
+`iotop` lists the programs, and `-o` only those that are doing something at the moment. (Without the other options it fills the screen and refreshes itself like `top`.) `pidstat -d` from `sysstat` does the same as a simple list:
 
-```text
-%Cpu(s):  2.0 us,  5.0 sy, 20.0 id, 73.0 wa
+```console
+$ fio --name=db --filename=film --rw=randread --bs=4k --direct=1 --runtime=20 --time_based > /dev/null &
+$ sleep 1
+$ sudo iotop -boqqqn 2 -d 1 | grep fio | tail -n 1 | cut -c 1-90
+    862 be/4 ada       793.98 K/s    0.00 B/s  0.00 % 99.51 % fio --name=db --filename=fil
+$ pidstat -d 1 1 | grep -E '^Average.*(UID|fio)'
+Average:      UID       PID   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+Average:     1000       862    792.00      0.00      0.00      99  fio
+$ ps -eo pid,stat,wchan:22,comm | awk '$2 ~ /^D/'
+    862 Ds   iomap_dio_rw           fio
 ```
 
-High `wa` suggests the system is waiting on I/O.
+The column before the command in `iotop` is the share of time in which the program waits for the disk. If you see `?unavailable?` there, the kernel is not counting. This has been so by default since Linux 5.14. Switch it on with `sudo sysctl kernel.task_delayacct=1`. It works for programs that start afterwards.
 
-### Step 3: Check Disk-Level Metrics
+`ps` shows the same program in state `D`: it waits in the kernel and cannot even be killed. For a moment this is normal. [Task-State Analysis](https://github.com/djeada/Linux-Notes/blob/main/notes/task_state_analysis.md) tells what to do if it stays like this.
 
-Use:
+Sometimes neither tool names the culprit. Data that was written into the page cache is brought to the disk later, by a worker of the kernel, `kworker/...`. Then look for the program that fills the cache, with `pidstat -d` (`kB_wr/s`) or in `/proc/<pid>/io`. And if the problem was last night, `sar -d` shows the disks in the past, provided that `sysstat` was collecting ([Performance Monitoring](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md)).
 
-```bash
-iostat -xz 1
-```
+### The strange number called iowait
 
-Look for:
+`top`, `vmstat` and `iostat` show a value `wa` or `%iowait`. Our reader is still running:
 
-```text
-high %util
-high await
-high aqu-sz
-high read or write rates
+```console
+$ iostat -c -y 1 1 | grep -A 1 iowait
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+           0.00    0.00    0.50   49.75    0.00   49.75
 ```
-
-### Step 4: Identify the Process
 
-Use:
+Our machine has two CPUs, and one of them seems to be busy with waiting. Now we start two endless loops as well. The reader goes on reading as before:
 
-```bash
-sudo iotop -o
+```console
+$ timeout 4 sh -c 'while :; do :; done' &
+$ timeout 4 sh -c 'while :; do :; done' &
+$ sleep 1
+$ iostat -c -y 1 1 | grep -A 1 iowait
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+         100.00    0.00    0.00    0.00    0.00    0.00
+$ iostat -dxy 1 1 slow | awk 'NF > 9 {print $1, $2, $6, $NF}' | column -t
+Device  r/s     r_await  %util
+slow    200.00  5.00     100.00
 ```
 
-or:
+The iowait has disappeared, and the disk has exactly as much to do as before. The value does not measure disks. It is *idle time* of a CPU during which some request of that CPU was still open. If the CPU finds other work, it is no longer idle, and the value drops. On a machine with 64 CPUs one waiting program moves it by 1.5 %. So a high iowait is a hint, and a low one proves nothing.
 
-```bash
-pidstat -d 1
-```
-
-This helps identify which process is producing disk activity.
+`vmstat 1` helps to tell the cases apart. The column `b` counts tasks that wait for a disk, and `bi` and `bo` are kilobytes read and written per second. `si` and `so` are the part of it that belongs to the swap. If these two stay high, the disk is only the victim: there is not enough memory, and a faster disk would hide the problem at best.
 
-### Step 5: Determine the Workload Type
+### Letting somebody go first
 
-Use `iostat` to compare operations and throughput.
+Every night a backup runs, and everybody who still works complains. The backup needs the disk, but it is in no hurry. Can it step aside?
 
-```text
-High IOPS + low throughput:
-    random small I/O
+Between the filesystem and the disk there is a *scheduler*, which decides which request comes next. It became famous with hard disks. Suppose the head stands on track 20, and there are requests for the tracks 10, 22, 20, 35, 2 and 40. In the order of arrival the head runs back and forth. If it works like an elevator, first all the way up and then all the way down, it needs about half the distance:
 
-Low IOPS + high throughput:
-    large sequential I/O
+![In order of arrival the head crosses 110 tracks, as an elevator 58](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/disk_io_analysis_elevator.svg)
 
-High writes:
-    backups, logs, database writes, copying
+Today the kernel has several to choose from, and the active one is in brackets:
 
-High reads:
-    scans, queries, file serving, cache misses
+```console
+$ wait
+$ sudo modprobe bfq
+$ echo mq-deadline | sudo tee /sys/block/slow/queue/scheduler
+mq-deadline
+$ cat /sys/block/slow/queue/scheduler
+none bfq [mq-deadline]
+$ cat /sys/block/slow/queue/iosched/read_expire
+500
 ```
 
-### Step 6: Check Memory and Swap
+`none` passes everything on as it comes, which is right for fast SSDs, because they sort by themselves. `mq-deadline`, the usual choice for hard disks, sorts by place, but takes a read out of turn when it has waited for 500 ms. `bfq` shares the time of the disk between programs. (`kyber` exists too, but Debian and RHEL do not include it. In old texts you find `noop`, `deadline` and `cfq`, which are gone since 2019.) The setting lasts until the next start. To keep it, write a [udev rule](https://github.com/djeada/Linux-Notes/blob/main/notes/hardware.md) with `ATTR{queue/scheduler}="mq-deadline"`.
 
-Use:
-
-```bash
-free -h
-vmstat 1
-```
+`ionice` tells the scheduler how important a program is. There are three classes: 1 *real time*, which goes before everybody else and can starve them, 2 *best effort* with levels from 0 (first) to 7, the normal case, and 3 *idle*, which gets the disk only if nobody else wants it. `ionice -c 3 rsync ...` starts a program in the idle class, `ionice -c 3 -p PID` changes a running one.
 
-If `si` and `so` are high in `vmstat`, the system is swapping.
+We gave the slow disk a queue with 64 places, as real disks have, and measured how long a person has to wait for one small block while a backup reads as fast as it can:
 
-This means the disk problem may be caused by memory shortage.
+![Waiting times for one block of 4 KiB: 5 ms without a backup, about 550 ms with a backup and mq-deadline, and about 10 ms if the backup runs with ionice, or with bfq or none](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/disk_io_analysis_priority.svg)
 
-### Step 7: Check Disk Errors
+With `mq-deadline` it is more than half a second for every single block. The backup always has sixteen requests waiting, each directly behind the last one on the disk, and a scheduler that wants to spare the head finds nothing better than to go on there. Only the deadline saves the lonely request. When the backup runs in the idle class, the person waits 10 ms: 5 ms for the request that the disk is working on, and 5 ms for the block itself. The backup pays little for it, 173 requests per second instead of 196.
 
-Use:
+With `bfq` the waiting is short even without `ionice`, because it sees two programs and serves them in turn. `none` looks as good here, but do not conclude too much from that. Our imitated disk takes one request at a time, so nothing can pile up inside it. A real hard disk accepts 32 and puts them into its own order. And `none` does not care about classes: with `ionice -c 3` for the backup we measured the same times as without. Many guides still say that only `bfq` listens to `ionice`. The [kernel documentation](https://docs.kernel.org/block/ioprio.html) names `mq-deadline` as well, and our measurement agrees.
 
-```bash
-dmesg | grep -iE 'error|fail|reset|timeout|I/O'
-```
+If you want a firm limit, independent of the scheduler, use the control groups of systemd. The process gets a fixed number of requests or bytes per second:
 
-Example warning signs:
-
-```text
-I/O error
-buffer I/O error
-reset SuperSpeed USB device
-blk_update_request
-ata timeout
-nvme timeout
+```console
+$ sudo systemd-run --pipe --wait -q -p "IOReadIOPSMax=/dev/slow 50" fio --name=t --filename=/srv/data/film --rw=randread --bs=4k --direct=1 --runtime=3 --time_based | grep IOPS
+  read: IOPS=50, BW=200KiB/s (205kB/s)(604KiB/3013msec)
 ```
-
-Disk errors can cause severe latency and should be investigated quickly.
-
-### Step 8: Mitigate the Bottleneck
-
-Possible fixes depend on the cause.
 
-* If a background job is too aggressive: use `ionice`, `nice`, scheduling, or rate limits
-* If memory pressure causes swapping: reduce memory usage or add RAM
-* If random I/O is too high: add caching, optimize queries, or use SSD/NVMe
-* If sequential throughput is too low: improve storage bandwidth or distribute workload
-* If the disk is failing: replace hardware and restore from backup
-* If many services share one disk: separate workloads across disks
+In the unit of a service you write the same line under `[Service]`. The limit holds even if the disk has nothing else to do, so the backup takes longer than necessary. (Writes through the page cache are only assigned to the right program on some filesystems, among them ext4, XFS and Btrfs.)
 
-### Common Disk I/O Problems and Fixes
+### What helps
 
-#### Problem: Backup Job Slows Everything Down
+Once you know who asks for what, the solution is usually plain:
 
-Symptoms:
+| What you found | What helps |
+| --- | --- |
+| `si` and `so` are high | more memory, or fewer programs |
+| a backup, a search index, an update | another time of day, `ionice -c 3`, a limit |
+| many small random reads by a database | more memory for its cache, a missing index, an SSD |
+| many small writes with `fsync` | several changes per transaction, an SSD |
+| large files, and the disk delivers its full rate | nothing is wrong. Spread the work over more disks |
+| long times with little load | errors. Look into `journalctl -k` and at `smartctl` ([Hardware](https://github.com/djeada/Linux-Notes/blob/main/notes/hardware.md)) |
 
-* High writes
-* High `iowait`
-* Foreground apps feel slow
-* `iotop` shows `rsync`, `tar`, backup agent, or `fio`
-
-Fixes:
-
-* Run backups during off-hours
-* Use `ionice -c3`
-* Limit bandwidth if supported
-* Write backups to a separate disk
-
-Example:
-
-```bash
-ionice -c3 rsync -a /data/ /backup/
-```
+Some advice from old tuning guides brings little today. `noatime` used to save a write for every read file. The default `relatime` does so already for nearly all of them, by recording the access only once a day. The option `data=writeback` of ext4 writes less carefully, and after a crash old garbage can appear in new files. For SSDs, deleted blocks should be reported to the disk (*trim*). Debian and Ubuntu do this once a week with `fstrim.timer`, which disturbs less than the mount option `discard`. With several disks, RAID 0 and 10 add up the speed, and RAID 5 and 6 make small writes slower, because each one also changes the parity ([Logical Volumes](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md)).
 
-#### Problem: Database Has High Latency
+When you test a disk with `fio`, keep three things in mind. Give it a file and never a device with data on it, because a write test to `/dev/sda` destroys everything there. Use `--direct=1`, or a file much larger than the memory. And let it run for some minutes, because many SSDs have a fast part that is full after a few gigabytes. Then they show their real speed.
 
-Symptoms:
+### Exercises
 
-* High random reads/writes
-* High `await`
-* High queue depth
-* Database process appears in `iotop` or `pidstat`
+1. `iostat` shows for a disk: `r/s` 12, `w/s` 310, `wkB/s` 158 000, `w_await` 28, `aqu-sz` 9. What kind of work is this, and does the last number fit the others?
 
-Fixes:
+<details>
+<summary>Answer</summary>
 
-* Add RAM for cache
-* Optimize queries
-* Reduce unnecessary indexes or writes
-* Move database to SSD/NVMe
-* Separate logs and data files
+158 000 / 310 = 510 kB per request, so somebody writes large files from beginning to end, for example a backup or a copy. Little's law: 322 requests per second, each taking about 0.028 s, gives 322 · 0.028 = 9. It fits. With a hard disk these 158 MB/s are close to what it can do.
+</details>
 
-#### Problem: System Is Swapping
+2. A program reads 20 000 small records from random places, one after the other. On a hard disk it needs three minutes. The programmer starts four copies at the same time, each with a quarter of the work. What do you expect on a hard disk, and on an SSD?
 
-Symptoms:
+<details>
+<summary>Answer</summary>
 
-* `vmstat` shows high `si` and `so`
-* Disk busy even with no obvious file workload
-* System becomes extremely slow
+20 000 · 8 ms = 160 s. The hard disk has one head and gets hardly faster, perhaps a little, because with four requests to choose from the elevator can save some way. An SSD works on all four at once and needs about a quarter of the time. Try it with `fio --iodepth=4` on both of our disks.
+</details>
 
-Fixes:
+3. `time cp film /media/usb/` needs 2 seconds for 4 GB, and the program for removing the stick then says "do not unplug" for two minutes. Explain, and find a command that shows how much is left.
 
-* Reduce memory pressure
-* Stop memory-heavy processes
-* Add RAM
-* Adjust application memory limits
-* Review `swappiness` carefully
+<details>
+<summary>Answer</summary>
 
-#### Problem: Many Small Files Are Slow
+`cp` was finished when everything was in the page cache. Unmounting has to write it all to the slow stick. `grep -E 'Dirty|Writeback' /proc/meminfo` shows the rest shrinking. `cp film /media/usb/ && sync /media/usb/film` gives you the honest time.
+</details>
 
-Symptoms:
+4. On a server with 32 CPUs, `%iowait` is 0.4 and the users of the database complain. A colleague says that the disk cannot be the reason. Is this right?
 
-* High IOPS
-* Low throughput
-* Metadata-heavy workload
-* Builds or package installs are slow
+<details>
+<summary>Answer</summary>
 
-Fixes:
+No. One process that waits for the disk all the time adds at most 100 / 32 = 3 %, and less if the CPUs have other work to do. Look at `r_await` and `w_await` with `iostat -x`, at `pidstat -d` for the database, and at `/proc/pressure/io`.
+</details>
 
-* Use SSD/NVMe
-* Reduce file count where possible
-* Use caching
-* Avoid unnecessary filesystem scans
-* Choose a suitable filesystem
+5. Measure how many requests per second your own disk handles for 4 KiB blocks at queue depths of 1 and 32, using a file. Then calculate the latency with Little's law and compare it with the line `clat` from `fio`.
 
-### Challenges
+<details>
+<summary>Answer</summary>
 
-1. Research and describe the process of both read and write operations in the disk I/O pathway, starting from the application layer down to physical storage. Illustrate each layer involved, such as the file system, block device, disk driver, and physical storage, and explain the role of each in the process.
-2. Use the `iostat` command to monitor disk I/O performance on your system. Record metrics such as read/write rates and I/O wait times over a period of five minutes. Analyze the results, and explain any spikes or patterns you observe in relation to the applications running on your system during this time.
-3. Investigate the impact of storage types on disk I/O performance. Compare HDDs and SSDs by researching their read/write speeds, latency, and performance in random vs. sequential I/O operations. Summarize the key differences, and describe scenarios where each storage type would be most appropriate.
-4. Use the `vmstat` command to track block I/O on your system. Record your observations and explain how the block I/O activity correlates with other system metrics, such as CPU usage and memory activity. Based on your findings, discuss any potential I/O bottlenecks that may affect system performance.
-5. Research the concept of disk scheduling algorithms and examine at least two, such as First-Come, First-Served (FCFS) and the Elevator Algorithm (SCAN). Write a summary explaining how these algorithms prioritize disk requests, and consider how each might affect overall disk performance in different workloads.
-6. Experiment with the `blktrace` command to monitor block I/O events on a specific disk (e.g., `/dev/sda`). Capture I/O activity for a few minutes, then analyze the data to identify trends or patterns. Discuss how such detailed I/O tracking can help diagnose complex disk performance issues.
-7. Set up a simple benchmarking test using the `fio` tool to simulate disk I/O activity under various workloads, such as sequential and random reads/writes. Compare the results to observe how each workload affects the disk's performance, and explain what these differences reveal about disk behavior under different access patterns.
-8. Monitor your system’s disk I/O using the `iotop` command to identify the processes consuming the most I/O resources. Record which processes are most active and evaluate how their activity impacts overall disk performance. Explain how monitoring active processes can aid in identifying performance bottlenecks.
-9. Research I/O scheduling classes and priorities, such as idle, best-effort, and real-time, and use the `ionice` command to set these priorities for a particular process. Conduct a small experiment by setting different priorities for a test process and observing the impact on its performance relative to other processes. Summarize how I/O prioritization can be leveraged for optimizing disk access.
-10. Use the `iostat` and `dstat` commands to collect baseline disk I/O performance data under normal system conditions. Record metrics such as average I/O wait times, queue lengths, and transfer rates over a period of time. Identify any recurring patterns and hypothesize potential causes, considering how this baseline data could inform system tuning or optimization efforts in the future.
+`fio --name=t --filename=test --size=1G --rw=randread --bs=4k --direct=1 --ioengine=libaio --iodepth=32 --runtime=10 --time_based`, and the same with 1. An SSD at the SATA port typically gives something like 10 000 at depth 1 (0.1 ms) and 80 000 to 100 000 at 32, which is 0.3 to 0.4 ms. So the queue multiplies the work by eight or ten and the waiting by three or four. Delete the file afterwards.
+</details>

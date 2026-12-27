@@ -1,597 +1,521 @@
 ## RHCSA (Red Hat Certified System Administrator)
 
-The Red Hat Certified System Administrator (RHCSA) certification is one of the most respected credentials in the Linux world. Unlike exams where you pick answers from a list, RHCSA is entirely performance-based — you sit in front of a live Red Hat Enterprise Linux system and complete real tasks within a time limit. If you can pass it, employers know you can actually do the work.
+There are no questions in this exam. You get a computer, a list of things that it should do, and a few hours. Nobody looks over your shoulder to see how you do it. When the time is up, the computer is restarted, and a program checks what is there.
 
-This guide walks through the exam objectives, key concepts you need to master, and practical exercises to build the skills that get tested.
+The restart is the most important part. Linux keeps many settings twice, once for now and once for the next start, and most commands change only one of the two. Somebody who works on a server every day hardly notices, because it runs for months. In the exam it decides about half of the points. We tried it with seven settings on a practice machine, first the quick way, then the lasting one:
 
-### Exam Details at a Glance
+![Seven settings, each changed in two ways, and what is left after a restart: the quick changes are gone, except for the SELinux label, and most of the lasting ones do not work before the restart](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/rhcsa_survival.svg)
 
-| Detail | Information |
-|--------|-------------|
-| **Exam Code** | EX200 |
-| **Format** | Performance-based (hands-on tasks on a live system) |
-| **Duration** | 2.5 hours |
-| **Number of Tasks** | Typically 10–15 tasks |
-| **Passing Score** | 210 out of 300 (70%) |
-| **Cost** | Approximately $500 USD |
-| **Prerequisites** | None required, but RHCSA-level experience recommended |
-| **Validity** | 3 years |
-| **Based On** | Red Hat Enterprise Linux 10 on the provider page checked 2026-10-16; confirm the version of your booked exam |
+On the left, everything works at once, and after the restart nearly all of it is gone. A service was started and not enabled, a port was opened without `--permanent`, a disk was mounted without a line in `/etc/fstab`. If you test only what you see now, each of these tasks looks finished.
 
-The examples below retain useful RHEL 9-era material. Check the [current EX200 objectives](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam) before booking: price, task count, and exam delivery details can vary. The current outline adds software management with Flatpak and explicitly lists systemd timers and VFAT; containers are retained here as additional practice rather than a claim about current EX200 coverage.
+The right side is the other half of the trap. `systemctl enable`, `firewall-cmd --permanent`, a new line in `/etc/fstab` and `nmcli con mod` write something down for later, and until then nothing happens. You test, it does not work, and you begin to look for a mistake that does not exist. Only `setsebool -P` does both at once.
 
-### Exam Objectives Overview
+The label of SELinux behaves in its own way. `chcon` changes it on the disk, so it survives the restart. But it contradicts the rules, and the next `restorecon` takes it back, as we saw afterwards. With `semanage fcontext` it is the reverse: the rule is there, and the files get the label only when `restorecon` runs, not at the restart.
 
-Red Hat publishes objectives for each exam version. The following is the retained RHEL 9-era study outline; use the linked RHEL 10 objectives as the authoritative checklist for the current exam.
+This note is a practice exam. After some facts and a map of the subjects comes a paper with 19 tasks, about as many as you can expect, then the solutions, and at the end the restart. The explanations are in the other notes. Here you find only what is easy to do wrong.
 
-```
-RHCSA RHEL 9-Era Study Outline
-├── Understand and Use Essential Tools
-│   ├── Access shell prompts and issue commands
-│   ├── Use input/output redirection
-│   ├── Use grep and regular expressions
-│   ├── Access remote systems using SSH
-│   ├── Log in and switch users
-│   ├── Archive, compress, unpack, and decompress files
-│   ├── Create and edit text files
-│   ├── Create, delete, copy, and move files and directories
-│   └── Create hard and soft links
-├── Create Simple Shell Scripts
-│   ├── Conditionals (if/then, case)
-│   ├── Loops (for, while)
-│   ├── Process script inputs ($1, $2, etc.)
-│   └── Process output of shell commands within a script
-├── Operate Running Systems
-│   ├── Boot, reboot, and shut down normally
-│   ├── Boot into different targets manually
-│   ├── Interrupt boot process to gain access (reset root password)
-│   ├── Identify CPU/memory-intensive processes and kill them
-│   ├── Adjust process scheduling
-│   ├── Manage tuning profiles
-│   ├── Locate and interpret system log files
-│   └── Preserve system journals
-├── Configure Local Storage
-│   ├── List, create, delete partitions (MBR and GPT)
-│   ├── Create and remove physical volumes
-│   ├── Assign physical volumes to volume groups
-│   ├── Create and delete logical volumes
-│   ├── Configure systems to mount file systems at boot
-│   ├── Configure and manage swap space
-│   ├── Create and configure file systems (ext4, xfs)
-│   └── Mount and unmount network file systems (NFS)
-├── Create and Configure File Systems
-│   ├── Create, mount, unmount, and use ext4 and xfs
-│   ├── Mount and unmount network file systems (NFS, CIFS)
-│   ├── Configure autofs
-│   ├── Extend existing logical volumes
-│   └── Create and configure set-GID directories
-├── Deploy, Configure, and Maintain Systems
-│   ├── Schedule tasks using cron and at
-│   ├── Start and stop services, configure services to start at boot
-│   ├── Configure systems to boot into a specific target
-│   ├── Install and update software packages
-│   ├── Modify the system bootloader
-│   └── Configure time service clients
-├── Manage Basic Networking
-│   ├── Configure IPv4 and IPv6 addresses
-│   ├── Configure hostname resolution
-│   ├── Configure network services to start at boot
-│   └── Restrict network access using firewalld
-├── Manage Users and Groups
-│   ├── Create, delete, and modify local user accounts
-│   ├── Change passwords and adjust password aging
-│   ├── Create, delete, and modify local groups
-│   ├── Configure superuser access
-│   └── Configure key-based authentication for SSH
-├── Manage Security
-│   ├── Configure firewall settings using firewalld
-│   ├── Manage default file permissions
-│   ├── Configure SELinux modes (enforcing, permissive, disabled)
-│   ├── List and identify SELinux file and process contexts
-│   ├── Restore default file contexts
-│   ├── Manage SELinux port labels
-│   ├── Use boolean settings to modify SELinux policy
-│   └── Diagnose and address routine SELinux policy violations
-└── Manage Containers
-    ├── Find and retrieve container images
-    ├── Inspect container images
-    ├── Perform container management (run, start, stop, list, inspect, remove)
-    ├── Run a service inside a container
-    ├── Configure a container to start automatically as a systemd service
-    └── Attach persistent storage to a container
+### The exam
+
+The exam has the number EX200 and is based on RHEL 10. The [page of Red Hat](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam) has the list of objectives, and it is worth printing. This is what it and the [questions and answers](https://www.redhat.com/en/services/training-and-certification/faq) said on 27 December 2026:
+
+- You need no other certificate and no course.
+- There is no internet, and you may bring nothing. The documentation that belongs to the product is available, so all manual pages are.
+- All settings must survive a restart without anybody helping.
+- You can take it in a test centre, or at home under the eyes of a camera.
+- The result comes within three working days in the USA, as "pass" or "fail" with points for each area. If you fail, you may try once more without paying.
+- The certificate is valid for three years.
+
+The page does not name the length, the price or the points that you need. Books say about three hours and 210 of 300 points. You see the numbers that count when you book.
+
+If you have an older book: containers were part of the exam for RHEL 8 and 9 and are not in the list for RHEL 10 any more. New are Flatpak, systemd timers and the filesystem VFAT. Containers are still worth learning, see [Containers and Docker](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md).
+
+| Area of the objectives | Notes |
+| --- | --- |
+| Essential tools | [Basic Commands](https://github.com/djeada/Linux-Notes/blob/main/notes/commands.md), [Files](https://github.com/djeada/Linux-Notes/blob/main/notes/files_and_dirs.md), [Finding Files](https://github.com/djeada/Linux-Notes/blob/main/notes/finding_files.md), [Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md), [Redirection](https://github.com/djeada/Linux-Notes/blob/main/notes/pipe_and_redirect.md), [grep](https://github.com/djeada/Linux-Notes/blob/main/notes/grep.md), [tar](https://github.com/djeada/Linux-Notes/blob/main/notes/tar_and_gzip.md), [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md) |
+| Software | [Package Managers](https://github.com/djeada/Linux-Notes/blob/main/notes/package_managers.md), Flatpak below |
+| Shell scripts | [Shells and Bash](https://github.com/djeada/Linux-Notes/blob/main/notes/shells_and_bash_configuration.md) |
+| Running systems | [Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md), [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md), [Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md), [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md) |
+| Local storage, filesystems | [Partitions](https://github.com/djeada/Linux-Notes/blob/main/notes/partitions.md), [LVM](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md), [Filesystems](https://github.com/djeada/Linux-Notes/blob/main/notes/file_system.md), [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md), [NFS](https://github.com/djeada/Linux-Notes/blob/main/notes/nfs.md) |
+| Deploying and maintaining | [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md), [Cron](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md), [Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md) |
+| Networking | [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md) |
+| Users and groups | [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md) |
+| Security | [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md), [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md), [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md) |
+
+### The practice machines
+
+You need two virtual machines with AlmaLinux 10 or another rebuild of RHEL 10. The first one, `lab`, is yours. The second, `server`, plays the network around it.
+
+![The machine lab with two additional disks, and the machine server, which offers packages, Flatpaks, home directories and the time](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/rhcsa_lab.svg)
+
+The two scripts [rhcsa.sh](https://github.com/djeada/Linux-Notes/blob/main/examples/rhcsa.sh) and [rhcsa.server.sh](https://github.com/djeada/Linux-Notes/blob/main/examples/rhcsa.server.sh) turn two fresh machines into this state. They change disks and services without asking, so run them only there. Take a snapshot afterwards, and you can take the exam as often as you like. The solutions below were run on exactly these machines.
+
+### The paper
+
+Set a clock to two and a half hours, use only the manual pages, and do not read on after this list.
+
+1. `http://server/rpm` is a package repository. Its packages are not signed. Install `bakery-tools` from it.
+2. `http://server/flatpak` is a Flatpak repository, also without signatures. Add it with the name `bakery` and install `org.example.Oven` for all users.
+3. Create the group `bakers` and the users `ben` and `cleo`, who belong to it in addition to their own groups. Create `robot` with the user ID 3000, who cannot log in. Ben gets the password `Rye-bread-26`. He must change it at the first login and then every 90 days.
+4. Members of `bakers` may restart `httpd` as root without a password, and nothing else.
+5. In `/srv/recipes` the members of `bakers` can work together. Everything new belongs to the group, nobody else can look into it, and nobody can delete the files of another member.
+6. Copy all files of the user `dora` below `/var/archive` that are larger than 1 MB to `/root/dora`. Owner and times stay as they are. Pack `/etc/ssh` into `/root/ssh.tar.bz2`.
+7. Write the script `/usr/local/bin/members`. It takes names of groups and prints one line with the members of each. For a group that does not exist it prints a message to the error channel, and at the end it returns 1.
+8. Divide `/dev/vdb` with a GPT: 1 GB for LVM, 512 MB for swap, 200 MB for a VFAT filesystem. The rest stays empty.
+9. Create the volume group `data` with extents of 8 MB on the first partition, and in it the logical volume `flour` with 60 extents. It gets ext4 with the label `FLOUR` and is mounted by this label at `/srv/flour`. The swap partition is used in addition to what is there.
+10. The VFAT filesystem is mounted by its UUID at `/srv/exchange`. Members of `bakers` can write to it, others have no access.
+11. The logical volume `photos` in the group `shop` becomes 300 MB larger. The files in it are needed.
+12. `server` exports `/srv/homes`. When somebody opens `/remote/ada`, `/srv/homes/ada` appears there, and the same holds for every other name.
+13. The web server is configured for port 8090 and the directory `/srv/shop`, but it does not start. Make it work, also for visitors from outside, with SELinux enforcing. It must be allowed to show files from NFS too.
+14. The clock is set by `server` and by nobody else.
+15. `cleo` writes "oven on" to the log every working day at 5:30. A systemd timer with the name `cooling` writes "check the fridge" every ten minutes. Today at 23:00, `/var/tmp/old` is deleted, once.
+16. The journal is kept over a restart. The tuning profile is `throughput-performance`.
+17. The network card with the connection `lan` gets the additional addresses 192.168.50.11/24 and fd00:50::11/64. The name `repo.example.com` leads to `server`.
+18. `ada` can log in to `server` without a password. Copy `/etc/fstab` to her home directory there.
+19. The kernel is started with the argument `consoleblank=60`, the boot menu waits for three seconds, and the system starts without a graphical desktop. The process that uses the most memory is stopped.
+
+One more thing cannot be practised over the network: you have lost the password of root and have to get in at the console. It is one of the objectives, so practise it until you can do it without notes. It is described in [System Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md).
+
+### Software (1, 2)
+
+A repository is a file in `/etc/yum.repos.d`. `dnf config-manager --add-repo` creates one too, but we need a line that it does not write:
+
+```console
+$ cat <<'EOF' | sudo tee /etc/yum.repos.d/bakery.repo
+> [bakery]
+> name=Bakery
+> baseurl=http://server/rpm
+> gpgcheck=0
+> EOF
+[bakery]
+name=Bakery
+baseurl=http://server/rpm
+gpgcheck=0
+$ sudo dnf -q -y install bakery-tools
+Installed:
+  bakery-tools-1.2-1.noarch
+$ dough 1000
+650 g of water
 ```
 
-### Essential Tools
+Without `gpgcheck=0`, `dnf` refuses the package, because it has no signature. In real life this refusal is right, and you would ask for a signed one.
 
-This section covers the foundational commands and techniques you need. Everything else builds on these skills.
+Flatpak is a second way to install programs, made for applications with windows. A package from `dnf` uses the libraries of the system and has to fit to it. A Flatpak brings a *runtime* with it, a set of libraries that it shares with other Flatpaks, and it runs in a box from which it sees only part of your files. So the same package runs on every distribution, and it can be newer than the system. The price is space. A place to get them from is called a *remote*:
 
-#### Working with Files and Directories
-
-You should be able to perform these operations without hesitation:
-
-```bash
-# Create a directory structure
-mkdir -p /home/user/project/{docs,src,bin}
-
-# Copy files preserving permissions and ownership
-cp -a /source/dir /destination/
-
-# Create hard and soft links
-ln /path/to/original /path/to/hardlink
-ln -s /path/to/original /path/to/symlink
-
-# Find files by various criteria
-find / -name "*.conf" -type f 2>/dev/null
-find /home -user student -size +1M
-find /var -mtime -7 -name "*.log"
+```console
+$ sudo flatpak remote-add --no-gpg-verify bakery http://server/flatpak
+$ flatpak remote-ls bakery
+Oven    org.example.Oven                1
+example platform        org.example.Platform            1
+$ sudo flatpak install -y bakery org.example.Oven > /dev/null
+$ flatpak list --columns=application,branch,installation
+org.example.Oven                1       system
+org.example.Platform            1       system
+$ flatpak run org.example.Oven
+The oven is at 230 degrees.
 ```
 
-#### Input/Output Redirection and Pipes
+`sudo` installs for all users. With `--user`, and without `sudo`, both commands work for you alone, and a remote that was added with one of the two cannot be used with the other. The usual remote on the internet is Flathub: `flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo`. This file brings the key for the signatures along. `flatpak uninstall NAME` removes a program, and `flatpak uninstall --unused` the runtimes that nobody needs any more.
 
-Redirection shows up in nearly every exam task, even when it's not the main objective:
+### Users, rights and files (3 to 7)
 
-```bash
-# Redirect stdout and stderr separately
-command > output.txt 2> errors.txt
-
-# Redirect both to the same file
-command &> all_output.txt
-
-# Append instead of overwrite
-command >> output.txt 2>&1
-
-# Use pipes to chain commands
-ps aux | grep httpd | grep -v grep
-cat /etc/passwd | cut -d: -f1 | sort
+```console
+$ sudo groupadd bakers
+$ sudo useradd -G bakers ben
+$ sudo useradd -G bakers cleo
+$ sudo useradd -u 3000 -s /sbin/nologin robot
+$ echo 'ben:Rye-bread-26' | sudo chpasswd
+$ sudo chage -M 90 -d 0 ben
+$ sudo chage -l ben | head -3
+Last password change                                    : password must be changed
+Password expires                                        : password must be changed
+Password inactive                                       : password must be changed
 ```
 
-#### Using grep and Regular Expressions
+`-d 0` says that the password was last changed in 1970, so it is too old. The order matters: `chpasswd` sets the date to today, and would undo `-d 0`.
 
-```bash
-# Search for a pattern in files
-grep "failed" /var/log/secure
-
-# Case-insensitive search
-grep -i "error" /var/log/messages
-
-# Show line numbers
-grep -n "root" /etc/passwd
-
-# Use extended regular expressions
-grep -E "^(root|admin)" /etc/passwd
-
-# Recursive search through directories
-grep -r "ServerName" /etc/httpd/
+```console
+$ echo '%bakers ALL=(root) NOPASSWD: /usr/bin/systemctl restart httpd' | sudo tee /etc/sudoers.d/bakers
+%bakers ALL=(root) NOPASSWD: /usr/bin/systemctl restart httpd
+$ sudo chmod 440 /etc/sudoers.d/bakers
+$ sudo visudo -c
+/etc/sudoers: parsed OK
+/etc/sudoers.d/90-cloud-init-users: parsed OK
+/etc/sudoers.d/bakers: parsed OK
+$ sudo -u cleo sudo -n systemctl stop httpd
+sudo: a password is required
 ```
 
-#### Archiving and Compression
+Always let `visudo -c` check the file. With a mistake in it, `sudo` may refuse to work for everybody.
 
-```bash
-# Create a compressed tar archive
-tar czf archive.tar.gz /path/to/directory
-
-# Extract a tar archive
-tar xzf archive.tar.gz
-
-# List contents without extracting
-tar tzf archive.tar.gz
-
-# Create with bzip2 compression
-tar cjf archive.tar.bz2 /path/to/directory
-
-# Extract to a specific directory
-tar xzf archive.tar.gz -C /target/directory
+```console
+$ sudo mkdir /srv/recipes
+$ sudo chgrp bakers /srv/recipes
+$ sudo chmod 3770 /srv/recipes
+$ ls -ld /srv/recipes
+drwxrws--T. 2 root bakers 6 Dec 28 09:01 /srv/recipes
 ```
 
-### Operating Running Systems
+3770 is 2 (new files get the group) and 1 (only the owner deletes) in front of 770. First the group, then the bits, because `chgrp` can clear them.
 
-#### Changing Boot Targets
-
-The exam often asks you to configure the system to boot into a specific target:
-
-```bash
-# Check current default target
-systemctl get-default
-
-# Set default target to multi-user (no GUI)
-systemctl set-default multi-user.target
-
-# Set default target to graphical
-systemctl set-default graphical.target
-
-# Switch to a different target immediately
-systemctl isolate rescue.target
+```console
+$ sudo mkdir /root/dora
+$ sudo find /var/archive -user dora -type f -size +1M -exec cp -p -t /root/dora {} +
+$ sudo ls -l /root/dora
+total 5120
+-rw-r--r--. 1 dora dora 2097152 Dec 28 09:00 cakes.tar
+-rw-r--r--. 1 dora dora 3145728 Dec 28 09:00 films.tar
+$ sudo tar -cjf /root/ssh.tar.bz2 -C / etc/ssh
+$ sudo tar -tf /root/ssh.tar.bz2 | head -3
+etc/ssh/
+etc/ssh/moduli
+etc/ssh/ssh_config.d/
 ```
 
-#### Resetting the Root Password
+`cp -p` keeps owner and times. Without it, everything in `/root/dora` would belong to root.
 
-This is a classic RHCSA task. You need to know the exact steps because you won't have internet access during the exam:
-
-```
-Step-by-step root password reset:
-
-1. Reboot the system
-2. At the GRUB menu, press 'e' to edit the boot entry
-3. Find the line starting with 'linux' 
-4. Append: rd.break
-5. Press Ctrl+X to boot
-6. At the switch_root prompt:
-
-   mount -o remount,rw /sysroot
-   chroot /sysroot
-   passwd root
-   touch /.autorelabel
-   exit
-   exit
-
-7. System reboots with new root password
-```
-
-The `touch /.autorelabel` step is critical when SELinux is enforcing — without it, the password change won't stick because the SELinux context on `/etc/shadow` will be wrong.
-
-#### Managing Processes
-
-```bash
-# Find processes consuming the most CPU
-top -bn1 | head -20
-
-# Kill a process by PID
-kill -9 <PID>
-
-# Find and kill a process by name (find PID first)
-ps aux | grep "process_name"
-kill <PID>
-
-# Change process priority
-nice -n 10 command
-renice -n 5 -p <PID>
+```console
+$ cat <<'EOF' | sudo tee /usr/local/bin/members > /dev/null
+> #!/bin/bash
+> status=0
+> for group in "$@"; do
+>     if line=$(getent group "$group"); then
+>         echo "$group: ${line##*:}"
+>     else
+>         echo "$group: no such group" >&2
+>         status=1
+>     fi
+> done
+> exit "$status"
+> EOF
+$ sudo chmod 755 /usr/local/bin/members
+$ members bakers pirates wheel
+bakers: ben,cleo
+pirates: no such group
+wheel:
+$ echo $?
+1
 ```
 
-### Configuring Local Storage
+The scripts of the exam are of this kind: a loop over `"$@"`, an `if`, and the output of a command in a variable. `getent` is better than `grep` in `/etc/group`, because it also finds groups from a directory service, and because `grep bakers` would match `bakers2` as well.
 
-#### Partitioning with fdisk and gdisk
+### Storage (8 to 12)
 
-```bash
-# List existing partitions
-lsblk
-fdisk -l
-
-# Create a new partition (interactive)
-fdisk /dev/sdb
-# n (new), p (primary), accept defaults or set size, w (write)
-
-# For GPT partitions
-gdisk /dev/sdb
+```console
+$ sudo parted -s /dev/vdb mklabel gpt mkpart lvm 1MiB 1025MiB mkpart swap linux-swap 1025MiB 1537MiB mkpart exchange fat32 1537MiB 1737MiB
+$ sudo parted /dev/vdb set 1 lvm on
+Information: You may need to update /etc/fstab.
+$ lsblk /dev/vdb
+NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+vdb    252:16   0    3G  0 disk
+├─vdb1 252:17   0    1G  0 part
+├─vdb2 252:18   0  512M  0 part
+└─vdb3 252:19   0  200M  0 part
+$ sudo vgcreate -q -s 8M data /dev/vdb1
+  Physical volume "/dev/vdb1" successfully created.
+  Volume group "data" successfully created
+$ sudo lvcreate -q -l 60 -n flour data
+  Logical volume "flour" created.
+$ sudo mkfs.ext4 -q -L FLOUR /dev/data/flour
+$ sudo mkswap /dev/vdb2
+Setting up swapspace version 1, size = 512 MiB (536866816 bytes)
+no label, UUID=d9c923a2-a131-4d90-9ed5-42a37627f5dd
+$ sudo mkfs.vfat -n EXCHANGE /dev/vdb3
+mkfs.fat 4.2 (2021-01-31)
 ```
 
-#### LVM (Logical Volume Management)
+Look at the difference between a small and a capital L: `-l 60` are 60 extents, together 480 MB, while `-L 60` would be 60 MB. In `fdisk` you do the same by hand. There, begin with `g`, or an empty disk gets an MBR table.
 
-LVM tasks appear on almost every RHCSA exam. Know these commands cold:
+Now the lines in `/etc/fstab`:
 
-```bash
-# Create a physical volume
-pvcreate /dev/sdb1
-
-# Create a volume group
-vgcreate myvg /dev/sdb1
-
-# Create a logical volume (500MB)
-lvcreate -L 500M -n mylv myvg
-
-# Format the logical volume
-mkfs.xfs /dev/myvg/mylv
-
-# Mount it
-mkdir /mnt/mydata
-mount /dev/myvg/mylv /mnt/mydata
-
-# Make it persistent in /etc/fstab
-echo "/dev/myvg/mylv /mnt/mydata xfs defaults 0 0" >> /etc/fstab
-
-# Extend a logical volume and resize the filesystem
-lvextend -L +200M /dev/myvg/mylv
-xfs_growfs /mnt/mydata          # for xfs
-# or
-resize2fs /dev/myvg/mylv        # for ext4
+```console
+$ sudo mkdir /srv/flour /srv/exchange
+$ cat <<EOF | sudo tee -a /etc/fstab
+> LABEL=FLOUR /srv/flour ext4 defaults 0 2
+> UUID=$(sudo blkid -s UUID -o value /dev/vdb2) none swap defaults 0 0
+> UUID=$(sudo blkid -s UUID -o value /dev/vdb3) /srv/exchange vfat gid=bakers,umask=007 0 0
+> EOF
+LABEL=FLOUR /srv/flour ext4 defaults 0 2
+UUID=7f308b8a-c7b7-48ee-8974-7c2e675624d5 none swap defaults 0 0
+UUID=54D1-59A0 /srv/exchange vfat gid=bakers,umask=007 0 0
+$ sudo systemctl daemon-reload
+$ sudo findmnt --verify
+Success, no errors or warnings detected
+$ sudo mount -a
+$ sudo swapon -a
+$ ls -ld /srv/exchange
+drwxrwx---. 2 root bakers 16384 Jan  1  1970 /srv/exchange
+$ swapon --show
+NAME      TYPE      SIZE USED PRIO
+/dev/vdb2 partition 512M   0B   -2
 ```
 
-#### Swap Space
+VFAT knows no owners and no permissions. `chmod` cannot help there, so the rights are given as options for the whole filesystem. A mistake in `/etc/fstab` can stop the next start, and with it everything else that you have done. `findmnt --verify` and `mount -a` find it now.
 
-```bash
-# Create a swap partition or file
-dd if=/dev/zero of=/swapfile bs=1M count=512
-chmod 600 /swapfile
-mkswap /swapfile
-swapon /swapfile
-
-# Make persistent
-echo "/swapfile swap swap defaults 0 0" >> /etc/fstab
-
-# Verify
-swapon --show
-free -h
+```console
+$ sudo lvextend -r -L +300M shop/photos
+  File system xfs found on shop/photos mounted at /srv/photos.
+  Size of logical volume shop/photos changed from 300.00 MiB (75 extents) to 600.00 MiB (150 extents).
+...
+  Extended file system xfs on shop/photos.
+  Logical volume shop/photos successfully resized.
+$ df -h /srv/photos
+Filesystem               Size  Used Avail Use% Mounted on
+/dev/mapper/shop-photos  536M   26M  511M   5% /srv/photos
+$ ls /srv/photos
+window.jpg
 ```
 
-### Managing Users and Groups
+`-r` enlarges the filesystem together with the volume. If you forget it, `lsblk` shows the new size and `df` the old one. `+300M` means "more by" and `300M` "to", and that is the kind of word for which you should read the task twice.
 
-```bash
-# Create a user with specific UID and home directory
-useradd -u 1500 -d /home/jsmith -s /bin/bash jsmith
+For the home directories we use the automounter. One file says which directory it looks after, the second what to do there:
 
-# Set password
-passwd jsmith
-
-# Create a group
-groupadd developers
-
-# Add user to supplementary group
-usermod -aG developers jsmith
-
-# Configure password aging
-chage -M 90 -W 7 -I 14 jsmith
-
-# View password aging info
-chage -l jsmith
-
-# Configure sudo access
-visudo
-# Add: jsmith ALL=(ALL) NOPASSWD: ALL
+```console
+$ echo '/remote /etc/auto.remote' | sudo tee /etc/auto.master.d/remote.autofs
+/remote /etc/auto.remote
+$ echo '* -rw server:/srv/homes/&' | sudo tee /etc/auto.remote
+* -rw server:/srv/homes/&
+$ sudo systemctl enable --now autofs
+Created symlink '/etc/systemd/system/multi-user.target.wants/autofs.service' → '/usr/lib/systemd/system/autofs.service'.
+$ ls /remote
+$ cat /remote/ada/plan.txt
+Monday: rye, spelt
 ```
 
-### Managing Security
+`*` stands for any name, and `&` repeats it. An `ls /remote` shows nothing until somebody has asked for a name, and this is not an error. The first file must end in `.autofs`.
 
-#### SELinux
+### A web server that does not start (13)
 
-SELinux is part of the published RHCSA objectives. Practice diagnosing labels, ports, and booleans rather than assuming a particular task will appear:
-
-```bash
-# Check current SELinux mode
-getenforce
-sestatus
-
-# Set SELinux to enforcing
-setenforce 1
-
-# Make permanent (survives reboot)
-# Edit /etc/selinux/config and set SELINUX=enforcing
-
-# View file contexts
-ls -Z /var/www/html/
-
-# Restore default context
-restorecon -Rv /var/www/html/
-
-# Change file context
-semanage fcontext -a -t httpd_sys_content_t "/custom/path(/.*)?"
-restorecon -Rv /custom/path
-
-# Manage SELinux ports
-semanage port -a -t http_port_t -p tcp 8888
-semanage port -l | grep http
-
-# Toggle SELinux booleans
-getsebool -a | grep httpd
-setsebool -P httpd_enable_homedirs on
-
-# Troubleshoot SELinux denials
-ausearch -m AVC -ts recent
-sealert -a /var/log/audit/audit.log
+```console
+$ sudo systemctl start httpd
+Job for httpd.service failed because the control process exited with error code.
+See "systemctl status httpd.service" and "journalctl -xeu httpd.service" for details.
+$ sudo journalctl -u httpd -o cat | grep -i -m1 denied
+(13)Permission denied: AH00072: make_sock: could not bind to address [::]:8090
 ```
 
-#### Firewall Configuration
+Permission denied, although root starts it: this looks like SELinux. The port has no label that would allow it to a web server, and neither has the directory. The firewall comes on top of this:
 
-```bash
-# Check firewall status
-firewall-cmd --state
-
-# List current rules
-firewall-cmd --list-all
-
-# Add a service permanently
-firewall-cmd --permanent --add-service=http
-firewall-cmd --permanent --add-service=https
-
-# Add a specific port
-firewall-cmd --permanent --add-port=8080/tcp
-
-# Reload to apply changes
-firewall-cmd --reload
-
-# Verify changes
-firewall-cmd --list-all
+```console
+$ sudo semanage port -a -t http_port_t -p tcp 8090
+$ sudo semanage fcontext -a -t httpd_sys_content_t '/srv/shop(/.*)?'
+$ sudo restorecon -Rv /srv/shop
+Relabeled /srv/shop from unconfined_u:object_r:var_t:s0 to unconfined_u:object_r:httpd_sys_content_t:s0
+Relabeled /srv/shop/index.html from unconfined_u:object_r:var_t:s0 to unconfined_u:object_r:httpd_sys_content_t:s0
+$ sudo setsebool -P httpd_use_nfs on
+$ sudo firewall-cmd -q --permanent --add-port=8090/tcp
+$ sudo firewall-cmd -q --reload
+$ sudo systemctl enable --now httpd
+Created symlink '/etc/systemd/system/multi-user.target.wants/httpd.service' → '/usr/lib/systemd/system/httpd.service'.
+server$ curl -s http://lab:8090/
+Fresh bread from six
 ```
 
-### Networking
+These are five settings, and each of them has its own way of being only half done: `semanage fcontext` without `restorecon`, `setsebool` without `-P`, `firewall-cmd` with `--permanent` and without `--reload` (or the other way round), `start` without `enable`. Test from the other machine, because the firewall does not stop a visit from `lab` itself.
 
-```bash
-# View current network configuration
-ip addr show
-ip route show
+### Time, jobs, journal, tuning (14 to 16)
 
-# Configure a static IP using nmcli
-nmcli con mod "System eth0" ipv4.addresses 192.168.1.100/24
-nmcli con mod "System eth0" ipv4.gateway 192.168.1.1
-nmcli con mod "System eth0" ipv4.dns "8.8.8.8 8.8.4.4"
-nmcli con mod "System eth0" ipv4.method manual
-nmcli con up "System eth0"
-
-# Configure hostname
-hostnamectl set-hostname server1.example.com
-
-# Configure hostname resolution
-# Edit /etc/hosts for local resolution
-echo "192.168.1.50 server2.example.com server2" >> /etc/hosts
+```console
+$ sudo sed -i 's/^pool .*/server server iburst/' /etc/chrony.conf
+$ sudo systemctl enable --now chronyd
+Created symlink '/etc/systemd/system/multi-user.target.wants/chronyd.service' → '/usr/lib/systemd/system/chronyd.service'.
+$ sleep 8
+$ chronyc -n sources
+MS Name/IP address         Stratum Poll Reach LastRx Last sample
+===============================================================================
+^* 192.168.50.20                 8   6    17     2   -217ns[  +12us] +/-  138us
 ```
 
-### Scheduling Tasks
+The first `server` is the keyword and the second the name of our machine. What counts is the star in `^*`. It marks the source that `chronyd` has chosen.
 
-```bash
-# Create a cron job for user
-crontab -e
-# Add: 0 2 * * * /usr/local/bin/backup.sh
-
-# Create a cron job that runs every 15 minutes
-# */15 * * * * /path/to/script.sh
-
-# Schedule a one-time task with at
-at 3:00 PM
-# at> /usr/local/bin/maintenance.sh
-# at> Ctrl+D
-
-# Manage systemd timers (modern alternative)
-systemctl list-timers
+```console
+$ echo '30 5 * * 1-5 logger "oven on"' | sudo crontab -u cleo -
+$ cat <<'EOF' | sudo tee /etc/systemd/system/cooling.service > /dev/null
+> [Service]
+> Type=oneshot
+> ExecStart=/usr/bin/logger "check the fridge"
+> EOF
+$ cat <<'EOF' | sudo tee /etc/systemd/system/cooling.timer > /dev/null
+> [Timer]
+> OnCalendar=*:0/10
+> 
+> [Install]
+> WantedBy=timers.target
+> EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable --now cooling.timer
+Created symlink '/etc/systemd/system/timers.target.wants/cooling.timer' → '/etc/systemd/system/cooling.timer'.
+$ systemctl list-timers cooling.timer --no-pager | head -2
+NEXT                        LEFT LAST PASSED UNIT          ACTIVATES
+Mon 2026-12-28 09:10:00 UTC 8min -         - cooling.timer cooling.service
+$ sudo systemctl enable --now atd
+Created symlink '/etc/systemd/system/multi-user.target.wants/atd.service' → '/usr/lib/systemd/system/atd.service'.
+$ echo 'rm -rf /var/tmp/old' | sudo at 23:00
+warning: commands will be executed using /bin/sh
+job 1 at Mon Dec 28 23:00:00 2026
 ```
 
-### Managing Containers
+You enable the *timer* and not the service. Careful with cron and a user like Ben, who must change his password first: his jobs do not run until he has done so, because cron asks PAM whether the account is in order.
 
-Container management appeared in earlier RHCSA objectives, including RHEL 9. It remains useful administration practice, but is not listed in the RHEL 10 EX200 objectives checked above:
-
-```bash
-# Log in to a container registry
-podman login registry.redhat.io
-
-# Search for images
-podman search httpd
-
-# Pull an image
-podman pull registry.redhat.io/rhel9/httpd-24
-
-# Run a container
-podman run -d --name myweb -p 8080:8080 registry.redhat.io/rhel9/httpd-24
-
-# List running containers
-podman ps
-
-# Inspect a container
-podman inspect myweb
-
-# Create a systemd service for a container (rootless)
-mkdir -p ~/.config/systemd/user/
-cd ~/.config/systemd/user/
-podman generate systemd --name myweb --files --new
-systemctl --user daemon-reload
-systemctl --user enable container-myweb.service
-systemctl --user start container-myweb.service
-
-# Attach persistent storage
-podman run -d --name myweb -v /host/data:/var/www/html:Z registry.redhat.io/rhel9/httpd-24
+```console
+$ sudo mkdir -p /var/log/journal
+$ sudo systemctl restart systemd-journald
+$ sudo journalctl --flush
+$ ls /var/log/journal | wc -l
+1
+$ sudo systemctl enable --now tuned
+Created symlink '/etc/systemd/system/multi-user.target.wants/tuned.service' → '/usr/lib/systemd/system/tuned.service'.
+$ sudo tuned-adm profile throughput-performance
+$ tuned-adm active
+Current active profile: throughput-performance
 ```
 
-The `:Z` flag at the end of the volume mount tells podman to apply the correct SELinux context to the mounted directory. Forgetting this is a common mistake when SELinux is in enforcing mode.
+The journal has the setting `Storage=auto`. It means: write to the disk if `/var/log/journal` exists, otherwise only to memory. So a directory is the whole solution.
 
-### Practice Makes Perfect
+`tuned` sets a bundle of kernel settings for a purpose. `tuned-adm list` shows the profiles, and `tuned-adm recommend` the one that it finds suitable for this computer.
 
-#### Start Here (Beginner)
+### Network, SSH, start (17 to 19)
 
-**Set up your lab:**
+```console
+$ sudo nmcli con mod lan +ipv4.addresses 192.168.50.11/24
+$ sudo nmcli con mod lan ipv6.method manual ipv6.addresses fd00:50::11/64
+$ sudo nmcli con up lan > /dev/null
+$ ip -br addr show eth1
+eth1             UP             192.168.50.10/24 192.168.50.11/24 fd00:50::11/64 fe80::5054:ff:fe00:10/64
+$ echo '192.168.50.20 repo.example.com' | sudo tee -a /etc/hosts
+192.168.50.20 repo.example.com
+$ getent hosts repo.example.com
+192.168.50.20   repo.example.com
+```
 
-- Install Rocky Linux or AlmaLinux in a virtual machine (these are free RHEL-compatible distributions that closely match the exam environment; avoid CentOS Stream as it's a rolling release that may differ from stable RHEL)
-- Give it two virtual disks (one for the OS, one for practice partitioning)
-- Allocate at least 2GB RAM
+The `+` adds an address. Without it, the old one is replaced, and if you are connected through it, you are out. `con mod` writes the file and `con up` applies it. For a new name of the computer itself there is `hostnamectl set-hostname`.
 
-**Master the basics:**
+```console
+$ ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+$ ssh-copy-id server > /dev/null 2>&1
+$ scp -q /etc/fstab server:
+$ ssh server ls
+fstab
+```
 
-- Create users, groups, and set passwords without looking at notes
-- Practice file operations (copy, move, link, find) until they're automatic
-- Set up SSH key-based authentication between two VMs
+`ssh-copy-id` asks once for the password on the other machine.
 
-#### Next Level (Intermediate)
+```console
+$ sudo grubby --update-kernel=ALL --args=consoleblank=60
+$ sudo grubby --info=DEFAULT | grep args
+args="ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 $tuned_params consoleblank=60"
+$ sudo sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
+$ sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+Generating grub configuration file ...
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+$ sudo systemctl set-default multi-user.target
+$ ps -eo pid,rss,comm --sort=-rss | head -2
+    PID   RSS COMMAND
+   1462 252176 python3
+$ sudo pkill -o python3
+```
 
-**Storage tasks:**
+`grubby` changes the entries of all installed kernels. The waiting time is in another file and needs `grub2-mkconfig`.
 
-- Create partitions, physical volumes, volume groups, and logical volumes
-- Extend logical volumes and resize filesystems
-- Configure `/etc/fstab` entries and verify with `mount -a`
-- Set up swap space using both partitions and files
+### The restart
 
-**Service management:**
+Before you restart, write down how each task can be checked. An examiner has a list like this one, and it is a good habit for real servers too:
 
-- Install and configure Apache (`httpd`)
-- Configure it to start at boot with `systemctl enable`
-- Open the correct firewall ports
-- Fix SELinux contexts for custom document roots
+```console
+$ cat > check <<'EOF'
+> t() { if eval "$2" > /dev/null 2>&1; then echo "ok    $1"; else echo "NO    $1"; fi; }
+> t "1  package"    'rpm -q bakery-tools'
+> t "2  flatpak"    'flatpak info --system org.example.Oven'
+> t "3  users"      'id -nG ben | grep -w bakers && id robot | grep 3000 && sudo chage -l ben | grep "must be changed"'
+> t "4  sudo"       'sudo -u cleo sudo -n systemctl restart httpd'
+> t "5  directory"  '[ "$(stat -c %a:%G /srv/recipes)" = 3770:bakers ]'
+> t "6  files"      '[ "$(sudo ls /root/dora | wc -l)" = 2 ] && sudo tar -tjf /root/ssh.tar.bz2'
+> t "7  script"     'members wheel && ! members pirates'
+> t "8  partitions" '[ "$(lsblk -nlo NAME /dev/vdb | grep -c "^vdb[0-9]")" = 3 ]'
+> t "9  volume"     'findmnt -no LABEL /srv/flour | grep FLOUR && swapon --show | grep vdb2'
+> t "10 vfat"       'sudo -u cleo touch /srv/exchange/x && ! ls /srv/exchange'
+> t "11 larger"     '[ "$(df --output=size -m /srv/photos | tail -1)" -gt 500 ] && [ -f /srv/photos/window.jpg ]'
+> t "12 autofs"     'cat /remote/ada/plan.txt'
+> t "13 web"        '[ "$(getenforce)" = Enforcing ] && ssh server curl -sf http://lab:8090/ && getsebool httpd_use_nfs | grep on'
+> t "14 time"       'chronyc -n sources | grep "^^\* 192.168.50.20"'
+> t "15 jobs"       'sudo crontab -l -u cleo && systemctl is-active cooling.timer && sudo atq | grep 23:00'
+> t "16 journal"    '[ "$(journalctl --list-boots -q | wc -l)" -ge 2 ] && tuned-adm active | grep throughput'
+> t "17 network"    'ping -c1 -I 192.168.50.11 repo.example.com && ip addr | grep fd00:50::11'
+> t "18 ssh"        'ssh -o BatchMode=yes server ls fstab'
+> t "19 start"      'grep consoleblank=60 /proc/cmdline && [ "$(systemctl get-default)" = multi-user.target ]'
+> EOF
+$ sudo reboot
+$ systemctl is-system-running --wait
+running
+$ sleep 10
+$ bash check
+ok    1  package
+ok    2  flatpak
+ok    3  users
+ok    4  sudo
+ok    5  directory
+ok    6  files
+ok    7  script
+ok    8  partitions
+ok    9  volume
+ok    10 vfat
+ok    11 larger
+ok    12 autofs
+ok    13 web
+ok    14 time
+ok    15 jobs
+ok    16 journal
+ok    17 network
+ok    18 ssh
+ok    19 start
+```
 
-#### Advanced Challenges
+Nineteen times "ok", after a restart and without anybody having touched the machine. In your first attempt it will be fewer.
 
-**Full scenario practice:**
+If something says NO, do not start again from the beginning. Find out which of the two halves is missing, the one for now or the one for later. Then go back to the snapshot, and next week take the paper again, against the clock.
 
-- Reset the root password using the `rd.break` method
-- Configure a container to run as a systemd service
-- Set up autofs for NFS mounts
-- Configure network interfaces using `nmcli`
+### On the day
 
-**Timed practice exam:**
+Read the whole paper first. Some tasks depend on others, and here it is wise to have the users before the directories. Do what you know, and mark what you do not. If you are stuck for ten minutes, go on; many tasks are short, and they count as well.
 
-- Set a 2.5-hour timer
-- Work through all the tasks you can create from the exam objectives
-- Use only `man` pages and `--help` for reference
-- Reboot your VM at the end to verify persistence
+Restart the machine yourself, for the first time after about half of the tasks, when there is still time to repair something. A machine that does not start is worth nothing, however good the rest is. That is why `/etc/fstab` and the boot loader deserve a second look.
+
+And copy names out of the task instead of typing them. A program compares them letter by letter.
+
+### Exercises
+
+**1.** The firewall lets the web server through, it runs, and everything works. After the restart, the page cannot be reached from outside, but `curl localhost:8090` on the machine works. Which command was wrong, and how do you find such cases before the restart?
 
 <details>
-<summary>Click for hints and tips</summary>
+<summary>Answer</summary>
 
-**Critical things that must survive a reboot:**
-
-- `/etc/fstab` entries (use `mount -a` to test before rebooting)
-- Firewall rules (understand runtime versus permanent configuration; add permanent rules and reload, or test runtime rules before deliberately saving them)
-- SELinux settings (use `-P` flag with `setsebool`)
-- Systemd service enablement (`systemctl enable`)
-- Network configuration changes made persistent via `nmcli`
-
-**Time management during the exam:**
-
-- Quickly read through all tasks first
-- Do easy tasks first to bank points
-- Don't spend more than 15 minutes on any single task
-- If stuck, move on and come back later
-- Save 10 minutes at the end to verify persistence
-
-**Common pitfalls:**
-
-- Forgetting `restorecon` after changing SELinux file contexts
-- Using `firewall-cmd` without `--permanent`
-- Not testing `/etc/fstab` with `mount -a` before rebooting
-- Missing the `:Z` flag on container volume mounts with SELinux
-- Not running `systemctl daemon-reload` after modifying unit files
+`firewall-cmd --add-port=8090/tcp` without `--permanent`. The service itself was enabled, or `curl` on the machine would fail as well. Before the restart, compare the two lists: `diff <(sudo firewall-cmd --list-all) <(sudo firewall-cmd --permanent --list-all)`. If you had tested first and want to keep what works now, `sudo firewall-cmd --runtime-to-permanent` writes it down.
 
 </details>
 
-### What's Next?
+**2.** A task says: "The logical volume `flour` has a size of 1 GB. Reduce it to 700 MB without losing data." Would it work with ext4? And with the volume `photos`?
 
-After passing the RHCSA, consider these paths:
+<details>
+<summary>Answer</summary>
 
-- [RHCE Preparation](https://www.redhat.com/en/services/certification/rhce) — Focuses on Ansible automation and advanced system administration
-- [Linux Certification Overview](https://github.com/djeada/Linux-Notes/blob/main/notes/linux_certification_overview.md) — Compare other certification options
-- [LFCS Certification Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/lfcs.md) — See how the Linux Foundation certification compares
+With ext4: `sudo lvreduce -r -L 700M data/flour`. The filesystem has to be unmounted for a moment, and `-r` takes care of the right order, first the filesystem, then the volume. The volume `photos` has XFS, and XFS cannot be made smaller. You would have to save the files, create it anew and copy them back.
 
-### Helpful Resources
+</details>
 
-#### Official Red Hat Resources
+**3.** Do the whole paper again, but now `server` is switched off when `lab` restarts. Which of the tasks can hurt you, and what is different if you mount `/srv/homes` with a line in `/etc/fstab` instead of the automounter?
 
-- [RHCSA Exam Page (EX200)](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam) — Official exam details and registration
-- [RHCSA Exam Objectives](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam?section=objectives) — Current exam objectives
-- [Red Hat Training](https://www.redhat.com/en/services/training-and-certification) — Official courses (RH124, RH134)
+<details>
+<summary>Answer</summary>
 
-#### Related Notes in This Repository
+With `autofs` the machine starts as usual, and only the access to `/remote/ada` waits and fails. The time cannot be set, but `chronyd` goes on trying. With a normal line for NFS in `/etc/fstab`, the start waits for a minute and a half and more for the server; the options `nofail` or `x-systemd.automount` prevent that ([Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md)).
 
-- [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md) — Deep dive into SELinux configuration and troubleshooting
-- [Logical Volume Management](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md) — Comprehensive LVM guide
-- [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md) — User and group administration
-- [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md) — Firewall configuration with firewalld
-- [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md) — Systemd service management
-- [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md) — Network configuration fundamentals
+</details>
 
-**Ready to start studying?** Set up your practice lab first, then work through each exam objective systematically. The [Linux Certification Overview](https://github.com/djeada/Linux-Notes/blob/main/notes/linux_certification_overview.md) can help you confirm that RHCSA is the right choice for your career goals.
+**4.** Make tasks of your own. Take five lines of the official objectives that do not appear in the paper above, and write a task and a line for `check` for each of them.
 
-### Challenges
+<details>
+<summary>Answer</summary>
 
-1. Set up a practice lab by installing a Red Hat-based distribution (such as CentOS Stream, Rocky Linux, or AlmaLinux) in a virtual machine. Create a non-root user account, configure sudo access, and verify that you can perform administrative tasks. Explain why using a Red Hat-compatible distribution is essential for RHCSA exam preparation.
-2. Practice managing file permissions and ownership by creating a shared directory for a group of users. Set appropriate permissions using `chmod`, `chown`, and `chgrp`, and configure the setgid bit so that new files inherit the group ownership. Verify the configuration by creating files as different users.
-3. Configure SELinux on your practice system by switching between enforcing, permissive, and disabled modes. Change the SELinux context of a file or directory, troubleshoot an SELinux denial using `ausearch` and `setsebool`, and explain why SELinux is a critical component of the RHCSA exam.
-4. Create and manage LVM storage by setting up physical volumes, a volume group, and logical volumes. Practice extending a logical volume while the filesystem is mounted, and create a snapshot of a logical volume. Explain the advantages of LVM over traditional partitioning for system administrators.
-5. Configure a network connection using `nmcli` or `nmtui` by setting a static IP address, gateway, and DNS server. Verify connectivity and test hostname resolution. Troubleshoot a simulated network misconfiguration and document the commands you used to resolve the issue.
-6. Manage systemd services by enabling, starting, stopping, and masking services. Create a custom systemd service unit that executes a script at boot, and configure it to restart automatically on failure. Explain the differences between `enable`, `start`, `mask`, and `disable` in the context of systemd.
-7. Schedule tasks using both `cron` and `at`. Create a cron job that performs a daily backup of a directory and an `at` job that runs a one-time maintenance script at a specified time. Verify that both tasks execute as expected and explain when each scheduling method is most appropriate.
-8. Configure the firewall using `firewalld` by creating a custom zone, adding services and ports, and setting up rich rules to restrict access from specific IP ranges. Make the rules persistent, reload the firewall, and verify the configuration. Discuss how firewalld zones provide flexible network security management.
-9. Set up autofs to automatically mount an NFS share or a local filesystem when a user accesses a specific directory. Configure the auto.master and auto.misc files, test the automount behavior, and explain the advantages of autofs over static mounts in `/etc/fstab`.
-10. Simulate an RHCSA exam scenario by completing a multi-objective task under a time limit. For example, configure a web server, create user accounts with specific group memberships and password policies, set up LVM storage, configure firewall rules, and ensure SELinux is enforcing. Review your work against the RHCSA exam objectives and identify areas where you need further practice.
+Some that are missing here: create a hard link and a symbolic link to a file, find all lines with a certain word and write them to a file, set the umask of one user, change the priority of a running process, and switch SELinux to permissive and back. A line for the first could be `[ "$(stat -c %i a)" = "$(stat -c %i b)" ] && [ "$(readlink c)" = /root/a ]`. Writing the check is the better half of the exercise, because you have to say exactly what "done" means.
+
+</details>

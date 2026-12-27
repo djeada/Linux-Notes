@@ -1,555 +1,348 @@
 ## Cron
 
-Cron is a powerful utility in Unix-like operating systems that automates the execution of scripts or commands at specified times, dates, or intervals. It is used for tasks such as system maintenance, backups, updates, and more.
+You have written a script that makes a backup. In the terminal it works. You add a line to your crontab so that it runs every night at half past two, and go home. A month later you need the backup, and there is none. There was no error message either.
 
-### How Cron Works
+This happens to nearly everybody once, and it is no bad luck. It follows from the way cron works, which is quickly told. Cron is a service that wakes up once a minute, compares the clock with a table, and starts the commands whose line matches. It starts them without a terminal, with an almost empty environment, and nobody is watching. We will build the backup job again, see it fail for each of these reasons, and repair it.
 
-Cron operates through a background process called the **cron daemon** (`crond`), which continuously runs and checks for scheduled tasks in crontab files. When the current time matches a scheduled time in the crontab, the cron daemon executes the associated command or script.
+### A first job
 
-```
-+------------------------------------------------------------------+
-|                       Cron Workflow Overview                     |
-+------------------------------------------------------------------+
-         │
-         ▼
-+--------------------------------------+       +----------------------------------+
-|       User/System Schedules          |       |         Crontab Files            |
-|       Tasks/Commands                 |       |  (Contains timing & task details)|
-| (Via command line or configuration)  |       |                                  |
-+--------------------------------------+       +----------------------------------+
-         │                                                      │
-         │       (Updates/reads scheduled tasks)                │
-         --------------------------------------------------------
-                                       |
-                                       ▼
-                         +-------------------------------+
-                         |         Cron Daemon (crond)   |
-                         |       (Executes every minute) |
-                         +-------------------------------+
-                                       │
-                                       │ Monitors timing schedules and
-                                       │ triggers corresponding tasks
-                                       ▼
-                         +---------------------------------+
-                         |      Executes Scheduled Tasks   |
-                         | (Runs user/system-defined jobs) |
-                         +---------------------------------+
+On servers cron is usually there. On small systems you install it, as the package `cron` on Debian and Ubuntu, and `cronie` on Red Hat systems, where the service is called `crond`.
+
+Every user has a table of his own, the *crontab*. The command with the same name shows and changes it:
+
+```console
+$ crontab -l
+no crontab for ada
+$ echo '* * * * * date >> ticks.txt' | crontab -
+$ crontab -l
+* * * * * date >> ticks.txt
+$ sleep 65; cat ticks.txt
+Mon Dec 28 09:01:01 UTC 2026
 ```
 
-- Task scheduling occurs when users or the system **define** specific tasks and their execution times within crontab files.
-- The **cron** daemon is responsible for waking up every minute to review the crontab files and check for any tasks that need to be executed.
-- Task **execution** happens when the current time matches a scheduled task, prompting cron to run the corresponding command or script.
-- Crontab files allow for **precise** scheduling, enabling users to automate repetitive tasks based on minute, hour, day, month, or weekday configurations.
-- The **cron** daemon operates continuously in the background, ensuring tasks are run at their defined intervals without manual intervention.
-- If a match is found between the system time and a scheduled task, the **cron** daemon triggers the execution of the predefined script or command.
+`crontab -` reads the whole table from the standard input and replaces the old one. Normally you would type `crontab -e`, which opens the table in an editor. Both check the lines before they accept them, and cron notices the change by itself, so no restart is needed.
 
-### Types of Crontab Files
+Be careful with `crontab -r`. It deletes the whole table without a question, and `r` is next to `e` on the keyboard. A good habit is to keep the table in a file, `~/my.cron`, together with your other notes and scripts, and to load it with `crontab ~/my.cron`. Then you also have a copy. (New versions of cronie keep the last table in `~/.cache/crontab` when you replace it.)
 
-Cron uses two main types of crontab files to schedule tasks:
+### Five fields
 
-#### System Crontabs
+A line has five fields for the time, and the rest is the command.
 
-- **Located** at `/etc/crontab`
-- Managed by the system administrator (`root` user) for system-wide tasks.
-- Schedule routine maintenance tasks, system updates, and other automated processes.
+| Field | Values | |
+| --- | --- | --- |
+| minute | 0-59 | |
+| hour | 0-23 | |
+| day of the month | 1-31 | |
+| month | 1-12 | or `jan` to `dec` |
+| day of the week | 0-7 | or `sun` to `sat`; 0 and 7 are both Sunday |
 
-For example, to schedule the `apt update` command to run as the root user every hour on the hour, use the cron job entry:
-
-```
-# m h dom mon dow user  command
-0 * * * *   root  /usr/bin/apt update
-```
-
-#### User Crontabs
-
-- The location of crontab files is typically stored in `/var/spool/cron/crontabs/`, although this location can *vary* depending on the system configuration.
-- The *purpose* of these files is to provide each user with an individual crontab file, enabling them to schedule personal tasks independently.
-- Crontabs allow users to *automate* tasks without requiring administrative permissions, making it easier for them to manage recurring processes.
-- To *edit* a crontab, users can use the command `crontab -e`, which opens the crontab file for modification.
-- Users can *list* their scheduled tasks by executing `crontab -l`, which displays the current contents of their crontab file.
-- If necessary, users can *remove* their crontab with the command `crontab -r`, deleting all scheduled tasks at once.
-- Crontab files serve as a way for users to *define* automated actions, whether for personal maintenance tasks or regular system checks.
-
-### Understanding Crontab Syntax
-
-A user crontab job has five time fields followed by the command. `/etc/crontab` and `/etc/cron.d/` add a username field between the time fields and command; do not copy that username into `crontab -e`.
-
-Schedules are calendar matches, not elapsed-time timers. `*/15` in the minute field means minutes 0, 15, 30, and 45 of each hour. When both day-of-month and day-of-week are restricted, traditional cron runs on either match (OR), not only when both match. An unescaped `%` in the command is also special to cron, even inside shell quotes; use `\%` for a literal percent sign, for example `date +\%F`.
-
-Jobs usually run through `/bin/sh` with a smaller environment than your interactive shell. Choose Bash explicitly when a script needs Bash features. Time-zone and daylight-saving behavior varies between cron implementations; check `man 5 crontab`, especially for jobs in a skipped or repeated local hour. See the [Cronie crontab reference](https://man7.org/linux/man-pages/man5/crontab.5.html).
-
-#### Crontab Field Structure
-
-```
-┌───────────── Minute (0 - 59)
-│ ┌───────────── Hour (0 - 23)
-│ │ ┌───────────── Day of Month (1 - 31)
-│ │ │ ┌───────────── Month (1 - 12 or Jan-Dec)
-│ │ │ │ ┌───────────── Day of Week (0 - 7 or Sun-Sat)
-│ │ │ │ │
-* * * * * command_to_execute
-```
-
-#### Field Descriptions
-
-| Field           | Values                                          |
-|-----------------|-------------------------------------------------|
-| **Minute**      | `0` to `59`                                     |
-| **Hour**        | `0` to `23`                                     |
-| **Day of Month**| `1` to `31`                                     |
-| **Month**       | `1` to `12` or abbreviated month names (`Jan`, `Feb`, etc.) |
-| **Day of Week** | `0` to `7` (both `0` and `7` are Sunday) or abbreviated day names (`Sun`, `Mon`, etc.) | 
-
-#### Special Characters
-
-| Symbol        | Description                                |
-|---------------|--------------------------------------------|
-| **Asterisk (`*`)** | Represents all possible values for a field. |
-| **Comma (`,`)**    | Separates multiple values.                  |
-| **Hyphen (`-`)**   | Defines a range.                           |
-| **Slash (`/`)**    | Specifies step values.                     |
-
-#### Examples
-
-I. Run a command every day at 2:00 AM:
-
-```
-0 2 * * * /path/to/command
-```
-
-II. Run a script at 1:00 PM on Tuesdays, Wednesdays, and Thursdays:
-
-```
-0 13 * * 2-4 /path/to/script.sh
-```
-
-III. Execute a backup at 7:30 AM from Monday to Friday:
-
-```
-30 7 * * 1-5 /path/to/backup.sh
-```
-
-IV. Run a task at 10:15 PM on the 1st of every month:
-
-```
-15 22 1 * * /path/to/monthly_task.sh
-```
-
-V. Execute a script at midnight on January 1st every year:
-
-```
-0 0 1 1 * /path/to/new_year_script.sh
-```
-
-VI. Run a command every 5 minutes:
-
-```
-*/5 * * * * /path/to/command
-```
-
-#### Visualizing Time Fields
-
-Here's an ASCII table to help visualize how the time fields correspond to scheduling:
-
-```
-+-----------+-----------+--------------+--------------+-----------------+
-|  Field    |   Value   |    Allowed   |     Step     |      Notes      |
-+-----------+-----------+--------------+--------------+-----------------+
-| Minute    |     M     |     0-59     |     /n       | * for every min |
-| Hour      |     H     |     0-23     |     /n       | * for every hr  |
-| Day of    |    DOM    |     1-31     |     /n       | * for every day |
-| Month     |     M     |     1-12     |     /n       | * for every mo  |
-| Day of    |    DOW    |     0-7      |     /n       | 0 or 7 = Sunday |
-+-----------+-----------+--------------+--------------+-----------------+
-```
-
-### Cron Directories for Regular Intervals
-
-For tasks that need to run at regular intervals without custom scheduling, cron provides specific directories:
-
-```
-/etc/cron.hourly/
-├── task1
-├── task2
-└── ...
-
-/etc/cron.daily/
-├── task1
-├── task2
-└── ...
-
-/etc/cron.weekly/
-├── task1
-├── task2
-└── ...
-
-/etc/cron.monthly/
-├── task1
-├── task2
-└── ...
-```
-
-| Directory               | Description                          |
-|-------------------------|--------------------------------------|
-| **`/etc/cron.hourly/`**  | Place scripts here to run every hour. |
-| **`/etc/cron.daily/`**   | Scripts run once daily.              |
-| **`/etc/cron.weekly/`**  | Scripts execute once a week.         |
-| **`/etc/cron.monthly/`** | Scripts run once a month.            |
-
-#### How These Directories Work
-
-The system crontab (`/etc/crontab`) includes entries that trigger the execution of scripts in these directories.
-
-Example entry from `/etc/crontab`:
-
-```
-# Run hourly jobs
-01 * * * * root run-parts /etc/cron.hourly
-```
-
-`run-parts` is a utility that executes all scripts in the specified directory.
-
-## Anacron
-
-While `cron` schedules jobs at precise times, it assumes the system is always running. This is not suitable for laptops or systems that may be powered off during scheduled execution times. `anacron` ensures that missed scheduled tasks are executed when the system becomes available again.
-
-Anacron is commonly used together with cron or systemd timers. It can catch up an overdue daily or longer-period job when it is next invoked, subject to configured delays and allowed running hours. It does not guarantee that a job succeeds or replay every missed occurrence.
-
-### How Anacron Works
-
-Anacron checks timestamps of previously executed jobs. If a scheduled job was missed because the system was powered off, Anacron executes it after a specified delay once the system starts.
-
-Unlike cron, Anacron does not support minute-level scheduling. Instead, it focuses on daily or longer intervals such as daily, weekly, or monthly tasks.
+`*` is every value, `1,15` is a list, `1-5` a range, and `*/15` takes every 15th value of the range. So these are:
 
 ```text
-+--------------------------------------------------------------+
-|                      Anacron Workflow                        |
-+--------------------------------------------------------------+
-        │
-        ▼
-+------------------------------+
-|   System Starts / Boots      |
-+------------------------------+
-        │
-        ▼
-+-------------------------------------------+
-| Anacron Checks Last Execution Timestamps  |
-+-------------------------------------------+
-        │
-        │ If job was missed
-        ▼
-+-------------------------------------------+
-| Wait for Configured Delay (in minutes)    |
-+-------------------------------------------+
-        │
-        ▼
-+-------------------------------------------+
-| Execute Scheduled Daily/Weekly/Monthly    |
-| Jobs using run-parts                      |
-+-------------------------------------------+
+30 2 * * *        every day at 02:30
+30 7 * * 1-5      Monday to Friday at 07:30
+0 8-16/2 * * *    at 8, 10, 12, 14 and 16 o'clock
+*/15 * * * *      at minute 0, 15, 30 and 45 of every hour
+15 22 1 * *       on the first of every month at 22:15
+0 0 1 1 *         on New Year's Day at midnight
 ```
 
-### Anacron Configuration File
+Read a line as a pattern for the clock, not as an interval. `*/15` does not mean "15 minutes after the last time". It means "whenever the minute can be divided by 15". This makes a difference as soon as the numbers do not fit. `*/40` runs at minute 0 and 40, and then at 0 again, 20 minutes later. For "every 40 minutes" you need another tool, a systemd timer with `OnUnitActiveSec=40min`.
 
-The main configuration file is: /etc/anacrontab 
+The two fields for the day have a rule of their own. If you set both, the job runs when *either* of them matches. `0 9 13 * 5` is not Friday the 13th. We set the clock of a machine to every day of March 2027 and wrote down when Debian's cron really started a job:
 
-Example structure: period delay job-identifier command
+![Calendars of March 2027 with the days on which four different lines ran](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/cron_days.svg)
 
-Example configuration:
+The first line gives one day and the second the four Fridays. The third gives all five of them. The last line is the exception that nobody expects. `*/2` looks like a restriction, but the field begins with a star, and for this rule cron looks only at the first character. So both conditions must hold, and the job runs on the Fridays with an odd date, the 5th and the 19th.
+
+If you need both conditions, let cron check one and the command the other: `0 9 13 * * [ $(date +\%u) = 5 ] && ...`.
+
+There are names for the common cases: `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, and `@reboot` for once after every start.
+
+### Why it works in the terminal and not in cron
+
+Now the backup. The script lies in `~/bin`, which is in our PATH, and gets the date as its argument:
+
+```console
+$ cat > bin/backup.sh <<'EOF'
+> #!/bin/bash
+> tar -czf "$HOME/backup-$1.tar.gz" -C "$HOME" notes
+> EOF
+$ chmod +x bin/backup.sh
+$ export PATH=$HOME/bin:$PATH
+$ backup.sh $(date +%F)
+$ ls
+backup-2026-12-28.tar.gz
+bin
+notes
+ticks.txt
+$ rm backup-*
+```
+
+In cron we let it run every minute for the test, so that we need not wait for the night:
+
+```console
+$ echo '* * * * * backup.sh $(date +%F)' | crontab -
+$ sleep 65; ls
+bin
+notes
+ticks.txt
+```
+
+Nothing. Did cron start it at all? It writes a line to the journal for every start. (On Red Hat systems the unit is `crond`, and the lines are also in `/var/log/cron`.)
+
+```console
+$ sudo journalctl -u cron -o cat | grep CMD | tail -1
+(ada) CMD (backup.sh $(date +)
+```
+
+It did, but look at what was started. The command ends in the middle of the date. In a crontab, `%` has a special meaning. The first one ends the command, and what follows is given to it as its input. If you want a percent sign, write `\%`.
+
+And the error message? If a job prints something, cron sends it to the owner by mail, to the local mailbox on this machine:
+
+```console
+$ grep '^Subject' /var/mail/ada; tail -2 /var/mail/ada
+Subject: Cron <ada@lab> backup.sh $(date +
+/bin/sh: 1: Syntax error: end of file unexpected (expecting ")")
+```
+
+Here a mail server was installed together with cron. On many machines there is none. Debian's cron then writes "No MTA installed, discarding output" to the journal, and the message is gone. (Red Hat's cron puts the output itself into the journal in this case.) We will deal with that soon. First we repair the percent sign. And since we have to wait for a minute anyway, a second job writes down its whole environment:
+
+```console
+$ crontab - <<'EOF'
+> * * * * * backup.sh $(date +\%F)
+> * * * * * env > cron.env; pwd >> cron.env
+> EOF
+$ sleep 65; ls
+bin
+cron.env
+notes
+ticks.txt
+$ grep 'not found' /var/mail/ada
+/bin/sh: 1: backup.sh: not found
+```
+
+The next problem. In the terminal, `~/bin` is in the PATH because the shell has read its start files. Cron reads none of them, and there is not much in the environment of a job:
+
+```console
+$ cat cron.env
+HOME=/home/ada
+LOGNAME=ada
+PATH=/usr/bin:/bin
+LANG=C.UTF-8
+SHELL=/bin/sh
+PWD=/home/ada
+/home/ada
+```
+
+The PATH has two directories. The shell is `/bin/sh`, which on Debian is not Bash, so `[[ ... ]]` and arrays do not work in the line itself. There is no `SSH_AUTH_SOCK`, no `VIRTUAL_ENV`, none of the variables from your `.bashrc`. The job starts in your home directory and not where the script lies.
+
+You need not wait for cron to test a command under these conditions. `env -i` starts it with nothing but the variables you name:
+
+```console
+$ env -i HOME=$HOME PATH=/usr/bin:/bin /bin/sh -c 'cd; backup.sh today'
+/bin/sh: 1: backup.sh: not found
+$ env -i HOME=$HOME PATH=/usr/bin:/bin /bin/sh -c 'cd; $HOME/bin/backup.sh today'; ls
+backup-today.tar.gz
+bin
+cron.env
+notes
+ticks.txt
+```
+
+With the full path it works. You can also set variables at the top of the crontab, such as `PATH=/home/ada/bin:/usr/bin:/bin` or `SHELL=/bin/bash`. There, cron takes the text as it is, so `$HOME` and `~` are not replaced.
+
+### Where the messages go
+
+A job that nobody watches must be able to complain. If mail works on the machine, use it. `MAILTO=ops@example.com` at the top of the crontab sends it to somebody who reads it, and `MAILTO=""` switches it off. For this to be useful, a job must be silent when all is well. A mail every night that says "backup finished" is no longer read after a week, and one day it says something else.
+
+Without mail, write to a file, or better to the journal, which adds the time and limits its own size:
+
+```console
+$ crontab - <<'EOF'
+> 30 2 * * * $HOME/bin/backup.sh $(date +\%F) >> $HOME/backup.log 2>&1
+> * * * * * $HOME/bin/backup.sh $(date +\%F) 2>&1 | logger -t backup
+> EOF
+$ mv notes papers
+$ sleep 65; sudo journalctl -t backup -o cat
+tar: notes: Cannot stat: No such file or directory
+tar: Exiting with failure status due to previous errors
+$ mv papers notes
+```
+
+The order in the first line matters. `>> file 2>&1` sends the output to the file and then the errors to the same place. The other way round, `2>&1 >> file`, the errors would still go to the mail (see [Data Streams and Filters](https://github.com/djeada/Linux-Notes/blob/main/notes/pipe_and_redirect.md)).
+
+All this tells you about jobs that fail. It does not tell you about a job that never started, because the machine was off or somebody deleted the crontab. For something as important as a backup, let another machine check whether the result is there and how old it is.
+
+### When a job is not finished before the next one
+
+Cron does not care whether the last run has ended. This goes well for months, while the job takes 50 seconds, and the data grow. We took a job that reads 79 MB, limited its disk to 1 MB per second, so that it needs 80 seconds, and started it every minute, once as it is and once with a lock:
+
+![Without a lock the runs pile up and each takes longer, with flock every second start is skipped and each run takes 80 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/cron_overlap.svg)
+
+Every bar is one run. Without the lock, the first run took 102 seconds, the second 160 and the third 200, because they share the disk. After six minutes three of them were working at the same time (the arrows are those that had not finished when we stopped looking). It cannot get better by itself. Each minute brings 79 MB of new work, and the disk can do 60, so 19 MB are left over every time. In the end there are hundreds of processes, and the server stands still. With the lock, every second start was skipped, and each run took its 80 seconds.
+
+`flock -n FILE COMMAND` takes a lock on the file and runs the command. If the lock is taken, it gives up at once, and this start is skipped. When the command ends, for whatever reason, the kernel releases the lock, so there is no stale lock file after a crash. In a crontab it looks like this:
 
 ```text
-
-1  5   cron.daily    run-parts /etc/cron.daily
-7  10  cron.weekly   run-parts /etc/cron.weekly
-30 15  cron.monthly  run-parts /etc/cron.monthly
-```
-### Field descriptions:
-
-| Field | Description |
-| :--- | :--- |
-| **period** | Frequency in days (e.g., `1` for daily, `7` for weekly, `30` for monthly). |
-| **delay** | Minutes to wait after system startup before running the job. |
-| **job-identifier** | Unique name for the task (used to track timestamps). |
-| **command** | The specific command or script path to execute. |
-
-#### Execution timestamps are typically stored in: /var/spool/anacron/
-
-Anacron creates timestamp files in `/var/spool/anacron/` so it can remember when each job last ran. On the next boot, it compares the current date with those stored timestamps to decide whether a daily, weekly, or monthly task is due. This is what allows Anacron to catch up on missed jobs instead of silently skipping them.
-
-### Cron vs. Anacron: Key Differences
-
-| Feature | Cron | Anacron |
-| :--- | :--- | :--- |
-| **Timing Precision** | Minute-level scheduling | Daily or longer intervals |
-| **System Uptime** | Requires 24/7 uptime | Handles intermittent uptime |
-| **Best Suited For** | Servers / Always-on systems | Laptops / Desktops |
-| **Missed Job Handling** | Job is skipped if system is off | Executed on next startup |
-
-### Relationship with Cron Directories
-
-Many Linux distributions use Anacron to execute scripts placed in:
-```text
-/etc/cron.daily/
-
-/etc/cron.weekly/
-
-/etc/cron.monthly/
+* * * * * flock -n /run/lock/report.lock $HOME/bin/report.sh
 ```
 
-If the machine was powered off when one of these jobs was supposed to run, Anacron will usually launch it after the next startup, respecting the delay configured in `/etc/anacrontab`.
+If all machines of a company start their backup at 02:00, there is a different kind of pile, on the backup server. Choose an odd minute, or put `sleep $((RANDOM \% 600))` in front of the command (with `SHELL=/bin/bash`, since `RANDOM` is unknown to `sh`).
 
-### Running Anacron Manually
+### Tables of the system
 
-You can manually trigger Anacron using `sudo anacron -n`. The `-n` flag tells it to ignore the configured startup delays and run any due jobs immediately, which is useful when you want to test a configuration change without rebooting.
+Jobs of the system do not belong into the crontab of root, where nobody finds them. There are two better places. A file in `/etc/cron.d` has lines like a crontab, with one more field, the user who runs the command:
 
-For example:
+```console
+$ echo '15 3 * * * backup /usr/local/bin/backup.sh' | sudo tee /etc/cron.d/backup
+15 3 * * * backup /usr/local/bin/backup.sh
+$ grep -v '^#' /etc/crontab
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-```bash
-sudo anacron -n -f
+17 *    * * *   root    cd / && run-parts --report /etc/cron.hourly
+25 6    * * *   root    test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }
+47 6    * * 7   root    test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.weekly; }
+52 6    1 * *   root    test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.monthly; }
 ```
 
-In this case, `-f` forces execution even if the timestamp suggests the job has already run today. This combination is handy for validating backup scripts, log rotation hooks, or other maintenance tasks managed through Anacron.
+`/etc/crontab` has this format, too. (If you copy such a line into your own crontab, cron tries to run a program called `root`.) A package or a tool like Ansible can place a file there and remove it again, without touching anything else.
 
-### Useful Anacron Options
+The lines in `/etc/crontab` on Debian show the second place. Scripts in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` are started by `run-parts` once per hour, day, week or month. The time is chosen by the system. You only put a script there and make it executable. But there is a trap in the name:
 
-| Option | Description |
-| :--- | :--- |
-| `-n` | **Run immediately:** Ignores the `delay` field and starts jobs now. |
-| `-f` | **Force execution:** Runs the job even if the timestamp says it isn't due yet. |
-| `-s` | **Serial execution:** Runs jobs one after another to prevent CPU/Resource spikes. |
-| `-u` | **Update timestamps:** Updates the last-run date without actually running the jobs. |
-
-### Best Practices
-
-Use for Maintenance: Ideal for backups, log rotations, and system updates.
-
-Check Permissions: Ensure scripts have execute permissions: `chmod +x script.sh`.
-
-Sequential Execution: Use the `-s` flag if running multiple heavy scripts to avoid overloading the system on boot.
-
-### Practical Examples of Anacron
-
-Below are common scenarios where Anacron is used to ensure vital tasks are not skipped on systems with irregular uptime.
-
-#### 1. Daily Database Backup
-
-Schedule a daily local database backup. When Anacron is next invoked after the job becomes overdue, it waits at least the configured 15-minute delay before starting it; this is not specifically tied to a user logging in.
-
-```
-period    delay    job-id       command
-1          15     db_backup   /usr/local/bin/backup_script.sh
+```console
+$ sudo cp bin/backup.sh /etc/cron.daily/backup.sh
+$ sudo cp bin/backup.sh /etc/cron.daily/backup
+$ run-parts --test /etc/cron.daily
+/etc/cron.daily/0anacron
+/etc/cron.daily/apt-compat
+/etc/cron.daily/backup
+/etc/cron.daily/dpkg
+/etc/cron.daily/exim4-base
+/etc/cron.daily/man-db
 ```
 
-#### 2. Weekly System Cleanup
+`backup.sh` is not in the list. On Debian and Ubuntu, `run-parts` ignores all files with a dot in their name, so that leftovers such as `backup.dpkg-old` are not executed. Red Hat has its own `run-parts`, which would start `backup.sh`. A name without a dot is right everywhere.
 
-Clear out temporary files or old logs once a week. The 30-minute delay ensures the system has finished its boot-up processes before starting the cleanup.
+Who may use `crontab` is regulated by two files. If `/etc/cron.allow` exists, only the users listed there may. If only `/etc/cron.deny` exists, all but the users in it. Without either, everybody may on Debian. This is about the command only. A table that is already there continues to run.
 
-```
- period  delay  job-id          command
-7         30     weekly_clean   rm -rf /tmp/old_project_files/*
-```
+### Computers that are not always on
 
-### Creating Custom Schedules with Crontab
+Cron does not look back. If the machine is off at 02:30, the job of this day does not take place. For a laptop, `/etc/cron.daily` would mean "nearly never". This is what *anacron* is for. It does not know times, only days. For each job it notes the date of the last run, and when it is started, it runs the jobs for which too many days have passed.
 
-To schedule tasks at specific times, you can create custom crontab entries.
+Each line of its table has the period in days, a delay in minutes after the start of anacron, a name, and the command. We write a small table of our own and look at five mornings on which the machine was switched on:
 
-#### Editing the Crontab File
+```console
+$ mkdir spool
+$ cat > my.tab <<'EOF'
+> 1 0 backup   echo "$(date +%F) backup" >> $HOME/days.txt
+> 7 0 cleaning echo "$(date +%F) cleaning" >> $HOME/days.txt
+> EOF
+$ for day in 01 02 05 06 20; do
+>     sudo date -s "2027-03-$day 08:00:00" > /dev/null
+>     /usr/sbin/anacron -d -n -t $PWD/my.tab -S $PWD/spool 2> /dev/null
+> done
+$ sort days.txt
+2027-03-01 backup
+2027-03-01 cleaning
+2027-03-02 backup
+2027-03-05 backup
+2027-03-06 backup
+2027-03-20 backup
+2027-03-20 cleaning
+$ head spool/*
+==> spool/backup <==
+20270320
 
-Open the crontab editor:
-
-```
-crontab -e
-```
-
-Add your scheduled tasks using the crontab syntax.
-
-#### Example: Append a Message Every 15 Minutes
-
-To add "15 minutes have elapsed" to a log file every 15 minutes:
-
-```crontab
-*/15 * * * * echo "15 minutes have elapsed" >> /path/to/your/timer.log
-```
-
-#### Using Environment Variables
-
-You can set environment variables in your crontab:
-
-```crontab
-PATH=/usr/local/bin:/usr/bin:/bin
+==> spool/cleaning <==
+20270320
 ```
 
-### Advanced Scheduling Techniques
+The backup ran on each of the five days, and the cleaning on the first and on the 20th. The days in between are not made up for: after two weeks off, the job runs once and not fourteen times. (`-n` ignores the delays, `-f` would run everything, due or not, `-s` one job after the other, and `-u` only writes down today's date. The jobs start in the directory `/`, therefore the full path to `days.txt`.)
 
-#### Using Step Values
+The real table is `/etc/anacrontab`, the dates are in `/var/spool/anacron`, and the jobs are the directories `cron.daily`, `cron.weekly` and `cron.monthly`. On Red Hat systems anacron is normally installed and does this work also on servers, at a random time in the early morning. On Debian you install it on laptops, and `/etc/crontab` steps back when it finds it, as you have seen above.
 
-Use `*/N` to run a task every N units of time.
+### The night in which the clock changes
 
-Run a script every 3 hours:
+Twice a year there is an hour that does not exist, or one that comes twice. In central Europe the clock jumps from 02:00 to 03:00 in March, and in October the time from 02:00 to 03:00 passes twice. What happens with a job at 02:30? We set the clocks of a Debian and an AlmaLinux machine to these nights and tried two lines, one with a fixed time and one with a star. Both systems did the same:
 
-```
-0 */3 * * * /path/to/script.sh
-```
+| | `30 2 * * *` | `*/30 * * * *` |
+| --- | --- | --- |
+| March, 02:30 does not exist | runs at 03:00, as soon as the clock has jumped | goes on with 03:00 |
+| October, 02:30 comes twice | runs the first time only | runs both times |
 
-#### Specific Days and Times
+So a daily job is neither lost nor done twice. (The manual page of cronie says otherwise, but this is what it did.) You cannot rely on this everywhere, though. Other versions of cron, such as the small one in BusyBox, need not be so careful.
 
-I. Use commas to separate days.
+If you want to have no surprises, keep the clocks of servers on UTC, or do not plan anything between two and three o'clock. The time zone is the one of the system. In cronie a line `CRON_TZ=Asia/Tokyo` changes it for the lines below. Debian's cron does not know this.
 
-Run a task on Mondays, Wednesdays, and Fridays:
+### Cron or a systemd timer?
 
-```
-0 9 * * 1,3,5 /path/to/task.sh
-```
+On a system with systemd, timers can do everything cron does, and some things it cannot. A timer starts a service, so the output is in the journal under its name, two runs never overlap, limits for memory and CPU are possible, `systemctl list-timers` shows the last and the next run, and `Persistent=true` catches up on a missed one, as anacron does. The price is two files instead of one line. My advice: for a small job of your own take cron, and for a service of a server take a timer. How to write one is in [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md). Its notation for times is different, and `systemd-analyze` explains it:
 
-II. Combine ranges and steps.
-
-Run a command every 2 hours between 8 AM and 4 PM:
-
-```
-0 8-16/2 * * * /path/to/command
+```console
+$ systemd-analyze calendar 'Mon..Fri 07:30' | head -3
+  Original form: Mon..Fri 07:30
+Normalized form: Mon..Fri *-*-* 07:30:00
+    Next elapse: Mon 2027-03-22 07:30:00 UTC
 ```
 
-#### Special Strings
+For something that should happen only once, there is `at` (a package of its own): `echo "$HOME/bin/backup.sh now" | at 23:00`.
 
-Cron allows the use of special strings instead of the five time fields:
+### Exercises
 
-| Schedule               | Description                                        |
-|------------------------|----------------------------------------------------|
-| **`@reboot`**          | Run once at startup.                               |
-| **`@yearly`** or **`@annually`** | Run once a year (`0 0 1 1 *`).               |
-| **`@monthly`**         | Run once a month (`0 0 1 * *`).                    |
-| **`@weekly`**          | Run once a week (`0 0 * * 0`).                     |
-| **`@daily`** or **`@midnight`** | Run once a day (`0 0 * * *`).                |
-| **`@hourly`**          | Run once an hour (`0 * * * *`).                    |
+**1.** When do these run? `0 0 1 */3 *`, `0 22 * * 1-5`, `5,35 * * * *`, `0 12 * * 0,6`
 
-For example, to schedule the script `weekly_task.sh` to run every week, use the cron job entry:
+<details>
+<summary>Answer</summary>
 
-```crontab
-@weekly /path/to/weekly_task.sh
-```
+At midnight on the first of January, April, July and October. At 22:00 from Monday to Friday. Twice in every hour, at five past and at 25 to. At noon on Saturday and Sunday.
 
-#### Managing Cron Allow and Deny
+For the first one, remember that `*/3` counts from the beginning of the range. Months start with 1, so the values are 1, 4, 7 and 10. Hours start with 0, and `*/3` there is 0, 3, 6 and so on.
 
-- The `/etc/cron.allow` file is used to specify which users are allowed to access and use the cron service for scheduling tasks.
-- Conversely, the `/etc/cron.deny` file lists users who are explicitly denied permission to use cron for task automation.
-- If **neither** file exists, the default access policy depends on the cron implementation and distribution. Check `man crontab`; PAM rules can impose additional restrictions. These files primarily control access to the `crontab` command and do not necessarily stop already scheduled jobs.
+</details>
 
-#### Editing System-Wide Crontab
+**2.** Write a job that warns when the root filesystem is more than 80 % full, every hour, and says nothing otherwise.
 
-- System-wide crontab entries can be added to files in `/etc/cron.d/`.
-- These files have an additional field to specify the user.
-
-For example, to run the `system_backup.sh` script as the root user every day at 2:30 AM, use the cron job entry:
-
-```crontab
-# m h dom mon dow user  command
-30 2 * * * root /usr/local/bin/system_backup.sh
-```
-
-### Example Scenarios
-
-#### Scenario 1: Database Backup
-
-Backup a database every night at 11:30 PM.
-
-```crontab
-30 23 * * * /usr/local/bin/backup_database.sh >> /var/log/db_backup.log 2>&1
-```
-
-#### Scenario 2: Clear Cache Weekly
-
-Clear application cache every Sunday at 3:00 AM.
-
-```crontab
-0 3 * * 0 /usr/bin/php /var/www/html/app/clear_cache.php
-```
-
-#### Scenario 3: System Update
-
-Run system updates on the 1st and 15th of every month at 4:00 AM.
-
-```crontab
-0 4 1,15 * * /usr/bin/apt update && /usr/bin/apt upgrade -y
-```
-
-### Best Practices
-
-#### Use Absolute Paths
-
-Always specify the full path to commands and scripts.
-
-```crontab
-0 2 * * * /usr/bin/python3 /home/user/scripts/backup.py
-```
-
-#### Redirect Output
-
-- For **standard output** redirection, the `>` symbol is used to overwrite the contents of a file, while `>>` is used to append output to an existing file without overwriting it.
-- To redirect **standard error**, the `2>` operator is used to overwrite the error output to a file, while `2>>` appends the error output to the file instead of overwriting it.
-
-For example, to execute `/path/to/command` every day at 2:00 AM and direct both standard output and error output to a log file, use the cron job entry:
-
-```crontab
-0 2 * * * /path/to/command >> /var/log/command.log 2>&1
-```
-
-#### Environment Variables
-
-Cron runs with a minimal environment. If your command depends on certain variables, define them in the crontab or within your script.
-
-For example, to run `script.sh` every day at 5:00 AM using the Bash shell and specifying the PATH environment, set the cron job as follows:
-
-```crontab
-SHELL=/bin/bash
-PATH=/usr/local/bin:/usr/bin:/bin
-
-0 5 * * * /path/to/script.sh
-```
-
-#### Test Your Commands
-
-Before adding them to the crontab, test your commands in the terminal to ensure they work as expected.
-
-#### Monitoring and Logging
-
-- Check cron logs to verify task execution.
-- Logs are typically found at `/var/log/cron`, `/var/log/syslog`, or `/var/log/messages`.
-
-#### Avoid Overlapping Jobs
-
-For tasks that may take longer than the scheduling interval, prevent overlapping executions.
-
-This script example ensures that only one instance of the script can run at a time by using a file lock. Here’s how it works:
+<details>
+<summary>Answer</summary>
 
 ```bash
 #!/bin/bash
-(
-  flock -n 9 || exit 1
-  # Your script commands go here
-) 9>/var/lock/.myscript.exclusive
+used=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+if (( used > 80 )); then
+    echo "/ on $(hostname) is $used % full. The largest directories:"
+    du -xh --max-depth=2 / 2> /dev/null | sort -h | tail -5
+fi
 ```
 
-- `flock -n 9` attempts to acquire an exclusive, non-blocking lock on file descriptor 9. If the lock cannot be acquired because another instance is running, it immediately exits with `exit 1`.
-- `9>/var/lock/.myscript.exclusive` specifies the lock file. This file is used to track the lock status; if it’s locked, another instance will not start.
+With the line `7 * * * * /usr/local/bin/disk-check` for root and `MAILTO` set, you get a mail only when there is something to do. If you put these lines directly into the crontab, the percent sign would need its backslash. In a script it does not. Do you want one mail per hour for a whole weekend? If not, the script has to remember that it has already warned, for example with a file in `/run`.
 
-### Common Pitfalls
+</details>
 
-- Cron uses the system's time zone. Ensure it's set correctly.
-- Ensure scripts have execute permissions (`chmod +x script.sh`).
-- Always end your crontab file with a newline character.
-- Avoid using relative paths; cron's working directory is not guaranteed.
+**3.** A colleague's job is `0 4 1,15 * * /usr/bin/apt update && /usr/bin/apt upgrade -y` in his own crontab. Find at least two problems.
 
-For further exploration and to test cron expressions, consider using online tools like [Crontab Guru](https://crontab.guru/). Always refer to the man pages (`man cron`, `man crontab`) for comprehensive documentation.
+<details>
+<summary>Answer</summary>
 
-### Challenges
+It is not the crontab of root, so both commands fail for lack of permission. `apt` is made for people and warns that its output may change, and scripts should use `apt-get`. An upgrade can also ask questions about changed configuration files, and here nobody answers. The package `unattended-upgrades` solves exactly this task, with security updates every day instead of twice a month.
 
-1. List the contents of the `/etc/cron.d` directory to identify any system-defined cron jobs. Examine the structure and contents of a few files using `cat` or `less` to understand how these jobs are defined. Reflect on the purpose of each file and how it might be used for system maintenance.
-2. How could running a cron job as root instead of as the intended regular user cause problems? Additionally, explain how user-specific crontabs differ from the system-wide cron—can each user have their own separate cron schedule?
-3. Given the cron schedule `0 2 * * *`, determine the exact time and frequency this job runs. Write down your interpretation of each field in the cron expression, and explain how you arrived at the conclusion that this job runs at 2:00 AM daily.
-4. For the cron schedule `0 13 * * 2-4`, determine the days of the week and the time this job is scheduled to run. Break down each field of the cron expression, then test your understanding by translating it into a human-readable schedule (e.g., "every Tuesday through Thursday at 1:00 PM").
-5. Write a shell script that appends the message “15 minutes have elapsed” to a log file located at `~/your_timer.log`. Schedule this script using `crontab -e` to run every 15 minutes. Verify your setup by giving the script executable permissions, waiting for it to run, and then checking the log file to confirm it’s working as intended.
-6. Use `crontab -l` to view all your active cron jobs and locate the one created in the previous challenge. Then, remove all cron jobs using `crontab -r` and confirm the deletion with `crontab -l`. Document what happens when you remove all cron jobs and the implications for your scheduled tasks.
-7. Modify the script from challenge 5 to include error handling: if the script cannot write to `~/your_timer.log` (e.g., due to permission issues), it should log an error message to `~/your_timer_error.log`. Test the script by temporarily changing permissions to simulate an error, then check both log files to see the results.
-8. Investigate the use of special cron characters such as `*`, `,`, `-`, and `/` to build more complex schedules. Create a new cron job that runs every 5 minutes during the first 15 minutes of each hour (e.g., at :00, :05, and :10 of each hour). Use `crontab -l` to confirm the job is correctly defined.
-9. Research cron’s ability to send output and error messages to a specific email address. Configure a test cron job that sends an email notification to a chosen address each time it runs. You may need to adjust your cron configuration and ensure a mail utility is set up on your system. Test the setup by checking your email after the job runs.
-10. Create a cron job that performs a conditional task based on the system’s uptime. Write a script that checks the uptime, and if it’s greater than 24 hours, appends a message to a log file. Schedule this script to run hourly. Test the job by adjusting the script to simulate various uptime values and checking the log file for accuracy.
+</details>
+
+**4.** A job is to run on the last day of every month. The day may be 28, 29, 30 or 31. How do you write this?
+
+<details>
+<summary>Answer</summary>
+
+Let cron start it on all candidates and check whether tomorrow is the first: `0 23 28-31 * * [ "$(date -d tomorrow +\%d)" = 01 ] && $HOME/bin/report.sh`. If the condition is false, the line ends silently.
+
+</details>
+
+**5.** After a reboot, the line `@reboot $HOME/bin/tunnel.sh` starts a script that cannot reach the network, although it works by hand. Why?
+
+<details>
+<summary>Answer</summary>
+
+`@reboot` means "when the cron service starts", and at this moment the network may not be ready. You could put `sleep 30` in front, which is a guess. A systemd service with `After=network-online.target` and `Wants=network-online.target` waits for the right thing, and `Restart=on-failure` starts the tunnel again when it breaks.
+
+</details>

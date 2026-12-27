@@ -1,0 +1,80 @@
+cpu,max,0.0,1200.0
+cpu,50000,0.0,51.6
+cpu,50000,70.9,119.6
+cpu,50000,170.9,223.6
+cpu,50000,271.0,319.6
+cpu,50000,370.9,419.6
+cpu,50000,470.8,523.6
+cpu,50000,570.9,619.6
+cpu,50000,670.9,719.6
+cpu,50000,770.9,823.6
+cpu,50000,870.9,919.6
+cpu,50000,970.9,1019.6
+cpu,50000,1071.0,1123.6
+cpu,50000,1170.9,1200.0
+cpu,20000,0.0,23.6
+cpu,20000,46.9,63.6
+cpu,20000,146.8,167.6
+cpu,20000,246.8,267.6
+cpu,20000,346.9,367.6
+cpu,20000,446.9,467.6
+cpu,20000,546.9,563.6
+cpu,20000,646.9,667.6
+cpu,20000,746.9,767.6
+cpu,20000,846.9,867.6
+cpu,20000,946.9,967.6
+cpu,20000,1046.8,1067.6
+cpu,20000,1146.9,1163.6
+start,plain,1107
+start,plain,834
+start,plain,1010
+start,plain,813
+start,plain,782
+start,plain,778
+start,plain,805
+start,namespaces,7848
+start,namespaces,6336
+start,namespaces,5808
+start,namespaces,6011
+start,namespaces,5887
+start,namespaces,5824
+start,namespaces,5902
+start,sudo,4958
+start,sudo,5082
+start,sudo,5706
+start,sudo,4846
+start,sudo,4886
+start,sudo,4785
+start,sudo,4694
+start,podman,131458
+start,podman,123425
+start,podman,99136
+start,podman,111401
+start,podman,141441
+start,podman,110671
+start,podman,119395
+start,docker,234387
+start,docker,184896
+start,docker,206598
+start,docker,188609
+start,docker,198616
+start,docker,203668
+start,docker,206907
+boot,4.592s
+layer,0,CMD ["python" "shop.py"]
+layer,187,COPY . . # buildkit
+layer,16318283,RUN /bin/sh -c pip install --no-cache-dir -r requirements.txt # buildkit
+layer,26,COPY requirements.txt . # buildkit
+layer,0,WORKDIR /app
+layer,0,CMD ["python3"]
+layer,36,RUN /bin/sh -c set -eux;  for src in idle3 pip3 pydoc3 python3 python3-config; do   dst="$(echo "$src" | tr -d 3)";   [ -s "/usr/local/bin/$s
+layer,35706754,RUN /bin/sh -c set -eux;   savedAptMark="$(apt-mark showmanual)";  apt-get update;  apt-get install -y --no-install-recommends   dpkg-d
+layer,0,ENV PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68
+layer,0,ENV PYTHON_VERSION=3.13.18
+layer,0,ENV GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305
+layer,3674339,RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   ca-certificates   netbase   tzdata  ;  apt-get d
+layer,0,ENV LANG=C.UTF-8
+layer,0,ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+layer,79108986,# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'
+image,shop,135MB
+image,alpine,8.3MB

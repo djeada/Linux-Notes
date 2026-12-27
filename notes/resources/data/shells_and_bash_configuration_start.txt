@@ -1,0 +1,6 @@
+sh -c (Dash)|0.44
+bash -c|0.77
+bash, no files|0.83
+bash, new tab|10.83
+bash, login|23.93
+bash, new tab, plus 3 lines|44.91

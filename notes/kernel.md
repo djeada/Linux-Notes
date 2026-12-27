@@ -1,724 +1,519 @@
 ## Linux Kernel
 
-We will now delve deeply into the Linux kernel to understand its role in the operating system, where it resides on your system, and how kernel modules function. We will also explore how to download and examine the Linux kernel source code, and discuss the various configuration options available within it. The goal is to provide you with a comprehensive understanding of this critical component of the operating system—not necessarily to enable you to compile your own custom kernel, but to appreciate what the kernel does and how it operates.
+Here is a program with one forbidden instruction. `cli` tells the processor to ignore interrupts. If it worked, no key, no network card and no clock could get the processor's attention any more, and the program would own the computer until somebody pulls the plug.
 
-### What is the Linux Kernel?
-
-The **Linux kernel** is the core component of the Linux operating system. According to [Wikipedia](https://en.wikipedia.org/wiki/Linux_kernel):
-
-> *The Linux kernel is a computer program that manages input/output requests from software and translates them into data processing instructions for the CPU and other electronic components of a computer.*
-
-In simpler terms, the kernel acts as a bridge between software applications and the hardware of a computer. It handles critical tasks such as:
-
-- Allocating and deallocating memory spaces.
-- Scheduling processes and threads.
-- Facilitating communication between hardware and software.
-- Providing an interface for user applications to interact with the system securely.
-
-### The Role of the Kernel in the System
-
-Think of the kernel as the **director** or **manager** of all system operations at the lowest level. It is responsible for:
-
-- Directly interacting with the CPU, memory, and peripheral devices.
-- Allocating system resources such as CPU time, memory space, and input/output bandwidth.
-- Providing a uniform interface for software applications to interact with various hardware components without needing to know the hardware details.
-
-Without the kernel, applications would have to manage hardware interactions themselves, leading to complexity and potential instability.
-
-### Understanding Kernel Space and User Space
-
-In operating systems like Linux, the concepts of **kernel space** and **user space** are fundamental. They represent two separate areas of memory used for different purposes, ensuring the system's stability and security by controlling how processes interact with hardware and core system functions.
-
-```
-+--------------------------------------------------+
-|                   User Space                     |
-|                                                  |
-|  +--------------------------------------------+  |
-|  |            User Applications               |  |
-|  |                                            |  |
-|  |  +---------+   +---------+   +---------+   |  |
-|  |  |  App 1  |   |  App 2  |   |  App 3  |   |  |
-|  |  +---------+   +---------+   +---------+   |  |
-|  |                                            |  |
-|  +--------------------------------------------+  |
-|                                                  |
-+--------------------------------------------------+
-|                   Kernel Space                   |
-|                                                  |
-|  +--------------------------------------------+  |
-|  |           Operating System Kernel          |  |
-|  |                                            |  |
-|  |  +---------+  +----------+  +-----------+  |  |
-|  |  | Memory  |  | Scheduler |  |  Drivers |  |  |
-|  |  | Manager |  |          |  |           |  |  |
-|  |  +---------+  +----------+  +-----------+  |  |
-|  |                                            |  |
-|  +--------------------------------------------+  |
-|                                                  |
-+--------------------------------------------------+
-|                  Hardware Layer                  |
-|                                                  |
-|  +--------------------------------------------+  |
-|  |                Physical Hardware           |  |
-|  +--------------------------------------------+  |
-|                                                  |
-+--------------------------------------------------+
+```console
+$ cat > cli.c <<'EOF'
+> #include <stdio.h>
+> int main(void) {
+>     fputs("I take over the computer.\n", stderr);
+>     __asm__("cli");
+>     fputs("Mine!\n", stderr);
+> }
+> EOF
+$ gcc -o cli cli.c
+$ ./cli
+I take over the computer.
+bash:   702 Segmentation fault      ./cli
+$ sudo ./cli
+I take over the computer.
+bash:   703 Segmentation fault      sudo ./cli
 ```
 
-- In a computer system, the **user space** is a designated area where user applications operate, providing a level of isolation from critical system components.
-- Applications in user space are assigned their own **memory space**, which enhances security by preventing interference between individual applications.
-- The **kernel space** is reserved for the operating system kernel, which has direct access to system resources and hardware, enabling it to manage tasks like memory allocation, process scheduling, and hardware communication.
-- Operating in kernel space requires **higher privileges**, which ensures that only trusted components have control over fundamental system functions.
-- At the base of the system lies the **hardware layer**, comprising physical components like the CPU, memory, and various peripheral devices, which together form the foundation of the computing environment.
-- The hardware layer interfaces with the kernel through **drivers**, which are software modules that translate hardware functionality into commands the kernel can understand.
-- Between user space and kernel space, there exists a **system call interface** that allows applications to request services from the kernel, such as file access or network communication.
-- **Security measures** are implemented to maintain separation between user space and kernel space, preventing malicious software from gaining unauthorized kernel access.
-- The **memory management unit** (MMU) plays a crucial role in maintaining this separation by translating virtual memory addresses used by applications into physical addresses on the hardware.
-- Applications running in user space cannot directly access hardware components; they must rely on **API calls** to communicate with the kernel, which then interacts with the hardware on their behalf.
-- The **virtual memory** system enables applications to perceive a consistent memory structure, regardless of the actual physical memory arrangement, thereby simplifying programming and enhancing efficiency.
-- **Interrupt handling** is a vital function within the kernel, allowing it to respond promptly to hardware events, such as input from peripherals or errors in processing.
-- Kernel space is commonly divided into **modules** that handle specific functions like device management, networking, and filesystem operations, allowing for a modular and adaptable system architecture.
-- **User privileges** in user space are limited compared to those in kernel space, ensuring that applications cannot perform actions that could compromise system stability or security.
-- The **protection ring model** is often employed, with user space operating in a lower-privileged ring, while kernel space functions within a more privileged ring, reducing the risk of accidental or malicious interference.
+Nothing happens to the computer, and the program is dead. The second try shows that this is not a question of permissions, because root cannot do it either. The processor itself refuses. It has a mode in which everything is allowed, and only one program on your computer runs in this mode: the *kernel*. All the others have to ask it.
 
-#### Detailed Memory Layout
+That is the whole idea, and most of this note follows from it: how programs ask, what it costs, how to add code to the kernel, and how to change its settings.
 
-```
-+------------------------+ 0xFFFFFFFF (Highest Address)
-|      Kernel Space      |
-|  (Shared among all     |
-|   processes)           |
-+------------------------+ 0xC0000000 (On 32-bit systems)
-|                        |
-|                        |
-|                        |
-|      User Space        |
-|  (Per-process virtual  |
-|   memory space)        |
-|                        |
-|                        |
-+------------------------+ 0x00000000 (Lowest Address)
-```
+### Two modes
 
-**User Space Memory**:
+A processor of the x86 family has four modes, called *rings*, and Linux uses two of them. In ring 0, or *kernel mode*, every instruction works. In ring 3, *user mode*, a program can calculate, jump around in its own code and use its own memory. The dangerous instructions, such as switching off interrupts, talking to a disk or changing who sees which memory, end with an error. Your shell runs in user mode, and so do the browser, `sudo` and all of systemd.
 
-- Each process has its own user space memory.
-- Cannot access other processes' memory or kernel memory.
+So the processor changes to kernel mode only at a few doors, and behind each door stands the kernel's own code:
 
-**Kernel Space Memory**:
+- The program asks for something. This is a *system call*.
+- The program makes a mistake, such as our `cli`, a division by zero or a wrong address. The processor stops it and asks the kernel what to do. The answer is usually "Segmentation fault".
+- The hardware reports something, for example an arrived network packet or a pressed key. This is an *interrupt*.
 
-- Shared among all processes.
-- Only accessible when the processor is in kernel mode.
+The third door explains why `cli` has to be forbidden. A clock interrupts the processor, 250 times a second in Debian's kernel, and each time the kernel can decide that another program should go on. A program with an endless loop cannot prevent this. Without interrupts it could. (How the kernel chooses the next one is told in [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md).)
 
-#### Visualization of System Call
+### How a program asks
 
-```
-User Space:
-+-----------------+
-|  User App       |
-|  Calls read()   |
-+--------+--------+
-   |
-   v
-Kernel Space:
-+-----------------+
-|  System Call    |
-|  Handler        |
-+--------+--------+
-   |
-   v
-+-----------------+
-|  Filesystem     |
-|  Driver         |
-+--------+--------+
-   |
-   v
-Hardware Layer:
-+-----------------+
-|  Disk Hardware  |
-+-----------------+
+`cat` prints a file, but in user mode it can reach neither the disk nor the terminal. `strace` shows what it asks the kernel for:
+
+```console
+$ echo hello > note.txt
+$ strace -o calls.txt cat note.txt
+hello
+$ grep -A 20 'note.txt", O_RDONLY' calls.txt
+openat(AT_FDCWD, "note.txt", O_RDONLY)  = 3
+fstat(3, {st_mode=S_IFREG|0664, st_size=6, ...}) = 0
+fadvise64(3, 0, 0, POSIX_FADV_SEQUENTIAL) = 0
+mmap(NULL, 270336, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f8b518b0000
+read(3, "hello\n", 262144)              = 6
+write(1, "hello\n", 6)                  = 6
+read(3, "", 262144)                     = 0
+munmap(0x7f8b518b0000, 270336)          = 0
+close(3)                                = 0
+close(1)                                = 0
+close(2)                                = 0
+exit_group(0)                           = ?
++++ exited with 0 +++
 ```
 
-### Locating the Kernel on Your System
+![cat asks the kernel four times: openat returns 3, read returns 6, write returns 6, and exit_group does not return](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/kernel_border.svg)
 
-The kernel and its related files reside in the `/boot` directory on a Linux system. This directory contains essential components needed during the boot process.
+Each line is one system call: the program puts a number and some values into registers, and one instruction (`syscall`) takes the processor through the door. The kernel checks the request, for example whether you may read this file, does the work, and goes back. `openat` returns the number 3, and `cat` uses it from then on for this file. `read` copies the six bytes into the memory of `cat`, and `write` copies them to the terminal. The next `read` returns 0, which means that the file has ended.
 
-To view the contents of the `/boot` directory, open a terminal and run:
+`cat` does not know whether the file is on a disk, on a USB stick or on a server at the other end of the building. It says `read`, and the kernel finds the driver. This is the second job of the kernel, beside keeping order: it hides the differences between devices, so that a program from 1995 can read a disk that was built last year.
 
-```bash
-ls /boot
+### What it costs
+
+A system call is much slower than a call inside a program, because the processor has to save its state, change the mode and come back. `dd` lets us try this. It reads and writes in pieces of the size `bs`:
+
+```console
+$ dd if=/dev/zero of=/dev/null bs=1 count=2000000
+2000000+0 records in
+2000000+0 records out
+2000000 bytes (2.0 MB, 1.9 MiB) copied, 0.479698 s, 4.2 MB/s
+$ dd if=/dev/zero of=/dev/null bs=1M count=2000
+2000+0 records in
+2000+0 records out
+2097152000 bytes (2.1 GB, 2.0 GiB) copied, 0.0303959 s, 69.0 GB/s
 ```
 
-You may see output similar to:
+The first command moved 2 MB, one byte at a time, and needed 4 million system calls. The second one moved a thousand times as much with 4000 calls, and was faster. One call costs roughly a tenth of a microsecond. That is nothing, unless you do it for every byte.
 
-```
-config-5.4.0-42-generic
-initrd.img-5.4.0-42-generic
-vmlinuz-5.4.0-42-generic
-System.map-5.4.0-42-generic
-```
+We can turn this into a formula. To read *N* bytes in pieces of *s* bytes, a program needs *N/s* calls. If a call costs *t* and copying one byte costs *c*, the time is
 
-- `vmlinuz-5.4.0-42-generic` is the compressed Linux kernel executable.
-- `initrd.img` is initial RAM disk image used during boot.
-- `config-` and `System.map-` are configuration and symbol map files for the kernel.
+$$T = \frac{N}{s} t + N c$$
 
-#### Understanding Multiple Kernels
+The first part shrinks when the pieces grow, the second does not. We measured it with a file of 16 MiB that was already in memory:
 
-It's common to have multiple kernels installed on your system. This provides flexibility and safety:
+![Time to read 16 MiB against the size of the pieces: it falls in a straight line from 2.9 s at 1 byte to 4 ms at 1 KiB, and from 4 KiB on stays between 1 and 2 ms](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/kernel_chunks.svg)
 
-- If a new kernel update causes issues, you can boot into an older, stable kernel.
-- Developers may need to test software against different kernel versions.
-- Some hardware may require specific kernel versions.
+With one byte per call, 16.8 million calls of 0.17 µs make 2.9 seconds. Up to a few hundred bytes every doubling halves the time. From 4 KiB on most of it is copying, and larger pieces do not help much. This is why programs collect their output in a buffer and why the standard buffer of C is 4096 bytes for a file. It is also the reason why a script that starts a new program for every line is so slow: starting a process takes something like half a millisecond, as long as a few thousand of these calls.
 
-Listing available kernels:
+### Two halves of the memory
 
-```bash
-ls /boot/vmlinuz*
-```
+Every program sees its own memory. The address 4096 in one program has nothing to do with the address 4096 in another, because a part of the processor, the *memory management unit*, translates each address with a table that belongs to the running process. The kernel writes these tables. They also contain the kernel itself, in the upper half, but marked "only for kernel mode":
 
-Example output:
+![The 256 TiB of addresses: the lower 128 TiB belong to the program, the upper 128 TiB to the kernel](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/kernel_memory.svg)
 
-```
-/boot/vmlinuz-5.4.0-40-generic
-/boot/vmlinuz-5.4.0-42-generic
+The lower half is different in every process, the upper half the same in all. A program can print the map of its own half:
+
+```console
+$ awk '/r-xp|heap|stack/ {print $1, $2, $6}' /proc/self/maps
+55a7ccfa1000-55a7ccfbe000 r-xp /usr/bin/mawk
+55a802e6e000-55a802e8f000 rw-p [heap]
+7f7cef0a8000-7f7cef20b000 r-xp /usr/lib/x86_64-linux-gnu/libc.so.6
+7f7cef285000-7f7cef302000 r-xp /usr/lib/x86_64-linux-gnu/libm.so.6
+7f7cef36e000-7f7cef370000 r-xp [vdso]
+7f7cef371000-7f7cef399000 r-xp /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7ffd75182000-7ffd751a3000 rw-p [stack]
 ```
 
-#### Comparing Kernel Versions
+You see the code of the program and its data (`heap`) at the lower end, and the libraries and the `stack` near the upper one. All the numbers are smaller than 800000000000, which is the 128 TiB of the figure written in hexadecimal. There is no line for the kernel. If a program tries to read there anyway, the processor stops it as it stopped `cli`, and it gets a segmentation fault. Even the kernel's addresses are a secret, because an attacker could use them. They change at every start, and only root gets to see them:
 
-The Linux kernel follows a `major.minor.patch` versioning scheme. Each major release series introduces significant changes in hardware support, performance, and features.
-
-| Version Series | Release Year | Notable Changes |
-|---|---|---|
-| 2.6.x | 2003 | Long-lived series; introduced udev, sysfs, NPTL threading, and improved SMP support. |
-| 3.x | 2011 | Numbering change (no functional leap from 2.6.39); added Btrfs improvements, overlayfs (3.18), and the first eBPF infrastructure (3.18). |
-| 4.x | 2015 | Live kernel patching, eBPF for tracing and networking (including XDP), improved GPU support, and cgroup v2 (4.5). |
-| 5.x | 2019 | io_uring for async I/O, WireGuard VPN, exFAT support, and energy-aware scheduling. |
-| 6.x | 2022 | Rust language support in kernel modules, improved Btrfs RAID, MGLRU memory management, and the EEVDF scheduler (6.6). |
-
-To check your current kernel version:
-
-```bash
-uname -r
+```console
+$ grep ' _text$' /proc/kallsyms
+0000000000000000 T _text
+$ sudo grep ' _text$' /proc/kallsyms
+ffffffff92400000 T _text
 ```
 
-To compare available kernels on your system:
+On old computers with 32 bits there were only 4 GiB of addresses in total. The kernel had the last gigabyte, from 0xC0000000, and a program could use at most three. You still find this picture in many books.
 
-```bash
-dpkg --list | grep linux-image   # Debian/Ubuntu
-rpm -qa | grep kernel             # RHEL/Fedora
+### Which kernel is this?
+
+```console
+$ uname -r
+6.12.122+deb13-cloud-amd64
+$ ls /boot
+System.map-6.12.122+deb13-cloud-amd64
+config-6.12.122+deb13-cloud-amd64
+efi
+grub
+initrd.img-6.12.122+deb13-cloud-amd64
+vmlinuz-6.12.122+deb13-cloud-amd64
 ```
 
-When choosing a kernel version, consider the following:
+The name `6.12.122+deb13-cloud-amd64` has several parts. 6.12 is the version from the kernel developers, 122 counts the corrections they made to it afterwards, and the rest comes from Debian: for release 13, the variant for virtual machines, for processors with 64 bits. The four files in `/boot` belong together:
 
-- Newer kernels provide better hardware support for recent CPUs, GPUs, and peripherals.
-- Long-term support (LTS) kernels receive security patches for several years, making them suitable for production servers.
-- Some enterprise distributions (RHEL, SUSE) backport fixes to older kernel versions, so the version number alone does not indicate the full feature set.
+| File | What it is |
+| --- | --- |
+| `vmlinuz-...` | the kernel, compressed, 12 MB |
+| `initrd.img-...` | a small system that helps with the start, see [System Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md). RHEL calls it `initramfs-....img` |
+| `config-...` | the options with which this kernel was built |
+| `System.map-...` | addresses of the functions, for people who search for errors. Debian leaves only a hint here where to get it |
 
-#### Selecting a Kernel at Boot Time
+After an update you will find two sets, because the old kernel stays installed. This is on purpose. If the new one does not work with your computer, you choose the old one in the boot menu, which is explained in System Startup too. `dpkg -l 'linux-image*'` lists the installed kernels on Debian and Ubuntu, `rpm -q kernel` on RHEL and Fedora. An installed kernel is not yet the running one. That takes a reboot, and `uname -r` tells you whether it has happened.
 
-The bootloader, typically **GRUB2** (GRand Unified Bootloader version 2) in modern Linux distributions, allows you to select which kernel to boot.
+A new version appears every nine or ten weeks. The first number has no meaning of its own: 5.19 was followed by 6.0 only because the second number had become large. Most versions are cared for until the next one is out. About one per year is a *longterm* version and gets corrections for years. In December 2026 [kernel.org](https://www.kernel.org/category/releases.html) lists 6.6, 6.12, 6.18 and 7.3 among them. If you ask whether a feature is there, these are some of the milestones:
 
-**To select a kernel at boot time:**
+| Since | Feature |
+| --- | --- |
+| 3.18 (2014) | overlayfs, on which container images are built, and the first part of eBPF |
+| 4.5 (2016) | version 2 of control groups, which limit [containers](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md) |
+| 5.1 (2019) | io_uring: programs hand over many requests with one call |
+| 5.6, 5.7 (2020) | WireGuard, exFAT |
+| 5.15 (2021) | a driver that can write NTFS properly |
+| 6.1 (2022) | the first support for drivers written in Rust |
+| 6.6 (2023) | the scheduler EEVDF |
+| 6.12 (2024) | real-time scheduling, without patches |
 
-1. Restart your computer.
-2. Hold down the `Shift` key (for BIOS systems) or press `Esc` repeatedly (for UEFI systems) during startup to access the GRUB menu.
-3. Navigate the GRUB menu using arrow keys to select `Advanced options for Ubuntu` or similar.
-4. Choose the desired kernel from the list of installed kernels.
+The version alone does not tell you everything. Distributions keep one version for years and carry over corrections, and Red Hat carries over features and drivers too. A `6.12.0-264.el10` from RHEL has little in common with the 6.12.0 of November 2024. So "this kernel is old and must have that hole" is often wrong. The security pages of the distribution know the answer.
 
-**Note:** Modifying GRUB configurations can be complex and may affect system boot. Always proceed with caution.
+### Modules
 
-### Kernel Modules
+This kernel can read Btrfs, but you do not find Btrfs in memory. Most drivers are *modules*, files that are loaded when they are needed:
 
-Kernel modules are pieces of code that can be loaded and unloaded into the kernel at runtime. They extend the functionality of the kernel without the need to reboot the system.
-
-**Examples of kernel modules include:**
-
-- **Device drivers** facilitate communication between the operating system and various hardware components, enabling devices like network cards, USB peripherals, and graphics cards to function correctly within the system.
-- To ensure compatibility across diverse storage formats, **file system drivers** provide support for various file systems, including NTFS, FAT, and ext4, allowing the operating system to read and write data to different types of storage media.
-- **Network protocol and filtering modules**, such as `wireguard` or `nf_tables`, add networking features to the running kernel only when they are needed.
-
-#### Viewing Loaded Modules
-
-To see which modules are currently loaded into the kernel, use the `lsmod` command:
-
-```bash
-lsmod
+```console
+$ find /lib/modules/$(uname -r) -name '*.ko*' | wc -l
+1138
+$ lsmod | wc -l
+49
+$ lsmod | grep btrfs
+$ sudo modprobe -v btrfs
+insmod /lib/modules/6.12.122+deb13-cloud-amd64/kernel/lib/libcrc32c.ko.xz
+insmod /lib/modules/6.12.122+deb13-cloud-amd64/kernel/lib/raid6/raid6_pq.ko.xz
+insmod /lib/modules/6.12.122+deb13-cloud-amd64/kernel/crypto/xor.ko.xz
+insmod /lib/modules/6.12.122+deb13-cloud-amd64/kernel/crypto/blake2b_generic.ko.xz
+insmod /lib/modules/6.12.122+deb13-cloud-amd64/kernel/fs/btrfs/btrfs.ko.xz
+$ lsmod | grep -E '^(btrfs|xor|raid6_pq) '
+btrfs                2162688  0
+xor                    20480  1 btrfs
+raid6_pq              122880  1 btrfs
 ```
 
-The output will list modules with their sizes and usage counts:
+You asked for one module, and `modprobe` loaded several. Btrfs uses functions from `xor`, `raid6_pq` and others, and `modprobe` knows this from the file `modules.dep`. The last column of `lsmod` shows the same thing from the other side: `1 btrfs` behind `xor` means that one module uses it, namely `btrfs`. As long as this is so, `xor` cannot go:
 
-```
-Module                  Size  Used by
-snd_hda_codec_realtek   94208  1
-snd_hda_codec_generic   77824  1 snd_hda_codec_realtek
-uvcvideo               102400  0
-videobuf2_vmalloc      16384  1 uvcvideo
-```
-
-#### The `/lib/modules` Directory
-
-Kernel modules are stored in the `/lib/modules/<kernel-version>` directory. Each kernel version has its own set of modules.
-
-To list modules for a specific kernel:
-
-```bash
-ls /lib/modules/$(uname -r)
+```console
+$ sudo rmmod xor
+rmmod: ERROR: Module xor is in use by: btrfs
+$ sudo modprobe -r btrfs
+$ lsmod | grep -c btrfs
+0
 ```
 
-This directory contains subdirectories and files that represent various modules and their dependencies.
+`modprobe -r` removes a module together with the ones that nobody needs any more. There is an older pair of commands, `insmod` and `rmmod`, which do exactly one thing with one file and do not look at dependencies:
 
-### Exploring the Kernel Source Code
-
-The official source code for the Linux kernel is available at [kernel.org](https://www.kernel.org/).
-
-**To download the kernel source code:**
-
-1. **Visit [kernel.org](https://www.kernel.org/)**
-2. **Identify the Latest Stable Kernel**: Look for the latest stable release, e.g., `5.8.12`.
-3. **Download the Source Archive**: Click on the `.tar.xz` link to download the compressed source code.
-
-Alternatively, from the terminal:
-
-```bash
-wget https://cdn.kernel.org/pub/linux/kernel/v5.x/linux-5.8.12.tar.xz
+```console
+$ cp $(sudo modinfo -n btrfs) .
+$ unxz btrfs.ko.xz
+$ sudo insmod btrfs.ko
+insmod: ERROR: could not insert module btrfs.ko: Unknown symbol in module
+$ sudo dmesg | grep 'btrfs: Unknown' | head -n 2
+[    5.433182] btrfs: Unknown symbol raid6_datap_recov (err -2)
+[    5.433735] btrfs: Unknown symbol xor_blocks (err -2)
 ```
 
-#### Extracting the Source Code
+"Unknown symbol" means that a function is missing which another module should provide. `insmod` is useful for a module that you have just built, and we will need it soon.
 
-After downloading, extract the source code using the `tar` command:
+You rarely load a module by hand. When the kernel finds a device or needs a filesystem, it asks for the module itself ([Hardware](https://github.com/djeada/Linux-Notes/blob/main/notes/hardware.md) shows how it finds the right one). To have one loaded at every start, write its name into a file such as `/etc/modules-load.d/my.conf`. `modinfo` tells you what a module is, who wrote it, and which parameters it has. (On Debian `modinfo`, `modprobe` and `sysctl` are in `/usr/sbin`, where a normal user's shell does not look. Therefore the `sudo`, or write the full path.)
 
-```bash
-tar -xf linux-5.8.12.tar.xz
+```console
+$ sudo modinfo dummy | head -n 6
+filename:       /lib/modules/6.12.122+deb13-cloud-amd64/kernel/drivers/net/dummy.ko.xz
+alias:          rtnl-link-dummy
+description:    Dummy netdevice driver which discards all packets sent to it
+license:        GPL
+depends:
+intree:         Y
+$ sudo modinfo -p dummy
+numdummies:Number of dummy pseudo devices (int)
 ```
 
-This will create a directory named `linux-5.8.12`.
+Parameters of a module are given when it is loaded, as in `modprobe dummy numdummies=2`, or once and for all in `/etc/modprobe.d/`. The current values of a loaded module are in `/sys/module/<name>/parameters/`.
 
-#### Navigating the Source Tree
+### Keeping a module out
 
-Change into the source directory:
+Sometimes you want the opposite. The free driver `nouveau` must stay away if you use the one from NVIDIA, or a rarely used protocol has a security hole. The usual advice is a `blacklist` line, and it does less than its name says. We try it with `dummy`, a network card that does not exist. When you create one, the kernel asks for the module:
 
-```bash
-cd linux-5.8.12
+```console
+$ echo "blacklist dummy" | sudo tee /etc/modprobe.d/dummy.conf
+blacklist dummy
+$ sudo ip link add test0 type dummy
+Error: Unknown device type.
+$ sudo modprobe dummy
+$ lsmod | grep dummy
+dummy                  12288  0
 ```
 
-List the contents:
+The automatic way is blocked, but whoever asks for the module by its name still gets it. Also another module that depends on it would load it. If it has to stay out, tell `modprobe` to run something else instead of loading:
 
-```bash
-ls
+```console
+$ sudo modprobe -r dummy
+$ echo "install dummy /bin/false" | sudo tee -a /etc/modprobe.d/dummy.conf
+install dummy /bin/false
+$ sudo modprobe dummy
+modprobe: ERROR: Error running install command '/bin/false' for module dummy: retcode 1
+modprobe: ERROR: could not insert 'dummy': Invalid argument
 ```
 
-Key directories include:
+One more trap: drivers for graphics and disks are loaded very early, from the initramfs, and this contains a copy of the settings. Rebuild it after a change, with `sudo update-initramfs -u` on Debian and Ubuntu or `sudo dracut -f` on RHEL and Fedora.
 
-| Directory       | Description                            |
-|-----------------|----------------------------------------|
-| `arch/`         | Architecture-specific code.            |
-| `drivers/`      | Device driver source code.             |
-| `fs/`           | File system implementations.           |
-| `include/`      | Header files.                          |
-| `kernel/`       | Core kernel code.                      |
-| `net/`          | Networking stack code.                 |
-| `Documentation/`| Documentation for various kernel components. |
+### A module of your own
 
-#### Examining Drivers and Modules
+A module is a C file with a function for loading and one for unloading. It is not linked to the C library, because that is made of system calls, and the kernel cannot ask itself. So there is no `printf`. There is `pr_info`, which writes to the kernel's log. You need a compiler and the header files of exactly your kernel (`linux-headers-amd64` on Debian, `linux-headers-generic` on Ubuntu, `kernel-devel` on RHEL; for our virtual machine `linux-headers-cloud-amd64`).
 
-**Example: Exploring Network Drivers**
-
-Navigate to the network drivers directory:
-
-```bash
-cd drivers/net
-ls
+```console
+$ mkdir hello
+$ cd hello
+$ cat > hello.c <<'EOF'
+> #include <linux/module.h>
+> 
+> static char *name = "world";
+> module_param(name, charp, 0644);
+> MODULE_PARM_DESC(name, "whom to greet");
+> 
+> static int __init hello_start(void)
+> {
+>     pr_info("hello, %s\n", name);
+>     return 0;
+> }
+> 
+> static void __exit hello_stop(void)
+> {
+>     pr_info("goodbye, %s\n", name);
+> }
+> 
+> module_init(hello_start);
+> module_exit(hello_stop);
+> MODULE_DESCRIPTION("Says hello");
+> MODULE_LICENSE("GPL");
+> EOF
+$ echo 'obj-m := hello.o' > Makefile
+$ make -C /lib/modules/$(uname -r)/build M=$PWD modules
+make: Entering directory '/usr/src/linux-headers-6.12.122+deb13-cloud-amd64'
+  CC [M]  /home/ada/hello/hello.o
+  MODPOST /home/ada/hello/Module.symvers
+  CC [M]  /home/ada/hello/hello.mod.o
+  CC [M]  /home/ada/hello/.module-common.o
+  LD [M]  /home/ada/hello/hello.ko
+  BTF [M] /home/ada/hello/hello.ko
+make: Leaving directory '/usr/src/linux-headers-6.12.122+deb13-cloud-amd64'
+$ sudo insmod hello.ko name=Ada
+$ cat /sys/module/hello/parameters/name
+Ada
+$ sudo rmmod hello
+$ sudo journalctl -k -o cat -n 4
+hello: loading out-of-tree module taints kernel.
+hello: module verification failed: signature and/or required key missing - tainting kernel
+hello, Ada
+goodbye, Ada
 ```
 
-You will see directories for different types of network devices, such as:
+`make -C` goes to the build system of the kernel, and `M=` tells it where our module is. The log contains two complaints before the greeting. The kernel is now *tainted*, stained: code from outside is running in it, and nobody has signed it. If you report an error of this kernel, the developers will first ask you to repeat it without the foreign module.
 
-| Directory   | Description               |
-|-------------|---------------------------|
-| `ethernet/` | Ethernet drivers.         |
-| `wireless/` | Wireless network drivers. |
-| `usb/`      | USB network drivers.      |
+On a computer with Secure Boot the second complaint is an error, and the module is not loaded until you sign it with a key that the firmware knows. Modules that are not part of the kernel, such as ZFS or the one from NVIDIA, also have to be built again for every new kernel. The tool DKMS does this at each update.
 
-**Viewing a Specific Driver**
+### When kernel code fails
 
-For example, to view the source code for a Realtek Ethernet driver:
+In a program, writing to the address 0 costs you the program. What does it cost in the kernel? We replace the greeting by this mistake:
 
-```bash
-cd ethernet/realtek
-ls
+```console
+$ sed 's/pr_info("hello.*/WRITE_ONCE(*(int *)NULL, 1);/' hello.c > crash.c
+$ echo 'obj-m := crash.o' > Makefile
+$ make -s -C /lib/modules/$(uname -r)/build M=$PWD modules
+$ sudo insmod crash.ko
+bash:  1370 Killed                  sudo insmod crash.ko
+$ sudo journalctl -k -o cat | grep -A 1 -E '^BUG|^Oops'
+BUG: kernel NULL pointer dereference, address: 0000000000000000
+#PF: supervisor write access in kernel mode
+--
+Oops: Oops: 0002 [#1] PREEMPT SMP NOPTI
+CPU: 1 UID: 0 PID: 1372 Comm: insmod Tainted: G           OE      6.12.122+deb13-cloud-amd64 #1  Debian 6.12.122-1
+$ lsmod | grep crash
+crash                  12288  1
+$ sudo rmmod crash
+rmmod: ERROR: Module crash is in use
 ```
 
-Files like `r8169.c` represent the source code for specific drivers.
+This is an *oops*. The kernel ends the process that was running, here `insmod`, writes a report into the log and goes on. But it goes on injured. The module is stuck, because its start never finished, and if it had held a lock, everybody who needs this lock would now wait forever. After an oops, save your work and reboot.
 
-You can examine the code using a text editor:
+If the error happens in a place where the kernel cannot go on at all, it stops the computer. That is a *panic*. AlmaLinux and RHEL turn every oops into a panic (`kernel.panic_on_oops` is 1 there and 0 on Debian), because for a server a quick restart is better than wrong data. Both outcomes show the other side of kernel mode: a bug in a driver is not stopped by anything. For small additions there is a safer way, eBPF, in which the kernel checks a program before it runs it. Tools such as `bpftrace` are built on it.
 
-```bash
-less r8169.c
-```
+### Settings of a running kernel
 
-**Note:** Understanding kernel source code requires knowledge of the C programming language and kernel development practices.
+The kernel has about a thousand settings that you can change while it runs. They look like files under `/proc/sys`, and `sysctl` is a comfortable way to read and write them. The name is the path with dots instead of slashes:
 
-### Configuring the Kernel
-
-Before configuring the kernel, ensure that you have the necessary tools installed.
-
-**Install Required Packages on Ubuntu/Debian:**
-
-```bash
-sudo apt-get install build-essential libncurses-dev bison flex libssl-dev libelf-dev
-```
-
-| Package            | Description                                        |
-|--------------------|----------------------------------------------------|
-| `build-essential`  | Provides essential tools like `gcc` and `make`.    |
-| `libncurses-dev`   | Needed for the menu configuration interface.       |
-| `bison` and `flex` | Required for parsing during the build process.     |
-| `libssl-dev`       | Provides SSL libraries.                            |
-| `libelf-dev`       | ELF object file access library.                    |
-
-#### Using `make menuconfig`
-
-`make menuconfig` is a terminal-based configuration utility that allows you to configure the kernel options via a text-based menu.
-
-**Steps:**
-
-I. Navigate to the Kernel Source Directory:
-
-```bash
-cd linux-5.8.12
-```
-
-II. Run the Configuration Utility:
-
-```bash
-make menuconfig
-```
-
-This will display a menu with various categories:
-
-- General setup
-- Platform options
-- Processor type and features
-- Power management options
-- Bus options
-- Executable file formats
-- Networking support
-- Device drivers
-- File systems
-- Security options
-
-#### Understanding Kernel Configuration Options
-
-**Navigating the Menu:**
-
-| Key         | Description                              |
-|-------------|------------------------------------------|
-| Arrow Keys  | Move up and down the menu.               |
-| Enter       | Select a menu item or enter a submenu.   |
-| Spacebar    | Toggle selections.                       |
-
-**Configuration Symbols:**
-
-| Symbol | Description                           |
-|--------|---------------------------------------|
-| `[*]`  | Feature is built into the kernel.     |
-| `[ ]`  | Feature is not included.              |
-| `<M>`  | Feature is built as a loadable module.|
-
-**Example: Configuring File System Support**
-
-I. **Select `File systems`**:
-
-```bash
-File systems  --->
-```
-
-II. **View Supported File Systems**:
-
-- Second extended fs support (ext2)
-- Third extended fs support (ext3)
-- Fourth extended fs support (ext4)
-- FAT file system support
-- NTFS file system support
-
-III. **Enabling NTFS Support**:
-
-- Press `Spacebar` to select **NTFS file system support**
-- Note that write support may be experimental.
-
-**Example: Enabling a Device Driver as a Module**
-
-I. Navigate to `Device Drivers`:
-
-```bash
-Device Drivers  --->
-```
-
-II. Select a Device Category (e.g., `Network device support`):
-
-```bash
-Network device support  --->
-```
-
-III. Choose a Specific Driver:
-
-- Locate the driver for your hardware.
-- Press `M` to compile it as a module.
-
-#### Key aspects of `sysctl`
-
-`sysctl` is a utility that allows for querying and modifying kernel parameters at runtime. These parameters control various aspects of the operating system's behavior, such as networking, process limits, security settings, and more. It is commonly used by system administrators to fine-tune the performance and behavior of the system without needing to reboot.
-
-- The kernel manages hardware and software interactions on a system, and these interactions are governed by kernel parameters. For example, parameters can control how much memory a process can use or how networking functions are handled.
-- Kernel parameters are usually found in the `/proc/sys/` directory. Each parameter is represented as a file that can be read or modified using the `sysctl` command.
-
-**Usage:**
-
-I. View current kernel parameters:
-
-```bash
-sysctl -a
-```
-
-This command will list all kernel parameters and their current values.
-
-II. View a specific kernel parameter:
-
-```bash
-sysctl net.ipv4.ip_forward
-```
-
-This will display the value of the `net.ipv4.ip_forward` parameter, which controls whether the system can act as a router by forwarding network packets.
-
-III. Modify a kernel parameter temporarily:
-
-```bash
-sysctl -w net.ipv4.ip_forward=1
-```
-
-This command will enable IP forwarding, but the change will only last until the system is rebooted.
-
-IV. Make changes permanent:
-
-To make changes permanent, you need to add the parameter to the `/etc/sysctl.conf` file (or in newer systems, files in `/etc/sysctl.d/`):
-
-```
-net.ipv4.ip_forward = 1
-```
-
-After editing the configuration file, you can apply the changes without rebooting using:
-
-```bash
-sysctl -p
-```
-
-`sysctl -p` reads only `/etc/sysctl.conf` (or the file you name). To load the files in `/etc/sysctl.d/` and the other system directories as well, use `sysctl --system`.
-
-Here are some common scenarios where `sysctl` is used, with relevant examples and explanations for each:
-
-##### Adjust TCP Buffer Sizes (Network Performance Tuning)
-
-You want to optimize the network performance, especially for high-bandwidth or high-latency environments, by adjusting TCP buffer sizes.
-
-```bash
-sysctl -w net.core.rmem_max=16777216  # Max receive buffer size
-sysctl -w net.core.wmem_max=16777216  # Max send buffer size
-sysctl -w net.ipv4.tcp_rmem="4096 87380 16777216"  # Receive buffer settings
-sysctl -w net.ipv4.tcp_wmem="4096 65536 16777216"  # Send buffer settings
-```
-
-**Permanent Configuration:**
-
-```
-net.core.rmem_max = 16777216
-net.core.wmem_max = 16777216
-net.ipv4.tcp_rmem = 4096 87380 16777216
-net.ipv4.tcp_wmem = 4096 65536 16777216
-```
-
-Adjusting TCP buffer sizes can significantly impact network performance, particularly for high-latency links like satellite or intercontinental connections.
-
-##### Reduce Swap Usage (Memory Management)
-
-You want to reduce swap usage to improve performance for systems with enough RAM by adjusting how aggressively the system uses swap space.
-
-```bash
-sysctl -w vm.swappiness=10
-```
-
-**Permanent Configuration:**
-
-```
+```console
+$ cat /proc/sys/vm/swappiness
+60
+$ sudo sysctl vm.swappiness
+vm.swappiness = 60
+$ sudo sysctl vm.swappiness=10
 vm.swappiness = 10
 ```
 
-`vm.swappiness` controls how likely the kernel is to swap memory pages to disk. A lower value (0-10) means the system will prioritize using RAM before swapping, which is helpful for performance on systems with sufficient memory.
+(`sysctl -w` does the same as the last line.) After a reboot the value is 60 again. To keep it, write it into a file in `/etc/sysctl.d/`. These files are read at every start, and `sysctl --system` reads them now:
 
-##### Enable Kernel Address Space Layout Randomization (Security)
-
-You want to enhance system security by enabling address space layout randomization (ASLR), which helps prevent certain types of attacks.
-
-```bash
-sysctl -w kernel.randomize_va_space=2
+```console
+$ echo "net.ipv4.ip_forward = 1" | sudo tee /etc/sysctl.d/90-router.conf
+net.ipv4.ip_forward = 1
+$ sudo sysctl --system | tail -n 2
+kernel.pid_max = 4194304
+net.ipv4.ip_forward = 1
+$ ls /etc/sysctl.conf
+ls: cannot access '/etc/sysctl.conf': No such file or directory
 ```
 
-**Permanent Configuration:**
+Most instructions on the internet use `/etc/sysctl.conf` and `sysctl -p`. Debian 13 has no such file any more and does not read it at boot if you create it. `sysctl -p` reads this one file only and never the directory. With a file of your own in `/etc/sysctl.d/` and `--system` you are right everywhere.
 
+Always look at the result, because a setting can be accepted and still have no effect. Here is a line that you find in most lists for safer servers. It should make the computer ignore *redirects*, messages in which a stranger offers a "better route":
+
+```console
+$ sudo sysctl net.ipv4.conf.all.accept_redirects=0 net.ipv4.conf.default.accept_redirects=0
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+$ sudo sysctl net.ipv4.conf.enp0s2.accept_redirects
+net.ipv4.conf.enp0s2.accept_redirects = 1
 ```
+
+`default` is meant for network cards that come later, and our card was there already, so it still has a 1. And on a computer that is not a router, it is enough for *one* of `all` and the card to say yes. The redirects are still accepted. A star reaches all cards, now and at the next start:
+
+```console
+$ echo "net.ipv4.conf.*.accept_redirects = 0" | sudo tee /etc/sysctl.d/60-redirects.conf
+net.ipv4.conf.*.accept_redirects = 0
+$ sudo sysctl --system > /dev/null
+$ sudo sysctl net.ipv4.conf.enp0s2.accept_redirects
+net.ipv4.conf.enp0s2.accept_redirects = 0
+```
+
+These are other settings that people do change:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `net.ipv4.ip_forward` | 0 | 1 passes on packets for others: needed for a router, a VPN server, containers |
+| `vm.swappiness` | 60 | 0 to 200: does the kernel, when memory is short, rather drop cached files (low) or swap out programs (high)? |
+| `kernel.sysrq` | 438 | which emergency functions of the SysRq key work |
+| `kernel.panic` | 0 | seconds until the restart after a panic. 0 waits forever |
+| `kernel.dmesg_restrict` | 1 | only root may read the kernel log |
+
+Be careful with collections of "performance settings". Many were written for kernels of 2005 and make things worse today. Three examples that you still meet everywhere:
+
+```console
+$ sudo sysctl fs.file-max kernel.shmmax net.ipv4.tcp_syncookies kernel.randomize_va_space
+fs.file-max = 9223372036854775807
+kernel.shmmax = 18446744073692774399
+net.ipv4.tcp_syncookies = 1
 kernel.randomize_va_space = 2
 ```
 
-ASLR randomizes the memory addresses used by system processes, making it harder for attackers to exploit memory corruption vulnerabilities. Setting `kernel.randomize_va_space` to 2 fully enables it.
+The advice says "raise `fs.file-max` to 100000" for busy web servers. Here that would *lower* the limit from practically infinite to 100000 for the whole system. The error "Too many open files" nearly always comes from the limit of the single process, which is often 1024 (`ulimit -n`, or `LimitNOFILE=` in the unit of a service). It is the same with `kernel.shmmax` for databases. And SYN cookies, which protect against floods of half-open connections, and the random addresses of programs (value 2) have been switched on for many years.
 
-##### Increase Maximum Number of Open File Descriptors (Process Management)
+### One setting with numbers
 
-You need to increase the maximum number of file descriptors the whole system can open, which is important for applications handling many simultaneous connections (e.g., web servers).
+One of these recommendations is right in some cases, and we can calculate in which. Suppose you copy large files to a server on another continent. An answer needs *r* = 100 ms. TCP may have only a limited amount of data on the way, at most what fits into the receiver's buffer. Then it has to wait for a confirmation. So at most one window *W* arrives per round trip:
+
+$$\text{rate} \le \frac{W}{r}$$
+
+`net.ipv4.tcp_rmem` holds three numbers, the smallest, the first and the largest size of this buffer. The kernel lets it grow as needed, up to the third:
+
+```console
+$ sudo sysctl net.ipv4.tcp_rmem
+net.ipv4.tcp_rmem = 4096        131072  6291456
+```
+
+With 6 MiB and 100 ms this makes at most 63 MB/s, however fast the line is. We tried it on an imitated line with a round trip of 50 ms and buffers of different sizes:
+
+![Rate against the size of the receive buffer: from 1.9 MB/s at 128 KiB it rises in a nearly straight line to 73 MB/s at 6 MiB and 93 MB/s at 8 MiB, always below the line of buffer divided by round trip](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/kernel_window.svg)
+
+Twice the buffer, twice the rate, as the formula says. But the points are 25 to 46 % below the limit, because the kernel needs a part of the buffer for its own notes about the packets. So plan with about half of it. To fill a line of 1 Gbit/s (125 MB/s) with a round trip of 100 ms, 12.5 MB have to be on their way, and a buffer of 32 MiB is a reasonable maximum. In a file in `/etc/sysctl.d/`, on both sides:
+
+```text
+net.ipv4.tcp_rmem = 4096 131072 33554432
+net.ipv4.tcp_wmem = 4096 16384 33554432
+```
+
+`tcp_wmem` is the buffer of the sender, at most 4 MiB by default, and it limits the rate in the same way. In your own building, where a round trip takes 1 ms or less, the default is enough for several gigabytes per second, and larger numbers bring nothing. They do not help either if packets get lost on the way, because then TCP slows down by itself.
+
+### Building a kernel
+
+You hardly ever have to build one. The distribution's kernel has modules for almost everything, and a smaller kernel does not make a normal computer noticeably faster. There remain good reasons: hardware that needs a newer version or a patch, a tiny device, the search for the change that broke something, and curiosity. Before you start, look whether a newer kernel exists as a package. Debian offers one in its *backports*, Ubuntu calls it *HWE*.
+
+A build needs at least 12 GB of space and keeps all processors busy, from some minutes to hours. The following commands were therefore not run for this note. They follow the [guide in the kernel documentation](https://docs.kernel.org/admin-guide/quickly-build-trimmed-linux.html). Take the version from [kernel.org](https://www.kernel.org/):
 
 ```bash
-sysctl -w fs.file-max=100000
-```
-
-**Permanent Configuration:**
-
-```
-fs.file-max = 100000
-```
-
-This setting increases the limit on the total number of file descriptors the kernel can allocate. Useful for optimizing servers under heavy load.
-
-##### Increase Shared Memory Limits (For Databases)
-
-You are tuning a database (e.g., PostgreSQL) that relies on shared memory, and you need to increase the shared memory limits.
-
-```bash
-sysctl -w kernel.shmmax=68719476736  # Set maximum size of a single shared memory segment
-sysctl -w kernel.shmall=4294967296    # Set total amount of shared memory (in pages)
-```
-
-**Permanent Configuration:**
-
-```
-kernel.shmmax = 68719476736
-kernel.shmall = 4294967296
-```
-
-These parameters configure how much shared memory can be allocated by the system, which is critical for database systems that use shared memory for caching and buffers.
-
-##### Disable ICMP Redirect Acceptance (Security)
-
-To enhance network security, you want to disable the system’s acceptance of ICMP redirects, which can be used maliciously to alter routing tables.
-
-```bash
-sysctl -w net.ipv4.conf.all.accept_redirects=0
-sysctl -w net.ipv4.conf.default.accept_redirects=0
-```
-
-**Permanent Configuration:**
-
-```
-net.ipv4.conf.all.accept_redirects = 0
-net.ipv4.conf.default.accept_redirects = 0
-```
-
-Disabling ICMP redirects ensures that malicious users cannot alter the routing table by sending false ICMP redirect messages. It is a common practice to harden system security.
-
-##### Control TCP SYN Cookies (DDoS Mitigation)
-
-You want to enable SYN cookies to protect against SYN flood attacks, a type of denial-of-service (DoS) attack.
-
-```bash
-sysctl -w net.ipv4.tcp_syncookies=1
-```
-
-**Permanent Configuration:**
-
-```
-net.ipv4.tcp_syncookies = 1
-```
-
-SYN cookies help mitigate SYN flood attacks by ensuring that the kernel doesn't allocate resources to half-open TCP connections during an attack. Instead, it uses cryptographic cookies to validate connection requests.
-
-#### The Importance of Kernel Configuration
-
-Proper kernel configuration is crucial:
-
-- Including only necessary components can streamline the kernel.
-- Ensuring that all hardware devices are supported by the kernel.
-- Disabling unnecessary features can reduce the attack surface.
-
-Caution: Incorrect configuration may result in an unbootable system. It's advisable to:
-
-- Save the current working configuration.
-- Use virtual machines or non-critical systems for testing.
-
-### Compiling and Installing the Kernel
-
-After configuring the kernel, you can proceed to compile it.
-
-**Compile the Kernel and Modules:**
-
-```bash
+sudo apt install bc binutils bison dwarves flex gcc git make openssl perl-base libssl-dev libelf-dev libncurses-dev
+wget https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz
+tar -xf linux-6.18.tar.xz
+cd linux-6.18
+cp /boot/config-$(uname -r) .config                 # start from options that work
+scripts/config --set-str SYSTEM_TRUSTED_KEYS ''     # Debian and Ubuntu: a file you do not have
+make olddefconfig                                   # defaults for everything that is new
+make menuconfig                                     # change something, if you want
 make -j$(nproc)
+sudo make modules_install                           # to /lib/modules/6.18.0
+sudo make install                                   # to /boot, with initramfs and boot menu
 ```
 
-Options:
+The options are the interesting part. There are thousands, and each has one of three values. `menuconfig` writes them as `[*]` or `<*>` for "part of the kernel", `<M>` for "a module", and `[ ]` for "not at all". Space changes the value, `/` searches, `?` explains. The configuration of your running kernel looks like this:
 
-- `-j$(nproc)` utilizes all available CPU cores for faster compilation.
-
-**Note**: The compilation process may take considerable time depending on system resources.
-
-#### Installing Modules and the Kernel
-
-**Install Kernel Modules:**
-
-```bash
-sudo make modules_install
+```console
+$ grep -c '=y' /boot/config-$(uname -r)
+1805
+$ grep -c '=m' /boot/config-$(uname -r)
+1139
+$ grep -E '^CONFIG_(EXT4_FS|BTRFS_FS|VIRTIO_BLK|HZ)=' /boot/config-$(uname -r)
+CONFIG_HZ=250
+CONFIG_VIRTIO_BLK=m
+CONFIG_EXT4_FS=y
+CONFIG_BTRFS_FS=m
 ```
 
-This installs the kernel modules to `/lib/modules/<kernel-version>`.
+What must be there before any module can be loaded needs some thought. The root filesystem here is ext4, which is built in, but the driver of the disk, `virtio_blk`, is a module. So this kernel cannot start without an initramfs that brings this module along. If you build a kernel and forget it, you will meet the message "VFS: Unable to mount root fs" (System Startup shows it).
 
-**Install the Kernel:**
+`make localmodconfig` instead of `olddefconfig` keeps only the modules that are loaded at the moment. This shortens the build a lot, and next month the kernel does not know your new USB microphone. The last command, `make install`, calls the scripts of the distribution, which create the initramfs and add an entry to the boot menu. If they are missing, run `update-initramfs -c -k <version>` and `update-grub` yourself. On Debian and Ubuntu, `make bindeb-pkg` builds packages instead, and these can be removed cleanly later. In every case keep the old kernel.
 
-```bash
-sudo make install
-```
+If you only want to look around, the source is worth a visit even without building. `kernel/` contains the core with the scheduler, `mm/` the memory management, `fs/` the filesystems, `net/` the network protocols, `arch/` everything that depends on the processor, and `drivers/` far more code than all the others together. The driver of a very common network card, for example, is in `drivers/net/ethernet/realtek/r8169_main.c`.
 
-This installs:
+### Exercises
 
-| File           | Description                                  |
-|----------------|----------------------------------------------|
-| Kernel Image   | `/boot/vmlinuz-<kernel-version>`             |
-| System Map     | `/boot/System.map-<kernel-version>`          |
-| Configuration  | `/boot/config-<kernel-version>`              |
+1. Find out how many system calls `ls /usr/bin` makes and which one is most frequent.
 
-#### Updating the Bootloader
+<details>
+<summary>Answer</summary>
 
-After installing the new kernel, update the bootloader to recognize it.
+`strace -c ls /usr/bin > /dev/null` prints a table with the number of calls of each kind. With `ls -l` the number grows a lot, because `ls` then has to ask about every single file (`statx`), and with a few thousand files in the directory that is a few thousand calls more.
+</details>
 
-**For GRUB2:**
+2. A program reads a sensor through a file and calls `read` for one byte at a time, 50 million times per day. A colleague wants to rewrite it with larger reads "because system calls are expensive". What do you say?
 
-```bash
-sudo update-grub
-```
+<details>
+<summary>Answer</summary>
 
-This scans for all available kernels and updates `/boot/grub/grub.cfg`.
+Calculate first. 50 million calls of 0.15 µs are 7.5 seconds per day, or less than 0.01 % of one processor. The rewrite is not worth it. If the same program read a file of 10 GB this way, it would need 25 minutes instead of a few seconds, and then it would be.
+</details>
 
-**Verify the New Kernel Entry:**
+3. `sudo modprobe btrfs` works with your kernel. You build the same module from a source with another version and get "Invalid module format". Why is the kernel so strict?
 
-```bash
-grep menuentry /boot/grub/grub.cfg
-```
+<details>
+<summary>Answer</summary>
 
-Look for an entry corresponding to your new kernel version.
+A module calls functions of the kernel and uses its data structures directly. If a structure has one more field in the other version, the module would read and write at the wrong places, and nothing would stop it. So the kernel compares the version in the module (`modinfo -F vermagic`) and refuses. For programs in user mode it is different: the system calls stay compatible, and programs from twenty years ago still run.
+</details>
 
-### Challenges
+4. In a virtual machine that you can afford to lose, make the kernel panic: `echo c | sudo tee /proc/sysrq-trigger`. What is on the screen, what do you find in the log after the restart, and how do you get a restart without a person?
 
-1. Download the latest Linux kernel source code from the official repository. Configure and compile it for a specific system. Document the steps and choices made during configuration.
-2. Develop a simple kernel module, such as a 'Hello World' module. Load and unload it from your Linux kernel, and inspect the system log to verify its functioning.
-3. Tune a Linux kernel for enhanced performance on a specific hardware setup. Modify parameters such as scheduler settings, file system support, and networking options. Benchmark the system before and after the optimization.
-4. Find on the internet a kernel patch (for a bug fix or improvement) and apply it to your kernel source. Re-compile and test the kernel to ensure the patch functions as expected.
-5. Simulate a kernel panic using tools or commands (like `sysrq` trigger). Capture and analyze the output to understand the cause of the panic and how to recover from such situations.
-6. Create a custom kernel configuration for a specific use case, like a gaming system, server, or embedded device. Tailor features and modules for the chosen application, and explain your configuration choices.
-7. Write a script to automate the deployment of a newly compiled kernel, including copying it to the `/boot` directory, updating the boot loader configuration, and rebooting the system.
-8. Use the `git bisect` tool to identify a regression in the kernel. Document the process of finding the offending commit in the kernel source.
-9. Configure and compile a real-time Linux kernel. Test its real-time capabilities with appropriate benchmarks or tools, and discuss the implications and challenges of using a real-time kernel.
-10. Explore kernel security modules like SELinux or AppArmor. Set up a module, create custom security policies, and test their effectiveness in enhancing system security.
+<details>
+<summary>Answer</summary>
+
+The console shows "Kernel panic - not syncing: sysrq triggered crash" with a list of the functions that were active. The journal has nothing about it, because nobody could write to the disk any more. Servers use `kdump` for this: a second small kernel waits in memory, is started by the panic and saves the memory of the first. With `kernel.panic = 10` in `/etc/sysctl.d/` the computer starts again after ten seconds.
+</details>
+
+5. Sound worked with kernel 6.12 and is dead with 6.13. Suppose there are 14 000 changes between the two. How many kernels do you have to build at most to find the guilty one?
+
+<details>
+<summary>Answer</summary>
+
+Fourteen. You test the one in the middle, and depending on the result the change is in the first or the second half. Each test halves the number, and 2 to the power of 14 is 16384. `git bisect start v6.13 v6.12` does the bookkeeping: it checks out the middle, you build and try it, and say `git bisect good` or `git bisect bad`.
+</details>
+
+6. Your computer has two installed kernels, and `uname -r` shows the older one, although the update was last week. Name two possible reasons.
+
+<details>
+<summary>Answer</summary>
+
+Most often the computer has not been restarted since the update. On Debian and Ubuntu the file `/var/run/reboot-required` reminds you, if the package `unattended-upgrades` or `update-notifier-common` is installed. Otherwise the boot menu may be set to a fixed entry, for example `GRUB_DEFAULT` in `/etc/default/grub`, or the package that always points to the newest kernel (`linux-image-amd64`) is not installed.
+</details>

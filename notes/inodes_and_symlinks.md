@@ -1,182 +1,340 @@
-## File System Metadata and Links
+## Inodes and Links
 
-Inodes are critical as they store essential metadata about files, such as permissions and locations, allowing efficient file system management. Hard links are important because they let multiple file names point to the same inode, saving disk space by avoiding data duplication. Symlinks provide flexibility by creating references to files or directories, allowing for easier access and organization without duplicating the actual content. Together, these structures optimize storage, file access, and navigation in file systems.
+A server reports a full disk. You find a log file of 100 MB, delete it, and the disk is as full as before. On another server, `touch` complains about "No space left on device", and `df` shows that the disk is almost empty.
 
-### Inodes
+Both puzzles have the same root. What we call a file is really two things: a name, and the thing that has the name. The thing itself is called an *inode* (index node). It holds the owner, the permissions, the size, the times, and the information where the content is on the disk. It does not hold its name. Names are kept in directories, and a directory is little more than a list of names, each with the number of an inode.
 
-An inode (short for "index node") is a fundamental concept in many filesystems, serving as a data structure that describes a file or a directory. Each inode contains crucial metadata about a file, but not the file's actual data.
+![Three names in a directory lead to two inodes, and one of the inodes leads to the content](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/inodes_names.svg)
 
-```
-+---------------------+          +-----------------------+
-|      Directory      |          |      Inode            |
-| (Directory Entry)   |          | (Metadata & Pointers) |
-+---------------------+          +-----------------------+
-| Filename: "file.txt"|   ---->  | Inode Number: 1234    |
-| Inode Number: 1234  |          | Permissions: 0644     |
-+---------------------+          | Owner UID: 1000       |
-                                 | Size: 2048 bytes      |
-                                 | Timestamps: ...       |
-                                 | Pointers:             |
-                                 |  +---------+          |
-                                 |  | Block 1 |--+       |
-                                 |  +---------+  |       |
-                                 |               |       |
-                                 |  +---------+  |       |
-                                 |  | Block 2 |<-+       |
-                                 |  +---------+          |
-                                 +-----------------------+
-```
+This picture explains the rest of the note: why one file can have two names, why a deleted file can still fill the disk, and what a symbolic link does differently. We will build it step by step on a small ext4 disk of 256 MB.
 
-Main idea:
+### A name and a number
 
-- An inode stores metadata such as the file's owner, permissions, size, access time (`atime`), content modification time (`mtime`), and status change time (`ctime`). `ctime` is not creation time; birth/creation time is a separate field available only when the filesystem and tools support it.
-- Every file or directory has a unique inode number within a given filesystem. This number helps the system efficiently manage and locate the file's data.
-- Multiple filenames can point to the same inode (hard links).
-- Filesystems such as ext4 normally establish their inode capacity at creation time; others, such as XFS and Btrfs, allocate inode metadata dynamically. Use `df -i` where inode accounting is supported rather than assuming every filesystem has a fixed inode pool.
-- After the last hard link is removed, storage can be reclaimed once no open file descriptors or other active references remain. This explains why deleting an open log file may not immediately free disk space.
-- The **directory entry** contains the filename and the inode number.
-- The **inode** stores metadata and pointers to the data blocks.
-- The actual **data blocks** (Block 1, Block 2, etc.) contain the file's content.
-
-To view the inode number and other details of files in a directory, use the `ls -li` command. The first column in the output displays the inode number. 
-
-```
+```console
+$ echo "buy milk" > list.txt
 $ ls -li
-total 8
-684867 -rw-r--r-- 1 user user  41 Mar  1 12:34 file1
-684868 -rw-r--r-- 1 user user  41 Mar  1 12:34 file2
-684869 -rw-r--r-- 1 user user  41 Mar  1 12:34 file3
+total 1
+11 -rw-rw-r-- 1 ada ada 9 Dec 28 09:00 list.txt
+$ stat list.txt
+  File: list.txt
+  Size: 9               Blocks: 2          IO Block: 1024   regular file
+Device: 254,16  Inode: 11          Links: 1
+Access: (0664/-rw-rw-r--)  Uid: ( 1000/     ada)   Gid: ( 1000/     ada)
+Access: 2026-12-28 09:00:07.948000000 +0000
+Modify: 2026-12-28 09:00:07.948000000 +0000
+Change: 2026-12-28 09:00:07.948000000 +0000
+ Birth: 2026-12-28 09:00:07.948000000 +0000
 ```
 
-Here, the inode numbers for `file1`, `file2`, and `file3` are `684867`, `684868`, and `684869`.
+`ls -i` shows the number of the inode, here 11, and `stat` shows most of what is in it. Numbers are unique only within one filesystem. Another disk in the same computer has its own number 11.
 
-For more detailed inode information about a particular file, use the `stat` command:
+Now rename the file:
 
-```
-$ stat file1
-  File: file1
-  Size: 41        	Blocks: 8          IO Block: 4096   regular file
-Device: 806h/2054d	Inode: 684867      Links: 1
-Access: (0644/-rw-r--r--)  Uid: ( 1000/    adam)   Gid: ( 1000/    adam)
+```console
+$ mv list.txt shopping.txt
+$ ls -i
+11 shopping.txt
 ```
 
-An inode stores various types of metadata, but does not store the filename or the file's content. The breakdown of the inode metadata is as follows:
+The number is the same. Only the directory was changed, and no content was copied. That is why renaming a film of 10 GB takes no time. It is different if you move the film to another filesystem. There `mv` has to copy it into a new inode and delete the old one.
 
-```
-Inode Number: 1234
-+--------------------------------+
-| File Type and Permissions      |
-| User ID (Owner)                |
-| Group ID                       |
-| File Size                      |
-| Access Time                    |
-| Modification Time              |
-| Change Time                    |
-| Block Pointers:                |
-|  - Direct Blocks               |
-|  - Single Indirect Block       |
-|  - Double Indirect Block       |
-|  - Triple Indirect Block       |
-+--------------------------------+
+There are four times in an inode, and one of them is often misunderstood. *Access* is the last reading, *Modify* the last change of the content, and *Birth* the creation. *Change* is not the creation time, although its short name `ctime` invites that guess. It is the last change of the inode, for example of the permissions:
+
+```console
+$ sleep 2
+$ chmod 600 shopping.txt
+$ stat -c 'Modify: %y%nChange: %z' shopping.txt | cut -c1-27
+Modify: 2026-12-28 09:00:08
 ```
 
-- **Permissions** define the access rights for the file, such as read, write, and execute permissions for the owner, group, and others.
-- **Owner UID** identifies the user who owns the file.
-- **File size** is the total size of the file in bytes.
-- **Timestamps** include the access time, modification time, and change time for the file.
-- The inode does not store the actual content of the file but contains **pointers** that indicate the location of the file's data blocks on the disk. These pointers direct the system to the specific blocks where the file's data is stored.
+You can set the first two with `touch`, but not the change time. So if somebody has made a file look old, `ctime` gives it away. The access time is not exact either. To save writes, Linux by default updates it only if it is older than the last modification or older than a day (the mount option `relatime`).
 
-The block-pointer diagram is a simplified model of a traditional Unix inode. Filesystems may use extents or store small amounts of data inline; for example, a short symlink's target can be stored in its inode.
+### Hard links: a second name
 
-For metadata fields and inode identity, see the [Linux inode manual](https://man7.org/linux/man-pages/man7/inode.7.html).
+`ln` adds a name for an existing inode:
 
-### Hardlinks
-
-A hardlink creates an additional reference to the existing inode of a file. It's essentially another name for an existing file on the same filesystem.
-
-I. Use the `ln` command to create a hardlink:
-
-```
-ln existing_file hardlink_name
+```console
+$ ln shopping.txt today.txt
+$ ls -li
+total 2
+11 -rw------- 2 ada ada 9 Dec 28 09:00 shopping.txt
+11 -rw------- 2 ada ada 9 Dec 28 09:00 today.txt
+$ echo "buy bread" >> today.txt
+$ cat shopping.txt
+buy milk
+buy bread
 ```
 
-II. Deleting a hardlink leaves the original file untouched. However, if you delete the source file, all its hardlinks will still point to its content, as they all reference the same inode.
+Both lines show inode 11, and the number after the permissions has gone from 1 to 2. It counts the names. We wrote to one name and read the result under the other, because there is only one file. This is called a *hard link*, but neither name is the original and neither is the link. They are equals. Remove the older one and nothing is lost:
 
-```
-+----------------------+      +-----------------------+
-|  Directory Entry 1   |      |  Directory Entry 2    |
-| Filename: "file1.txt"|      | Filename: "file2.txt" |
-| Inode Number: 1234   |      | Inode Number: 1234    |
-+----------------------+      +-----------------------+
-                \                 /
-                 \               /
-                  \             /
-                   \           /
-                 +-------------------+
-                 |      Inode 1234   |
-                 | (File Metadata)   |
-                 +-------------------+
+```console
+$ rm shopping.txt
+$ ls -li
+total 1
+11 -rw------- 1 ada ada 19 Dec 28 09:00 today.txt
 ```
 
-- Both "file1.txt" and "file2.txt" point to the same inode (1234).
-- They are indistinguishable at the file content level.
-- Deleting one link leaves the other names usable. Reclaiming the inode also requires the open references described above to be released.
+This is also why the system call for deleting is named *unlink*. `rm` removes a name.
 
-### Symlinks (Symbolic Links)
+There is a trap. Many programs do not write into the old file when they save. They write a new file and give it the old name, so that a crash in the middle cannot leave half a file. `sed -i` does this, and so do several editors:
 
-Symlinks are special pointers that reference the path to another file or directory.
-
-I. Unlike hardlinks, symlinks can point to objects across different filesystems or even non-existent targets.
-
-II. Use the `ln -s` command to create a symlink:
-
-```
-ln -s existing_file symlink_name
-```
-
-III. To resolve a symlink to a canonical absolute path, use `readlink -f`:
-
-```
-readlink -f symlink_name
+```console
+$ ln today.txt keep.txt
+$ sed -i 's/milk/oat milk/' today.txt
+$ ls -li
+total 2
+11 -rw------- 1 ada ada 19 Dec 28 09:00 keep.txt
+13 -rw------- 1 ada ada 23 Dec 28 09:00 today.txt
+$ cat keep.txt
+buy milk
+buy bread
 ```
 
-Use `readlink symlink_name` to see the stored target text, including a relative path. Relative targets are resolved from the symlink's containing directory, not from your current directory. GNU `readlink -f` resolves intermediate links and requires all but the final component to exist; `readlink -e` requires the entire resolved path to exist.
+`today.txt` is now a different inode, and `keep.txt` still has the old list. The two names have come apart without a warning. So hard links are not a way to keep two configuration files equal. They are good for files that are never changed in place. Backup programs such as `rsync --link-dest` use them: every daily backup looks complete, but a file that has not changed is the same inode in all of them and needs its space once.
 
-IV. Deleting the symlink doesn't affect the target, but if the target file or directory is removed, the symlink becomes a "dangling link", pointing to a non-existent location.
+Two things are not possible. An inode number means nothing on another disk, so a hard link cannot leave its filesystem. And directories cannot be linked:
 
-```
-+-----------------------+         +-----------------------+
-|    Symlink File       |  ---->  |    Target File        |
-| Filename: "link.txt"  |         | Filename: "file.txt"  |
-| Inode Number: 5678    |         | Inode Number: 1234    |
-+-----------------------+         +-----------------------+
-| Inode 5678 contains:  |         | Inode 1234 (Metadata) |
-| Path to "file.txt"    |         +-----------------------+
-+-----------------------+
+```console
+$ ln today.txt ~/today.txt
+ln: failed to create hard link '/home/ada/today.txt' => 'today.txt': Invalid cross-device link
+$ mkdir plans
+$ ln plans plans2
+ln: plans: hard link not allowed for directory
 ```
 
-- The symlink "link.txt" has its own inode (5678) and contains the path to "file.txt".
-- Accessing "link.txt" redirects to "file.txt".
-- If "file.txt" is deleted, "link.txt" becomes a broken link.
+If a directory could be put inside itself, programs that walk through the tree would run in circles, and counting names would no longer tell when a directory may be freed. The only extra names of a directory are the ones the system makes: `.` in itself and `..` in each of its subdirectories. On ext4 you can count them:
 
-### Key Differences Between Hardlinks and Symlinks
+```console
+$ mkdir plans/{a,b,c}
+$ stat -c '%h names: %n' plans
+5 names: plans
+```
 
-| Feature                                        | Hardlink                | Symlink                              |
-| ---------------------------------------------- | ----------------------- | ------------------------------------ |
-| Points across different filesystems            | No                      | Yes                                  |
-| Target metadata observed when opening the link | Shared inode metadata | Target metadata after following the path; the symlink itself has separate metadata |
-| Points to non-existent files                   | No                      | Yes (Can create "dangling links")    |
-| Reference                                      | Inode of the target     | Path to the target                   |
+Its name in the parent, its own `.`, and three times `..` make five. (Btrfs does not count this way and always shows 1.)
 
-### Challenges
+### When is a file really gone?
 
-1. Create a text file named `myfile.txt` in a directory. In another directory, create a hard link to `myfile.txt` called `myhardlink`. Delete `myhardlink` and observe what happens to the original `myfile.txt`. Reflect on whether `myfile.txt` is still accessible and why hard links work this way.
-2. Create a text file named `inodefile.txt`. Then, in the same directory, create a symlink to `inodefile.txt` named `symlink_to_inodefile`. Use `ls -li` to display the inode numbers for both files and compare them. Discuss why the inode numbers are different and how symlinks are managed differently from hard links.
-3. Navigate to the `/lib` folder and use the `ls -l` command to list all files, identifying which ones are symlinks. Distinguish between hard links and symlinks, using link count and symbolic link indicators. Explain how you identified each type and what they reveal about the library files.
-4. Create a text file named `original.txt` and a symlink to it named `dangling_symlink`. Delete `original.txt` and try to access `dangling_symlink`. Discuss what happens and why the symlink is now considered "dangling."
-5. Research whether it’s possible for a filesystem to run out of inodes even if there is still disk space available. Explain the circumstances in which this could happen and why inode availability is essential for file storage.
-6. Try creating a hard link to a directory. Document what happens and explain why most filesystems do not allow hard links to directories, considering potential risks or technical limitations.
-7. Create a text file named `multi.txt` and make three hard links to it in different locations. Modify the contents of `multi.txt` and check the content of all three hard links. Describe your observations and explain how hard links reflect changes to the original file.
-8. Use the `ls` command with a flag that shows the file type for each item in the `/etc` directory. Identify the flag to use and describe the indicators for different types of items (regular files, directories, symlinks, etc.).
-9. Create two text files, `fileA.txt` and `fileB.txt`. Then create a symlink named `mylink` that points to `fileA.txt`. Replace `mylink` so it points to `fileB.txt`, and explain the process you used. A symlink target cannot be edited in place: `ln -sfn fileB.txt mylink` replaces the link. For an atomic replacement, create a temporary symlink in the same directory and rename it over `mylink`.
-10. Research the typical space consumption of an inode on a filesystem. Explain how inode size can vary based on the filesystem and why inode space consumption is an important factor in filesystem design.
+An inode and its content are freed when two things are true: no name leads to it, and no program has it open. This solves the first puzzle. We create a log file, and our shell opens it, as a running service would:
+
+```console
+$ dd if=/dev/zero of=big.log bs=1M count=100 status=none
+$ exec 3< big.log
+$ rm big.log
+$ ls big.log
+ls: cannot access 'big.log': No such file or directory
+$ df -h .
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb        246M  101M  129M  44% /srv/small
+```
+
+The name is gone and the 100 MB are still in use. `lsof +L1` lists open files with fewer than one name:
+
+```console
+$ lsof -a +L1 /srv/small
+COMMAND PID USER FD   TYPE DEVICE  SIZE/OFF NLINK NODE NAME
+bash    697  ada 3r   REG 254,16 104857600     0   14 /srv/small/big.log (deleted)
+$ exec 3<&-
+$ df -h .
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb        246M   72K  229M   1% /srv/small
+```
+
+As soon as the program closed the file, the space was free. Here is the life of such a file, measured on a disk of 1 GB:
+
+![The used space stays at 100 MB while there is a name or an open file, and drops to zero when both are gone](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/inodes_freed.svg)
+
+On a real server, restart the service that `lsof` shows, or tell it to open its log again. If you cannot do that, empty the file instead of deleting it. `truncate -s 0 big.log` frees the space at once, because the inode stays and only its content goes. Tools that rotate logs have to deal with exactly this, see [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md).
+
+The same rule has a pleasant side. You can upgrade a program while it runs. The package manager puts a new inode under the old name, and the running program keeps the old one until it ends.
+
+### Running out of inodes
+
+An ext4 filesystem gets a fixed number of inodes when it is created. Ours has 2048. Let us use them up with empty files:
+
+```console
+$ mkdir many
+$ touch many/{1..2032}
+touch: cannot touch 'many/2031': No space left on device
+touch: cannot touch 'many/2032': No space left on device
+$ df -h .
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb        246M  108K  229M   1% /srv/small
+$ df -i .
+Filesystem     Inodes IUsed IFree IUse% Mounted on
+/dev/vdb         2048  2048     0  100% /srv/small
+```
+
+This is the second puzzle. The disk has plenty of room and still cannot take another file. `df -i` counts inodes instead of bytes. To find out where they went, count the entries of each directory:
+
+```console
+$ find . -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head -2
+   2030 ./many
+      5 .
+$ rm -r many
+```
+
+The usual suspects are caches, mail queues and session files that nobody deletes.
+
+By default ext4 makes one inode for every 16 kB of space (on disks below 512 MB, one for every 4 kB). If your files are smaller on average, inodes are the first to run out. We filled a disk of 1 GB with files of different sizes until it refused:
+
+![Number of files that fit on a disk of 1 GB against the size of the files, with a kink at 16 kB](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/inodes_limits.svg)
+
+For millions of small files you can ask for more, for example with `mkfs.ext4 -i 4096`. This cannot be changed later, except that a growing filesystem gets more inodes in proportion. Each inode takes 256 bytes by default, so with `-i 4096` the inodes alone need a sixteenth of the disk. XFS and Btrfs create inodes when they need them, and there the problem hardly ever appears.
+
+### Symbolic links: a name for a name
+
+A *symbolic link* (symlink) is a small file of its own, with its own inode. It contains a path. When you open it, the system reads the path and goes there instead.
+
+```console
+$ ln -s today.txt latest
+$ ls -li latest today.txt
+14 lrwxrwxrwx 1 ada ada  9 Dec 28 09:00 latest -> today.txt
+13 -rw------- 1 ada ada 23 Dec 28 09:00 today.txt
+$ cat latest
+buy oat milk
+buy bread
+```
+
+The size of `latest` is 9 bytes, the length of `today.txt`. Such a short path fits into the inode itself and needs no block on the disk. The permissions `rwxrwxrwx` mean nothing, because those of the target count.
+
+Because it only contains text, a symlink can point to directories, to other disks, and to things that do not exist. This last freedom is the price. Rename the target, and the link does not notice:
+
+```console
+$ mv today.txt tuesday.txt
+$ cat latest
+cat: latest: No such file or directory
+$ find . -xtype l
+./latest
+```
+
+`find -xtype l` lists such *dangling* links. Reading through one fails, but look at what writing does:
+
+```console
+$ echo "call Ben" > latest
+$ ls
+keep.txt
+latest
+plans
+today.txt
+tuesday.txt
+```
+
+The system followed the path and created a new `today.txt`.
+
+The most common mistake with symlinks concerns relative paths. A relative path starts from the directory *of the link*, not from where you are when you create it:
+
+```console
+$ ln -s today.txt plans/latest
+$ cat plans/latest
+cat: plans/latest: No such file or directory
+$ ln -sf ../today.txt plans/latest
+$ cat plans/latest
+call Ben
+```
+
+`ln -sr` does the calculation for you. An absolute path avoids it too, but breaks when the whole tree is moved, or when you look at it from outside, for example at a mounted backup.
+
+To see where a link leads, use `readlink`. Alone it prints the text of the link, and with `-f` it follows everything to the end:
+
+```console
+$ readlink plans/latest
+../today.txt
+$ readlink -f plans/latest
+/srv/small/today.txt
+```
+
+### Changing a link
+
+A typical use is a link that selects one of several versions. `/usr/bin/python3` is often one, and many web applications are deployed this way: every release has its own directory, and `current` points to the active one.
+
+```console
+$ mkdir v1 v2
+$ ln -s v1 current
+$ ln -sf v2 current
+$ readlink current
+v1
+$ ls v1
+v2
+```
+
+The link still points to `v1`, and there is a strange new link *in* `v1`. `ln` followed `current`, found a directory, and put the new link into it, as `cp` would. The option `-n` tells it to treat the link as a file:
+
+```console
+$ rm v1/v2
+$ ln -sfn v2 current
+$ readlink current
+v2
+```
+
+Is there a moment without a link, in which a visitor of the web site would get an error? We can watch the system calls:
+
+```console
+$ strace -e trace=symlinkat,renameat,unlinkat ln -sfn v1 current
+symlinkat("v1", AT_FDCWD, "current")    = -1 EEXIST (File exists)
+symlinkat("v1", AT_FDCWD, "CuBCMNZQ")   = 0
+renameat(AT_FDCWD, "CuBCMNZQ", AT_FDCWD, "current") = 0
++++ exited with 0 +++
+```
+
+GNU `ln` first tries the simple way, which fails because the name is taken. It then creates the new link under a random name and renames it. A rename replaces the old name in a single step, so there is no gap. Older versions and BusyBox delete the old link first. There you can do the same by hand: `ln -s v1 new`, then `mv -T new current`.
+
+### Which one to use?
+
+| | Hard link | Symbolic link |
+| --- | --- | --- |
+| is | another name for the same inode | a small file that contains a path |
+| the other name is removed | the content stays | the link dangles |
+| the target is replaced by a new file | keeps the old content | shows the new content |
+| to a directory or another filesystem | no | yes |
+| recognised by | equal numbers in `ls -i` | the `l` and the arrow in `ls -l` |
+
+Take a symbolic link unless you have a reason not to. Everybody can see it and see where it leads. Take a hard link if the content must survive the removal of any one name, and if nothing edits it in place.
+
+Copying needs some care with both. `cp` follows symlinks when it copies single files and copies the content. `cp -a` keeps the links as they are, hard links included. `tar` keeps both kinds too, but `rsync -a` keeps hard links only if you add `-H`.
+
+### Exercises
+
+**1.** `du -sh a` and `du -sh b` both say 100 MB, but `du -sh a b` says 100 MB for `a` and nearly nothing for `b`. What do you conclude, and how do you check it?
+
+<details>
+<summary>Answer</summary>
+
+The two directories contain hard links to the same files. `du` counts each inode once per run and attributes it to the first place where it meets it. `ls -li a b` shows equal inode numbers, and `find a -samefile b/film.mp4` finds the other names of a single file.
+
+</details>
+
+**2.** You want to delete a file whose name is so garbled that you cannot type it. How can the inode help?
+
+<details>
+<summary>Answer</summary>
+
+`ls -i` shows its number, say 4711. Then `find . -maxdepth 1 -inum 4711 -delete` removes it without the name. Run it without `-delete` first and look at what it finds.
+
+</details>
+
+**3.** What happens with `ln -s b a; ln -s a b; cat a`?
+
+<details>
+<summary>Answer</summary>
+
+`cat` reports "Too many levels of symbolic links". The kernel follows at most 40 links in one path and then gives up. So symlinks to directories may form circles without harm, which is the reason they are allowed and hard links to directories are not. A program that walks the tree must still be careful. `find` does not follow symlinks unless you ask it to with `-L`.
+
+</details>
+
+**4.** A service writes to `app.log`. You run `mv app.log app.log.1` and create an empty `app.log`. Which file does the service write to now?
+
+<details>
+<summary>Answer</summary>
+
+`app.log.1`. The service has the inode open and does not look at names again. It goes on writing there until it closes the file and opens `app.log` anew. This is why log rotation ends with a signal to the service.
+
+</details>
+
+**5.** Ada may write to a directory, but a file in it belongs to root and has the permissions `-rw-------`. Can she delete the file? Can she read it?
+
+<details>
+<summary>Answer</summary>
+
+She can delete it, because that only changes the directory. She cannot read it, because this depends on the inode. In a shared directory such as `/tmp` this would be a problem, so it has the sticky bit, which lets only the owner of a file remove its name. See [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md).
+
+</details>

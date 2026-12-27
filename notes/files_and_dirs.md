@@ -1,380 +1,369 @@
-## Understanding Files and Directories
+## Files and Directories
 
-One of the fundamental skills is to navigate and manage files and directories effectively. Here, we focus on the crucial concepts that will facilitate your work within the file system.
+You are back from a trip and copy the card of your camera to your computer. Now the pictures have to be sorted into a directory for each city, two bad ones have to go, and the whole thing needs a copy on another disk. In a window full of icons this is an evening of dragging. In the shell it is about ten lines, if you know how files are named and what the shell does with the names before a program sees them.
 
-### Types of File Paths
+Those two things are the centre of this note. The commands themselves (`ls`, `cp`, `mv`, `rm`) are easy. Most accidents happen with names and patterns, and we will have a few on purpose.
 
-The two main types of paths are **Absolute Path** and **Relative Path**. 
+### One tree, two ways to name a file
 
-#### Absolute Path
+There are no drive letters in Linux. Everything hangs in a single tree that starts at the *root directory*, written `/`. A second disk or a USB stick appears as a directory somewhere in this tree (see [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md)). Your own files are in your *home directory*, for the user ada `/home/ada`.
 
-An **absolute path** specifies the complete location of a file or directory from the root directory, indicated by a forward slash (`/`). It provides the full pathway from the root to the target file or directory, making it independent of the current working directory. As a result, absolute paths remain consistent regardless of the user's current position within the file system.
+The shell is always *in* one directory, the current one. `pwd` prints it, `cd` changes it, and `ls` shows what is there:
 
-Example of Absolute Path:
+```console
+$ pwd
+/home/ada
+$ ls
+card
+trips
+$ tree trips
+trips
+└── 2026
+    ├── lisbon
+    │   └── notes.txt
+    └── route.csv
 
-```bash
-/home/user/notes/file_name.txt
+3 directories, 2 files
+$ cd trips/2026/lisbon
+$ pwd
+/home/ada/trips/2026/lisbon
 ```
 
-This path directs to the file `file_name.txt` located in the `notes` directory, which is under the `user` directory within the `home` directory, starting from the root of the file system (`/`).
+From here, the file `route.csv` can be named in two ways:
 
-#### Relative Path
+![The directory tree with two ways to route.csv: from the root down, or from the current directory one step up](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/files_paths.svg)
 
-A **relative path** describes the location of a file or directory based on the current working directory. Unlike absolute paths, relative paths do not start from the root. Instead, they specify the path from the user's current location in the file system.
-
-Example of Relative Path:
-
-```bash
-notes/file_name.txt
+```console
+$ head -n 2 /home/ada/trips/2026/route.csv
+day,place,km
+1,stop1,14
+$ head -n 2 ../route.csv
+day,place,km
+1,stop1,14
+$ cd -
+/home/ada
 ```
 
-This path points to the file `file_name.txt` located in the `notes` directory under the current working directory.
+A path that starts with `/` is *absolute*. It means the same wherever you are. Any other path is *relative* and starts from the current directory. `..` is the directory above, `.` is the current directory itself, and `~` at the beginning stands for your home directory. (The shell replaces `~` by the absolute path.) `cd` without anything takes you home, and `cd -` takes you back to where you were before.
 
-Key Differences:
+At the keyboard, relative paths are shorter. In a script, a cron job or a configuration file write absolute ones, because there you do not know what the current directory will be.
 
-- Absolute paths provide a consistent and unchanging route to a file or directory, useful for scripts or commands that need to run regardless of the current directory. In contrast, relative paths offer flexibility and brevity, which can be advantageous when navigating within a specific directory hierarchy.
-- While absolute paths reduce the risk of errors due to their clarity and specificity, relative paths require careful handling as they depend on the user's current location within the file system. Therefore, absolute paths are often preferred for their reliability, whereas relative paths are convenient for quick access within a known directory structure.
+### What is in a directory
 
-### Navigation and File Manipulation 
-
-Linux provides several commands to navigate through the file system and manipulate files and directories. Here are a few fundamental commands:
-
-Before modifying files, it helps to confirm where you are, move into the correct directory, and inspect its contents. A common workflow is `pwd` to verify your location, `cd` to move elsewhere, and `ls` to confirm that the expected files are present before you start copying, editing, or deleting anything.
-
-#### Print Working Directory (`pwd`)
-
-The `pwd` command displays the absolute path of the current directory.
-
-```bash
-pwd
+```console
+$ ls -l card
+total 28576
+-rw-rw-r-- 1 ada ada 1873535 Dec 18 11:21 IMG_0101.jpg
+-rw-rw-r-- 1 ada ada 2047048 Dec 18 12:22 IMG_0102.jpg
+-rw-rw-r-- 1 ada ada 2220561 Dec 19 13:23 IMG_0103.jpg
+-rw-rw-r-- 1 ada ada 2394074 Dec 19 14:24 IMG_0104.jpg
+-rw-rw-r-- 1 ada ada 2567587 Dec 19 15:25 IMG_0105.jpg
+-rw-rw-r-- 1 ada ada 2741100 Dec 20 16:26 IMG_0106.jpg
+-rw-rw-r-- 1 ada ada 2914613 Dec 20 17:27 IMG_0107.jpg
+-rw-rw-r-- 1 ada ada 3088126 Dec 20 18:28 IMG_0108.jpg
+-rw-rw-r-- 1 ada ada 9400000 Dec 21 20:05 MOV_0109.mp4
 ```
 
-#### Change Directory (cd)
+From left to right: the type and the permissions, the number of names, the owner, the group, the size in bytes, the time of the last change of the content, and the name. The first letter is the type, `-` for a file, `d` for a directory and `l` for a symbolic link. [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md) explains the nine letters after it, and [Inodes and Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md) explains why a file can have more than one name.
 
-The cd command allows you to change your current working directory.
+Something is missing in this list:
 
-To move to a different directory, specify its path:
-
-```bash
-cd /path/to/directory
+```console
+$ ls -A card
+.nomedia
+IMG_0101.jpg
+IMG_0102.jpg
+IMG_0103.jpg
+IMG_0104.jpg
+IMG_0105.jpg
+IMG_0106.jpg
+IMG_0107.jpg
+IMG_0108.jpg
+MOV_0109.mp4
 ```
 
-To navigate to your home directory, use:
+A name that starts with a dot is *hidden*. This is only an agreement. `ls` does not show such names unless you ask with `-a` or `-A` (`-a` also lists `.` and `..`), and there is no protection in it. Programs keep their settings in hidden files so that your home directory stays readable.
 
-```bash
-cd ~
+A few more letters are worth knowing. `-h` prints sizes as `1.8M`, `-t` sorts by time and `-S` by size, and `-r` reverses the order. `ls -ltr` puts the newest file at the bottom, next to your prompt.
+
+The ending of a name, such as `.jpg`, is only an agreement as well. To find out what a file really is, look at its content with `file`:
+
+```console
+$ file card/IMG_0101.jpg trips/2026/route.csv
+card/IMG_0101.jpg:    JPEG image data, JFIF standard 1.01, resolution (DPI), density 72x72, segment length 16
+trips/2026/route.csv: CSV ASCII text
 ```
 
-#### List Directory Contents (ls)
+### Making, copying, moving
 
-The ls command lists the contents of a directory.
+`mkdir` makes a directory. With `-p` it also makes the ones above it, and does not complain if they exist already:
 
-To view the directory's contents, use:
-
-```bash
-ls
+```console
+$ mkdir trips/2027/spring
+mkdir: cannot create directory ‘trips/2027/spring’: No such file or directory
+$ mkdir -p trips/2027/spring
 ```
 
-For a more detailed listing, including hidden files and additional information (file permissions, the number of links, the owner, the size, and the last modification date), use:
+`touch` creates an empty file, or, if the file exists, sets its time to now. `cp` copies and `mv` moves. In both, the last word is the target. If the target is a directory, the files go into it. Otherwise it is the new name:
 
-```bash
-ls -al
+```console
+$ cp card/IMG_0101.jpg trips/2026/lisbon
+$ mv trips/2026/lisbon/IMG_0101.jpg trips/2026/lisbon/tram.jpg
+$ ls -l trips/2026/lisbon
+total 1836
+-rw-rw-r-- 1 ada ada      27 Dec 19 22:10 notes.txt
+-rw-rw-r-- 1 ada ada 1873535 Dec 28 09:00 tram.jpg
 ```
 
-To display specific file groups using wildcards, for example, to list all .txt files in the /home/mydirectory directory, use:
+So renaming is the same as moving. Look at the time of `tram.jpg`. A copy is a new file and gets the time of the copying, although the picture was taken on 18 December. `cp -p` keeps the time and the permissions.
 
-```bash
-ls /home/mydirectory/*.txt
+For a directory with its content, `cp` wants the option `-r` (recursive), or better `-a` (archive), which also keeps times, permissions and symbolic links:
+
+```console
+$ cp trips/2026/lisbon lisbon-copy
+cp: -r not specified; omitting directory 'trips/2026/lisbon'
+$ cp -a trips/2026/lisbon lisbon-copy
+$ ls lisbon-copy
+notes.txt
+tram.jpg
 ```
 
-### Managing Files and Directories
+Now run the same command again:
 
-Working with files and directories is a key aspect of Linux. Various commands facilitate the creation, manipulation, and inspection of these resources. 
-
-#### Creating Files and Directories
-
-In Linux, you can use the `touch` command to create an empty file. For example, to create a new file named `sample.txt`, you would type:
-
-```bash
-touch sample.txt
+```console
+$ cp -a trips/2026/lisbon lisbon-copy
+$ ls lisbon-copy
+lisbon
+notes.txt
+tram.jpg
 ```
 
-Creating a new directory involves the mkdir command. To create a directory called example_dir, you would run:
+This time `lisbon-copy` existed, so the directory was copied *into* it. It is the same rule as before, but it surprises almost everybody once, usually in a backup script.
 
-```bash
-mkdir example_dir
+There is a worse surprise. `cp` and `mv` overwrite an existing target without a word:
+
+```console
+$ echo "buy batteries" > todo.txt
+$ echo "call Ben" > today.txt
+$ mv today.txt todo.txt
+$ cat todo.txt
+call Ben
 ```
 
-#### Copying Files and Directories
+The batteries are gone. The option `-i` asks before it overwrites, and `-n` never overwrites. `cp -u` copies only if the source is newer than the target. Many people put `alias cp='cp -i'` and `alias mv='mv -i'` into their `~/.bashrc`, and RHEL does it for root.
 
-The cp command is employed to copy files and directories from one location to another. For instance, to copy a file named file.txt to a directory named directory, you would use:
+### Deleting
 
-```bash
-cp file.txt directory/
+```console
+$ rm todo.txt
+$ rm lisbon-copy
+rm: cannot remove 'lisbon-copy': Is a directory
+$ rmdir lisbon-copy
+rmdir: failed to remove 'lisbon-copy': Directory not empty
+$ rm -r lisbon-copy
 ```
 
-If you need to copy a directory and its contents, the -r (recursive) option is crucial:
+`rm` deletes files, `rmdir` deletes empty directories, and `rm -r` deletes a directory with everything in it. There is no trash. What `rm` has removed can come back only from a backup.
 
-```bash
-cp -r source_dir destination_dir
+`-i` asks for every file. `-I` asks only once, before it deletes more than three files or a whole directory. `-f` does the opposite: it asks nothing and does not mention files that do not exist. You need it less often than you see it. If `rm -r` asks you something, there is usually a reason.
+
+Most disasters with `rm` come from a line that says something else than it was meant to say. Compare `rm -r trips/old*` and `rm -r trips/old *`. The space makes the second line delete `trips/old` and everything in the current directory. In a script, `rm -r "$DIR"/*` with an empty variable starts at the root of the system. `rm` refuses the plain `rm -r /`, but not this. The best protection is a habit: run the line with `ls` first, look at the list, and then replace `ls` by `rm`.
+
+### One pattern for many files
+
+Such a check works because of a fact that is easy to overlook. `rm` does not know what `*` means. The shell replaces the pattern by the matching names, and the program receives only the names:
+
+![Four command lines and the words that the program receives after the shell has replaced patterns and lists](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/files_words.svg)
+
+You can see it with `echo`, which prints the words that it was given:
+
+```console
+$ echo card/IMG_010[1-3].jpg
+card/IMG_0101.jpg card/IMG_0102.jpg card/IMG_0103.jpg
+$ echo card/*.png
+card/*.png
+$ ls card/*.png
+ls: cannot access 'card/*.png': No such file or directory
 ```
 
-There are several options that can modify the behavior of cp:
+These patterns are called *globs*. `*` stands for any number of characters, also none, `?` for exactly one, `[12]` for one of the characters in the brackets, and `[!12]` for one that is not. None of them matches a `/` or the dot at the start of a hidden name. If nothing matches, the shell hands over the pattern as it is, and then `ls` complains that there is no file called `*.png`.
 
-- The `-a` option, also known as the archive option, preserves file attributes and symbolic links within the copied directories.
-- The `-v` option, known as the verbose option, provides detailed output of the operation.
+A list in braces looks similar but is something else. The shell writes out the words, whether such files exist or not. This is what you want when you create things:
 
-#### Moving and Renaming Files and Directories
-
-The mv command helps with moving or renaming files and directories. To rename a file from oldname.txt to newname.txt, you would execute:
-
-```bash
-mv oldname.txt newname.txt
-```
-
-The same mv command helps you move a file from one directory to another. For instance, to move file.txt from the current directory to another directory called dir1, you would use:
-
-```bash
-mv file.txt dir1/
-```
-
-#### Removing Files and Directories
-
-Files and directories can be removed with the rm command. To remove a file named file.txt, you would type:
-
-```bash
-rm file.txt
-```
-
-To remove an entire directory and its contents, you need to include the -r (recursive) option:
-
-```bash
-rm -r directory_name
-```
-
-Warning: The rm command is powerful and potentially destructive, especially when used with the -r (recursive) and -f (force) options. Use it with caution.
-
-#### Synchronizing Files and Directories with `rsync`
-
-The `rsync` utility efficiently copies and synchronizes files between local paths or between a local and remote host. Unlike `cp`, it only transfers the differences between the source and destination, making it ideal for backups and large-scale file transfers.
-
-Basic syntax:
-
-```bash
-rsync [options] source destination
-```
-
-To synchronize a local directory to another local path:
-
-```bash
-rsync -av /home/user/documents/ /mnt/backup/documents/
-```
-
-- The `-a` (archive) flag preserves permissions, timestamps, symbolic links, and recursion.
-- The `-v` (verbose) flag prints each file as it is transferred.
-- A trailing `/` on the source copies the directory contents without creating an extra nested folder.
-
-To synchronize files to a remote host over SSH:
-
-```bash
-rsync -avz /home/user/documents/ user@remote:/backup/documents/
-```
-
-- The `-z` flag compresses data during transfer, reducing bandwidth usage.
-
-To perform a dry run and preview what would be transferred without making changes:
-
-```bash
-rsync -avz --dry-run /home/user/documents/ /mnt/backup/documents/
-```
-
-To delete files in the destination that no longer exist in the source (mirroring):
-
-```bash
-rsync -av --delete /home/user/documents/ /mnt/backup/documents/
-```
-
-To exclude certain files or directories from the transfer:
-
-```bash
-rsync -av --exclude='*.log' --exclude='.cache' /home/user/ /mnt/backup/user/
-```
-
-Common `rsync` options:
-
-| Option | Description |
-|---|---|
-| `-a` | Archive mode; preserves permissions, timestamps, symlinks, and recurses into directories. |
-| `-v` | Verbose output; lists each file transferred. |
-| `-z` | Compress data during transfer. |
-| `-P` | Show progress per file and keep partially transferred files. |
-| `--delete` | Remove files from the destination that no longer exist in the source. |
-| `--dry-run` | Simulate the transfer without making changes. |
-| `--exclude` | Skip files matching the given pattern. |
-
-### Viewing and Inspecting File Contents
-
-There are various ways to view and inspect the contents of files in Unix-like operating systems. We can use the `cat`, `more`, `less`, `head`, and `tail` commands to achieve this. 
-
-#### Displaying File Content with `cat`
-
-The `cat` (concatenate) command is a standard tool used to display the entire contents of a file. It writes the contents of a file to standard output (the terminal). For instance, to display the content of a file named `file.txt`, use the following command:
-
-```bash
-cat file.txt
-```
-
-However, keep in mind that cat is not ideal for large files because it dumps all content to the terminal at once.
-
-#### Paginating File Content with more and less
-
-For more manageable file viewing, particularly for larger files, the more and less commands are useful. They display content page by page, making it easier to digest.
-
-The more command shows the content of a file, pausing after each screenful:
-
-```bash
-more file.txt
-```
-
-On the other hand, the less command, which is a more advanced and flexible version of more, allows both forward and backward navigation through the file:
-
-```bash
-less file.txt
-```
-
-While viewing files with more or less, you can use these commands:
-
-- The `Enter` command moves forward by one line.
-- The `Space` command moves forward by one page.
-- The `b` command moves one page backward. util-linux `more` supports it only for files, not for piped input; `less` supports it everywhere.
-- The `q` command quits the pager, usable in both "more" and "less" pagers.
-- The `/pattern` command searches forward for the next occurrence of "pattern" in both pagers; `less` also searches backward with `?pattern` and highlights matches.
-
-#### Viewing File Parts with head and tail
-
-The head and tail commands are designed to output the beginning and the end of files, respectively.
-
-The head command outputs the first part of files. It writes the first ten lines of each file to standard output. If more than one file is specified, it precedes each set of output with a header identifying the file. For instance, to display the first ten lines of file.txt, use:
-
-```bash
-head file.txt
-```
-
-Conversely, the tail command outputs the last part of files. It writes the last ten lines of each file to standard output. If more than one file is specified, it precedes each set of output with a header identifying the file. For instance, to display the last ten lines of file.txt, use:
-
-```bash
-tail file.txt
-```
-
-The number of lines can be adjusted using the -n option followed by the desired number of lines. For example, to view the last 20 lines of file.txt, you would use:
-
-```bash
-tail -n 20 file.txt
-```
-
-### File Name Expansion Techniques
-
-Brace expansion and globs are powerful tools in Linux for dealing with filenames that conform to certain patterns or templates. They are conceptually different and serve different purposes, but both can be used to save time and effort when working with files.
-
-#### Brace Expansion
-
-Brace expansion is a powerful feature in Unix-like shells that allows you to generate a series of strings from a pattern. This feature can be particularly useful for creating sequences of commands or filenames efficiently. Brace expansion uses a list of comma-separated values enclosed in curly braces `{}`, which can be prefixed or suffixed with additional text.
-
-##### Basic Example
-
-The following command demonstrates a simple use of brace expansion:
-
-```bash
-echo a{b,c}d
-```
-
-This command will produce the output:
-
-```
-abd acd
-```
-
-Here's how it works:
-
-- The expression `{b,c}` is expanded into `b` and `c`.
-- The resulting strings are then combined with the prefix `a` and the suffix `d`, producing `abd` and `acd`.
-
-##### Generating Multiple Strings
-
-Brace expansion can be used to generate multiple strings from a single pattern, which can be particularly useful for batch operations. For example, to create a series of files with a common base name but varying in both number and a secondary identifier, you can use:
-
-```bash
-touch file{1..4}{a..f}
-```
-
-This command will create 24 files, named from `file1a` through `file4f`. The `{1..4}` range generates numbers 1 through 4, while `{a..f}` generates letters from `a` to `f`. The `touch` command then creates a file for each combination.
-
-##### Advanced Usage
-
-Brace expansion can also handle nested patterns, allowing for complex combinations. For instance:
-
-```bash
-echo {A,B{1..3},C}
-```
-
-This command will expand to:
-
-```
+```console
+$ echo {A,B{1..3},C}
 A B1 B2 B3 C
+$ mkdir -p trips/2026/{porto,faro}
+$ mv card/IMG_010[1-3].jpg trips/2026/lisbon
+$ mv card/IMG_010[45].jpg trips/2026/porto
+$ mv card/IMG_*.jpg trips/2026/faro
+$ tree trips/2026
+trips/2026
+├── faro
+│   ├── IMG_0106.jpg
+│   ├── IMG_0107.jpg
+│   └── IMG_0108.jpg
+├── lisbon
+│   ├── IMG_0101.jpg
+│   ├── IMG_0102.jpg
+│   ├── IMG_0103.jpg
+│   ├── notes.txt
+│   └── tram.jpg
+├── porto
+│   ├── IMG_0104.jpg
+│   └── IMG_0105.jpg
+└── route.csv
+
+4 directories, 11 files
 ```
 
-Here, the inner brace `{1..3}` is expanded first, resulting in `B1`, `B2`, and `B3`. The final list includes the strings `A`, `B1`, `B2`, `B3`, and `C`.
+With `{01..12}` you get numbers with leading zeros. Two lists multiply, so `touch file{1..4}{a..f}` makes 24 files. And with an empty item in the list, `cp config.yml{,.bak}` becomes `cp config.yml config.yml.bak`, which is the quickest way to save a file before you edit it.
 
-#### Globs
+Do not mix up globs with *regular expressions*, which `grep` and `sed` use to search in text. The same signs mean different things there:
 
-Globs are pattern matching tools used in Unix-like systems to match filenames or directories based on wildcard characters. Unlike brace expansion, which generates new strings, globs are used to find existing files and directories that match a specific pattern. This feature is particularly useful for performing operations on multiple files with similar names or extensions.
+| Sign | In a glob | In a regular expression |
+| --- | --- | --- |
+| `*` | any characters | the item before it, any number of times |
+| `?` | exactly one character | the item before it is optional |
+| `.` | a dot | any one character |
 
-##### Common Wildcards
+So all names that end in `.jpg` are `*.jpg` for the shell and `.*\.jpg$` for `grep`. See [Grep](https://github.com/djeada/Linux-Notes/blob/main/notes/grep.md).
 
-- **`*` (Asterisk)**: Matches any number of characters, including none. For example, `*.txt` matches all files with a `.txt` extension in the current directory.
-- **`?` (Question Mark)**: Matches exactly one character. For example, `file?.txt` matches `file1.txt` but not `file12.txt`.
-- **`[...]` (Square Brackets)**: Matches any one character within the brackets. For example, `file[12].txt` matches `file1.txt` and `file2.txt` but not `file3.txt`.
+### Looking into a file
 
-##### Usage Examples
+`cat` prints a whole file. That is right for ten lines and wrong for ten thousand. For longer files there is `less`, which shows one page at a time and does not have to read the file to its end first. You move with `Space` and `b`, search forward with `/word` and backward with `?word`, and leave with `q`. On small systems you may find only its ancestor `more`, which mostly goes forward: Enter for a line, Space for a page.
 
-I. Listing Files: 
+Often the beginning or the end is enough. `head` and `tail` print ten lines, or as many as you say with `-n`. With several files they add a title to each:
+
+```console
+$ head -n 2 trips/2026/route.csv trips/2026/lisbon/notes.txt
+==> trips/2026/route.csv <==
+day,place,km
+1,stop1,14
+
+==> trips/2026/lisbon/notes.txt <==
+Pasteis de Belem, go early
+$ tail -n 2 trips/2026/route.csv
+59,stop59,21
+60,stop60,12
+```
+
+With a plus sign, `tail` counts from the beginning and starts *at* this line. `tail -n +2` leaves out the header of a table, and together with `head` you can cut a piece out of the middle:
+
+```console
+$ tail -n +50 trips/2026/route.csv | head -n 3
+49,stop49,19
+50,stop50,10
+51,stop51,1
+$ wc -l trips/2026/route.csv
+61 trips/2026/route.csv
+```
+
+`tail -f` stays and prints new lines as they are written, which is how people watch a log (see [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md)). Do not print pictures or programs with `cat`. Some of their bytes are commands for the terminal, and it may show only strange signs afterwards. `reset` repairs it.
+
+### Keeping a copy up to date
+
+For the second copy of the pictures `cp -a` would do, once. But next week there are twenty new pictures, and `cp` would copy all the old ones again. `rsync` compares the two sides first:
+
+```console
+$ rsync -av trips/ backup/
+sending incremental file list
+created directory backup
+./
+2026/
+2026/route.csv
+2026/faro/
+2026/faro/IMG_0106.jpg
+...
+
+sent 21,727,171 bytes  received 297 bytes  43,454,936.00 bytes/sec
+total size is 21,720,956  speedup is 1.00
+$ rsync -av trips/ backup/
+sending incremental file list
+
+sent 445 bytes  received 18 bytes  926.00 bytes/sec
+total size is 21,720,956  speedup is 46,913.51
+```
+
+The second run found nothing to do and sent only a list of the files. `-a` is the archive mode, as in `cp`. `-v` prints the names. A file counts as unchanged if its size and time are the same on both sides. This is quick and nearly always right. With `-c`, `rsync` reads and compares the content instead, which takes as long as reading everything.
+
+![Data copied by cp and rsync for a first copy, no change, a new photo and a small change in a large file](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/files_rsync.svg)
+
+We measured this with 600 MB of files. For the green bars the machine connected to itself over SSH, as if it were a second computer. The last group shows the trick for which `rsync` was invented. We changed 13 bytes in a file of 200 MB. When the other side is a different computer, `rsync` compares checksums of the pieces and sends only the pieces that differ, 174 kB together with the checksums. Within one computer it copies the whole file, because reading both versions to find the pieces would usually take longer than writing the new one.
+
+Another computer is given as `user@host:path`, and the connection goes over [SSH](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md). (This line is only an example, because it needs a second computer.)
 
 ```bash
-ls *.txt
+rsync -avz --partial trips/ ada@backup.example.com:trips/
 ```
 
-This command lists all files with a `.txt` extension in the current directory.
+`-z` compresses the data on the way, which is good for text and useless for JPEG pictures, because they are compressed already. `--partial` keeps a half finished file when the connection breaks, so that the next run can go on from there. `-P` does this and also shows the progress.
 
-II. Copying Files:
+Note the slash at the end of `trips/`. It means "the content of trips". Without it, `rsync` copies the directory itself, and you get `backup/trips`. The slash makes a difference only at the source.
 
-```bash
-cp image?.png /backup/
+By default `rsync` only adds and updates. If you delete a picture, its copy stays. With `--delete` the target becomes an exact mirror, and everything that is not in the source disappears. Used with the wrong directory, this deletes a lot, so look first with `-n` (`--dry-run`), which only prints what would happen:
+
+```console
+$ rm trips/2026/lisbon/IMG_0102.jpg
+$ rsync -avn --delete trips/ backup/
+sending incremental file list
+deleting 2026/lisbon/IMG_0102.jpg
+...
+$ rsync -a --delete trips/ backup/
+$ ls backup/2026/lisbon
+IMG_0101.jpg
+IMG_0103.jpg
+notes.txt
+tram.jpg
 ```
 
-This command copies files like `image1.png`, `image2.png`, etc., to the `/backup/` directory.
+`--exclude='*.mp4'` leaves files out. The quotes keep the pattern away from the shell, because this time `rsync` should see it.
 
-##### Comparison to Regular Expressions
+A mirror is not yet a backup. If you destroy a file today and `rsync` runs tonight, the copy is destroyed too. A backup keeps older versions. `rsync --link-dest` can do that with hard links, and programs like restic or BorgBackup are made for it.
 
-While globs use wildcard characters to match patterns, they differ from regular expressions (regex) in syntax and behavior. Understanding these differences is crucial for using each tool appropriately.
+### Exercises
 
-| Wildcard | Description in Globs            | Description in Regex                       |
-| -------- | ------------------------------- | ----------------------------------------- |
-| `*`      | Matches any number of characters | Matches zero or more of the preceding element |
-| `?`      | Matches exactly one character    | Makes the preceding element optional      |
-| `.`      | Matches the dot character literally | Matches any single character except newline |
+**1.** You are in `/home/ada/trips/2026/lisbon` and want to copy `MOV_0109.mp4` from `/home/ada/card` to where you are. Write the command once with relative and once with absolute paths.
 
-- In **globs**, `*` can match any number of characters, while `?` matches exactly one character. For example, `file*` matches `file`, `filename`, `file123`, etc.
-- In **regex**, `*` matches zero or more occurrences of the preceding element, and `?` makes the preceding element optional. For example, `file.*` matches `file` followed by any character sequence, and `colou?r` matches both `color` and `colour`.
+<details>
+<summary>Answer</summary>
 
-### Challenges
+`cp ../../../card/MOV_0109.mp4 .` and `cp /home/ada/card/MOV_0109.mp4 /home/ada/trips/2026/lisbon`. In the first line, three steps up lead to `/home/ada`, and the dot at the end is the current directory. In practice you would mix them: `cp ~/card/MOV_0109.mp4 .`
 
-1. In Linux, how can you recognize files that are hidden?
-2. What symbol is used to denote the top-most directory in the Linux file system hierarchy?
-3. List several commands that can be used to display the contents of a file in the Linux command line. Discuss the differences in their functionalities.
-4. Practice navigating through various directories such as your home directory, the root directory (`/`), `/var/log`, and your desktop using the `cd` command. Try employing both relative and absolute paths. Explain the differences between these two types of paths.
-5. Use the `ls` command to enumerate the files in your current directory. Try using different options to reveal hidden files, sort files by their modification dates, and list files in a long detailed format. Discuss the output in each case.
-6. Display the contents of hidden files from your home directory. Utilize commands like `more`, `less`, and `cat`. Discuss the differences between the outputs of these commands.
-7. Construct a temporary directory in your home directory. Create three empty files in the temporary directory using the `touch` command. Use the `ls` command and redirect its output into each of these files. Then, display the contents of the files on the terminal.
-8. Replicate the entire contents of the `temp` directory to your home directory. Explain the options you used with the `cp` command to accomplish this.
-9. Create another temporary directory in your home directory. Generate three text files in this temporary directory and redirect some text into each file using the `>` operator. Now, move this temporary directory to a new location. Discuss the steps you took to complete this task.
-10. Practice employing globs to match against the names of existing files. For example, construct a command that will display all files in your current directory with filenames consisting of exactly five characters. Discuss how you crafted your glob pattern to achieve this.
+</details>
+
+**2.** Run `rm -r card/*` in a copy of the example, then `rmdir card`. It fails with "Directory not empty", although `ls card` shows nothing. What is in there, and how do you delete it all?
+
+<details>
+<summary>Answer</summary>
+
+The hidden file `.nomedia`. The pattern `*` does not match names that start with a dot, and `ls` does not show them. `ls -A card` does. `rm -r card` would have deleted the directory with everything in it, without any pattern.
+
+</details>
+
+**3.** There are exactly two files in a directory, `a.txt` and `b.txt`. You want to move both and forget the target: `mv *.txt`. What happens?
+
+<details>
+<summary>Answer</summary>
+
+The shell turns the line into `mv a.txt b.txt`. That is a perfectly good command. It replaces the content of `b.txt` by that of `a.txt`, and one of your files is lost without a message. With three files you would have been lucky, because `mv` then insists that the last one is a directory. `mv -i` would have asked. `mv -t target *.txt` names the target first, and then you cannot forget it.
+
+</details>
+
+**4.** Somebody has created a file with the name `-rf`. Why is `rm *` dangerous in this directory? How do you delete the file?
+
+<details>
+<summary>Answer</summary>
+
+After the replacement `rm` receives `-rf` as one of its words and takes it for options. Now it also deletes directories and asks nothing. `rm -- -rf` works, because `--` says that no more options follow. So does `rm ./-rf`, because this word does not start with a dash. For the same reason `rm ./*` is safer than `rm *`.
+
+</details>
+
+**5.** Which files does `ls -d ?????` list, and what is the `-d` for?
+
+<details>
+<summary>Answer</summary>
+
+Those whose names have exactly five characters, for example `a.txt` or the directory `trips`. The dot counts as a character like any other, as long as it is not the first. Without `-d`, `ls` would show the content of `trips` instead of its name, because it received the name of a directory.
+
+</details>

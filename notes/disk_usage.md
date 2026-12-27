@@ -1,346 +1,300 @@
-## Disk Usage Management
+## Disk Usage
 
-Managing and monitoring disk usage is necessary for server maintenance, allowing administrators to identify disk space shortages caused by large log files, such as Apache or system logs, and malfunctioning applications that generate excessive data. Tools like `df` provide quick overviews of available disk space, while `du` helps analyze directory sizes to locate space hogs. For planning future storage needs, tracking data growth with monitoring software like Nagios or Grafana enables accurate forecasting and timely upgrades of storage hardware or cloud solutions. Regularly cleaning up unused files involves deleting obsolete backups, removing temporary files from `/tmp`, archiving old user data, and eliminating redundant application caches using automated scripts or cleanup utilities like BleachBit.
+It is Monday morning. The shop takes no orders, nobody can log in properly, and the log ends with "No space left on device". The disk is full. Now you want to know three things, in this order: which filesystem is full, what is filling it, and how you get the shop running without deleting the wrong thing.
 
-### Understanding the df command
+Two commands answer the first two questions, and they look at the disk from opposite sides. `df` asks the filesystem how many of its blocks it has given away. `du` walks through the directories and adds up the files that it finds. Most of the time they agree. When they do not, the difference is the most interesting clue you have.
 
-The `df` (disk filesystem) command provides information about the filesystems on your machine. It shows details such as total size, used space, available space, and the percentage of space used. To display these statistics in a human-readable format, using units like KB, MB, or GB, you can use the `-h` (human-readable) option.
+### Which filesystem is full?
 
-For example, executing `df -h` might produce an output like the following:
-
-| Filesystem | Size | Used | Available | Use% | Mounted on |
-| --- | --- | --- | --- | --- | --- |
-| /dev/sda1 | 2.0T | 1.0T | 1.0T | 50% | / |
-| /dev/sda2 | 500G | 200G | 300G | 40% | /boot |
-
-This output provides the following information:
-
-* `Filesystem`: The name of each filesystem.
-* `Size`: The total size of each filesystem.
-* `Used`: The amount of space that has been used within each filesystem.
-* `Available`: The remaining free space within each filesystem.
-* `Use%`: The percentage of total space that has been used in each filesystem.
-* `Mounted on`: The mount point of each filesystem, indicating where it is accessible within the system's directory structure.
-
-### Exploring the `du` Command
-
-The `du` (disk usage) command is used to estimate the space occupied by files or directories. To display the output in a human-readable format, you can use the `-h` option. The `-s` option provides a summarized result for directories. For example, running `du -sh .` will show the total size of the current directory in a human-readable format.
-
-To find the top 10 largest directories starting from the root directory (`/`), you can use the following command:
-
-```bash
-du -x / | sort -nr | head -10
+```console
+$ df -h -x tmpfs -x devtmpfs
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        20G  1.6G   18G   9% /
+/dev/vda15      124M  8.9M  115M   8% /boot/efi
+/dev/vdb        974M  478M  430M  53% /srv/data
 ```
 
-Illustrative directory rows are shown below; the full output also includes the total for `/` itself. Parent and child directory totals overlap, so do not add these rows together:
+`df` means *disk free*. There is one line per mounted filesystem, `-h` prints sizes for people, and `-x` leaves out those that live in memory. With a path, you get only the line that matters. `df -h .` asks about the place where you are, and `-T` adds the type of the filesystem.
 
-```
-10485760    /usr
-5120000     /var
-2097152     /lib
-1024000     /opt
-524288      /boot
-256000      /home
-128000      /bin
-64000       /sbin
-32000       /etc
-16000       /tmp
-```
+Our shop has its data on a disk of its own, `/srv/data`, and that is about half full at the moment. Let us fill it, as a mad program would:
 
-In this command:
-
-- `du -x /` calculates the size of each directory within the root filesystem.
-- `sort -nr` sorts these sizes in descending numerical order.
-- `head -10` limits the output to the top 10 largest directories.
-
-This command sequence helps you quickly identify the directories consuming the most space on your system.
-
-You can also try `xargs -P` to scan independent directories in parallel. This can help some workloads, but storage contention can make it slower; multiple CPU cores alone do not guarantee a faster disk scan. The example below skips `/` itself to avoid scanning the same tree both as a whole and through each child, and it uses NUL-separated input to preserve spaces in directory names.
-
-Here’s an enhanced example that finds the top 10 largest directories and uses `xargs` to speed up the process:
-
-```bash
-find / -mindepth 1 -maxdepth 1 -type d -print0 | xargs -0 -r -n 1 -P 4 du -sxh -- 2>/dev/null | sort -hr | head -10 | awk '{size=$1; sub(/^[^[:space:]]+[[:space:]]+/, ""); printf "%-10s %s\n", size, $0}'
+```console
+$ head -c 2G /dev/zero > shop/logs/debug.log
+head: error writing 'standard output': No space left on device
+$ df -h /srv/data
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb        974M  907M  4.0K 100% /srv/data
+$ sudo touch /srv/data/root-was-here && echo "root can still write"
+root can still write
 ```
 
-Explanation:
+Look at the numbers. Used is smaller than Size, and still nothing is available. This is no mistake. ext4 keeps 5% of the blocks for root, so that the administrator and the system services can go on working when the users have filled everything. A few more megabytes it holds back for its own emergencies:
 
-I. `find / -mindepth 1 -maxdepth 1 -type d -print0` finds immediate child directories and separates their paths with NUL bytes. `-mindepth 1` excludes `/` itself.
+![Of a disk of 1024 MB, 51 MB are for the bookkeeping of ext4, 906 MB for the files of everybody, 51 MB for root only, and 16 MB ext4 keeps for itself](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/du_reserved.svg)
 
-II. `xargs -0 -r -n 1 -P 4 du -sxh -- 2>/dev/null`:
+Therefore `Use%` is not Used divided by Size. It is Used divided by the sum of Used and Avail. On a data disk of 10 TB, the reserve is 500 GB that nobody will ever need. `sudo tune2fs -m 1 /dev/vdb` lowers it to 1%, even while the disk is in use. For the system disk, leave it as it is. XFS and Btrfs have nothing of this kind for root.
 
-- `xargs` takes the output of `find` and passes each directory to the `du` command.
-- `-0` reads NUL-separated paths, `-r` skips execution on empty input, and `-n 1` passes one directory per invocation.
-- `-P 4` specifies that up to 4 `du` processes can run in parallel, leveraging multiple cores for faster execution.
-- `du -sxh --` summarizes each directory in human-readable units and stays on that directory's filesystem. Separate mounted filesystems can still be scanned when they are explicit starting directories.
-- `2>/dev/null` suppresses any error messages, such as permission denied errors.
+If `df -h` shows enough space and you get the error all the same, look at `df -i`. The filesystem may have run out of inodes, see [Inodes and Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md).
 
-III. `sort -hr`: Sorts the output in human-readable format and in reverse order, so the largest directories come first.
+### What is filling it?
 
-IV. `head -10`: Limits the output to the top 10 largest directories.
+`du` (*disk usage*) adds up a directory with everything below it. Ask for one level at a time, sort, and follow the largest one:
 
-V. `awk` keeps the size in `size`, removes the leading size field from the line, and prints the remaining path. This preserves spaces within names, unlike printing only `$2`. The final report is for human reading and assumes names contain no embedded newlines; use an end-to-end NUL-aware pipeline for machine processing of arbitrary filenames.
-
-Compare elapsed time with the serial scan before choosing a parallelism level. Independent `du` invocations can count shared hard links in more than one directory, so this report is not an accounting total. Suppressed permission errors also mean a scan may be incomplete; rerun without `2>/dev/null` to diagnose missing entries.
-
-### The `ncdu` Command
-
-For a more visual and interactive representation of disk usage, you can use `ncdu` (NCurses Disk Usage). `ncdu` is a ncurses-based tool that provides a user-friendly interface to quickly assess which directories are consuming the most disk space. If it is not already installed, you can install it via your package manager, such as `apt` for Debian-based systems or `dnf` for Red Hat-based systems.
-
-Running the command `ncdu -x /` will start the program at the root directory (`/`) and present an interactive interface. Here, you can navigate through directories using arrow keys and view their sizes, making it easier to identify space hogs.
-
-Here’s an example of what the output might look like in a non-interactive, textual representation:
-
-```
-ncdu 1.15 ~ Use the arrow keys to navigate, press ? for help
---- / -----------------------------------------------------------------------
-    4.6 GiB [##########] /usr
-    2.1 GiB [####      ] /var
-  600.0 MiB [#         ] /lib
-  500.0 MiB [#         ] /opt
-  400.0 MiB [          ] /boot
-  300.0 MiB [          ] /sbin
-  200.0 MiB [          ] /bin
-  100.0 MiB [          ] /etc
-   50.0 MiB [          ] /tmp
-   20.0 MiB [          ] /home
-   10.0 MiB [          ] /root
-    5.0 MiB [          ] /run
-    1.0 MiB [          ] /srv
-    0.5 MiB [          ] /dev
-    0.1 MiB [          ] /mnt
-    0.0 MiB [          ] /proc
-    0.0 MiB [          ] /sys
- Total disk usage: 8.8 GiB  Apparent size: 8.8 GiB  Items: 123456
+```console
+$ rm shop/logs/debug.log
+$ du -xh --max-depth=1 . | sort -h
+141M    ./backup
+337M    ./shop
+477M    .
+$ du -sh shop/* | sort -h
+12M     shop/cache
+46M     shop/images
+281M    shop/logs
 ```
 
-In this output:
+After two steps we have found it, the logs. `-s` gives one sum for each argument, and `sort -h` understands that 900K is less than 2.0M, which `sort -n` does not. On the real system you would begin with `sudo du -xh --max-depth=1 /`. The `sudo` is necessary, because `du` cannot count directories that it may not read. And `-x` keeps it on one filesystem. Without it, `du` also walks through `/proc`, network shares and the other disks, and you get a large number that says nothing.
 
-- The bar `[##########]` visually represents the proportion of disk space used by each directory.
-- The size of each directory is displayed, making it easy to compare.
-- The total disk usage and apparent size are summarized at the bottom, along with the total number of items analyzed.
+The sums contain each other. `./shop` is already part of the last line, so do not add them up.
 
-`ncdu` is especially useful for quickly finding large directories and files, thanks to its intuitive interface. The ability to easily navigate through directories makes it a powerful tool for managing disk space on your system.
+If you want to look around instead of typing, use `ncdu`. It reads the tree once, and then you move through it with the arrow keys, always sorted by size. With `d` you can delete, so `ncdu -r`, which only reads, is a good habit on a server. It is a package of its own, in the Red Hat family from EPEL.
 
-### Cleaning Up Disk Space
+Sometimes a single file is the culprit, and `find` is faster:
 
-Once you've identified what's using your disk space, the next step is often to free up space. Here are a few strategies:
-
-- Removing unnecessary packages and dependencies is an effective way to free up disk space. Over time, systems can accumulate outdated or unused packages, which can be safely removed. For instance, on a Debian-based system like Ubuntu, the `apt-get autoremove` command can help clean out these unused packages.
-- Clearing the package manager cache can also reclaim significant disk space. Package managers often store downloaded packages in a cache, which can grow large over time. On systems using `apt`, you can use the `apt clean` command to clear the cache.
-- Finding and removing large files is another strategy. The `find` command can be utilized to search for files exceeding a certain size, enabling users to review and decide if those files should be deleted. For example, `find / -type f -size +100M` will list files larger than 100 MB.
-- Using a disk cleanup utility can automate the process of deleting various unnecessary files. Tools like `bleachbit` can efficiently remove temporary files, cache, cookies, internet history, and log files, helping to free up space.
-- Archiving and compressing less frequently used data can also save space. Files and directories that are rarely accessed can be compressed using tools like `tar`, `gzip`, or `bzip2`, reducing their size and freeing up more disk space.
-
-### Managing Disk Quotas
-
-Disk quotas allow administrators to limit the amount of disk space or the number of files (inodes) that individual users or groups can consume on a filesystem. This prevents any single user from exhausting shared storage and helps maintain fair resource allocation on multi-user systems.
-
-#### Enabling Quotas on a Filesystem
-
-To use quotas, the filesystem must be mounted with quota options. Edit `/etc/fstab` to add `usrquota` and `grpquota` to the desired filesystem:
-
-```
-/dev/sda1  /home  ext4  defaults,usrquota,grpquota  0  2
+```console
+$ find /srv/data -xdev -type f -size +50M -printf '%s\t%p\n' | sort -n | numfmt --to=iec
+140M /srv/data/backup/old shop.tar
+280M /srv/data/shop/logs/access.log
 ```
 
-After modifying `/etc/fstab`, remount the filesystem and initialize the quota database:
+### Two sizes of a file
 
-```bash
-mount -o remount /home
-quotacheck -cug /home
-quotaon /home
+A file has a length, and it occupies blocks. These are different numbers:
+
+```console
+$ ls -l shop/cache/session1
+-rw-rw-r-- 1 ada ada 100 Dec 28 09:00 shop/cache/session1
+$ du -h shop/cache/session1
+4.0K    shop/cache/session1
+$ du -sh shop/cache
+12M     shop/cache
+$ du -sh --apparent-size shop/cache
+293K    shop/cache
 ```
 
-- `quotacheck -cug` creates the `aquota.user` and `aquota.group` files that store quota information.
-- `quotaon` activates quota enforcement on the specified filesystem.
+A block of 4 kB belongs to one file only. So 100 bytes take 4 kB, and 3000 such files take 12 MB. This is why a directory with many small files needs much more room than its content, and why a copy of it on a filesystem with other blocks has another size. Here are some directories of a fresh Debian system:
 
-#### Setting Quotas for a User
+![The small files in /etc need 2.6 times their length on the disk, manual pages 1.8 times, and the large programs in /usr/bin almost exactly their length](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/du_sizes.svg)
 
-Use the `edquota` command to set soft and hard limits for a specific user:
+It also happens the other way round. A *sparse* file has holes, which are read as zeros and need no blocks. Images of virtual machines are often made in this way:
 
-```bash
-edquota -u username
+```console
+$ truncate -s 10G machine.img
+$ ls -lh machine.img
+-rw-rw-r-- 1 ada ada 10G Dec 28 09:00 machine.img
+$ du -h machine.img
+0       machine.img
 ```
 
-This opens an editor displaying the current quota settings:
+This is a file of 10 GB on a disk of 1 GB. It becomes a problem when somebody copies it with a program that does not know about holes, or when the machine begins to fill them.
 
-```
-Disk quotas for user username (uid 1001):
-  Filesystem   blocks   soft     hard   inodes   soft   hard
-  /dev/sda1    51200    204800   256000   100      0      0
-```
+### When df and du disagree
 
-- **Soft limit** is a threshold that the user can temporarily exceed for a grace period before the system enforces restrictions.
-- **Hard limit** is the absolute maximum that cannot be exceeded under any circumstances.
-- **blocks** represent the amount of disk space in kilobytes, while **inodes** represent the number of files.
+Here is another Monday. We follow the largest directories, delete the log, and nothing improves:
 
-#### Checking Quota Usage
-
-To display the current quota status for a specific user, run:
-
-```bash
-quota -u username
+```console
+$ exec 3< shop/logs/access.log
+$ rm machine.img shop/logs/access.log
+$ df -h --output=used,avail /srv/data
+ Used Avail
+ 478M  430M
+$ du -sh /srv/data
+197M    /srv/data
 ```
 
-For a summary of all users' quota usage on a filesystem, use:
+`df` counts 280 MB more than `du` can find. The blocks are given away, but there is no name for them. These are the usual reasons:
 
-```bash
-repquota /home
+A deleted file is still open in a program. This is our case, and `sudo lsof +L1` shows which program it is. The note on [inodes](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md) explains why. (Here we ask only about `bash`, because it is our shell that has the file open.) Restart the program, and the space comes back. The next time, empty such a file with `truncate -s 0 access.log` instead of deleting it.
+
+```console
+$ sudo lsof -a -c bash +L1 /srv/data
+COMMAND PID USER FD   TYPE DEVICE  SIZE/OFF NLINK NODE NAME
+bash    739  ada 3r   REG 254,16 293601280     0 3021 /srv/data/shop/logs/access.log (deleted)
+$ exec 3<&-
+$ df -h --output=used,avail /srv/data
+ Used Avail
+ 198M  710M
 ```
 
-Example output:
+Files are hidden below a mount point. Somebody wrote to the directory when nothing was mounted there. [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md) shows how to look under it.
 
+`du` was not allowed to read everything, because you forgot `sudo`. Error messages thrown away with `2> /dev/null` make this easy to overlook.
+
+If `du` finds *more* than `df`, you have probably counted other filesystems (use `-x`), or files with several hard links in separate calls. Within one call, `du` counts them once. On Btrfs, copies and snapshots share their blocks, and only `btrfs filesystem usage` knows the truth.
+
+### Making room
+
+First get air to breathe, with something that is safe to remove. These are good candidates on nearly every system:
+
+```console
+$ sudo apt-get clean
+$ sudo journalctl --disk-usage
+Archived and active journals take up 16M in the file system.
+$ sudo journalctl -q --vacuum-size=100M
+$ sudo apt-get -qq autoremove
 ```
-*** Report for user quotas on device /dev/sda1
+
+The first line deletes packages that were downloaded and are already installed (`dnf clean all` on the Red Hat family). The next two show the journal of systemd and limit it. Ours is still far below the 100 MB, so nothing was deleted. Without a limit of your own, it may take 10% of the disk, but not more than 4 GB. The last command removes packages that nothing needs any more, often old kernels. On a computer with Docker, look at `docker system df`. Unused images and build caches easily reach tens of gigabytes, and `docker system prune` removes them.
+
+Then deal with the cause. A log that grows without limit needs rotation, see [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md). Old text files become much smaller when they are [compressed](https://github.com/djeada/Linux-Notes/blob/main/notes/tar_and_gzip.md). And if the data are simply more than they were, the disk has to grow, which is easy with [LVM](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md).
+
+Do not delete files in `/usr` or `/var/lib` by hand, however large they are. They belong to packages and databases, which will miss them.
+
+### Limits for each user
+
+On a computer with many users, one of them can fill the disk for all. Permissions do not help, because they say who may write and not how much. A *quota* does. ext4 can keep the account itself, if you switch this on while the filesystem is not mounted:
+
+```console
+$ sudo mkfs.ext4 -q /dev/vdc
+$ sudo tune2fs -O quota /dev/vdc
+tune2fs 1.47.2 (1-Jan-2025)
+$ sudo mount -o usrquota,grpquota /dev/vdc /srv/home
+$ sudo mkdir /srv/home/ben
+$ sudo chown ben: /srv/home/ben
+$ sudo setquota -u ben 20M 30M 0 0 /srv/home
+$ sudo -u ben head -c 25M /dev/zero | sudo -u ben tee /srv/home/ben/a > /dev/null
+$ sudo -u ben head -c 25M /dev/zero | sudo -u ben tee /srv/home/ben/b > /dev/null
+tee: /srv/home/ben/b: Disk quota exceeded
+```
+
+There are two limits. The *soft* limit of 20 MB may be crossed. The first file was written without an error, but from this moment on, Ben has a period of grace, 7 days by default, to clean up. After that, he cannot write any more. The *hard* limit of 30 MB cannot be crossed for a moment, and the second file broke off there. The two zeros are the same limits for the number of files, and zero means none. `repquota` shows the accounts of all users:
+
+```console
+$ sudo repquota /srv/home
+*** Report for user quotas on device /dev/vdc
 Block grace time: 7days; Inode grace time: 7days
                         Block limits                File limits
 User            used    soft    hard  grace    used  soft  hard  grace
 ----------------------------------------------------------------------
-root      --   10240       0       0              5     0     0
-alice     --   51200  204800  256000            100     0     0
-bob       +-  230400  204800  256000  5days     320     0     0
+root      --      20       0       0              2     0     0
+ben       +-   30720   20480   30720  7days       3     0     0
 ```
 
-The `+-` indicator next to `bob` shows that the user has exceeded the soft limit and is within the grace period.
+The sign `+-` after the name means above the soft limit for space, but not for files. In daily work you use `sudo edquota -u ben`, which opens the limits in an editor, `edquota -g` for groups, and `edquota -t` for the period of grace. Ben himself can ask with `quota`.
 
-#### Setting Group Quotas
+In older instructions, the account is kept in the files `aquota.user` and `aquota.group`. Then you add `usrquota,grpquota` to the options in `/etc/fstab`, mount again, count once with `quotacheck -cug /home` and switch on with `quotaon /home`. This still works, but the tools warn that it is deprecated for ext4 and recommend the feature `quota`. XFS always keeps the account itself. It wants the options `uquota` and `gquota`, and has the tool `xfs_quota`. It can also limit a directory instead of a user (*project quota*).
 
-Group quotas work similarly to user quotas. Use the `-g` flag to manage them:
+### Not waiting for Monday
 
-```bash
-edquota -g groupname
-repquota -g /home
+A disk rarely fills up in a second. It takes weeks, and the only thing missing was somebody to look. Two measurements are enough for a forecast. If 412 GB were used a week ago and 433 GB are used today, the disk grows by 3 GB per day. With 62 GB left, there are $62/3 \approx 20$ days until the next Monday of this kind.
+
+For one computer, a small script is enough, which says something only if there is something to say:
+
+```console
+$ cat <<'EOF' | sudo tee /etc/cron.daily/disk-space > /dev/null
+> #!/bin/sh
+> df --output=pcent,target -x tmpfs -x devtmpfs | awk '$1 + 0 >= 90 {print "almost full:", $2, $1}'
+> EOF
+$ sudo chmod +x /etc/cron.daily/disk-space
+$ head -c 700M /dev/zero > filler
+$ sudo run-parts --test /etc/cron.daily | grep disk
+/etc/cron.daily/disk-space
+$ sudo /etc/cron.daily/disk-space
+almost full: /srv/data 99%
+$ rm filler
 ```
 
-#### Configuring the Grace Period
+What such a script prints, cron sends by mail, if the computer can send mail. See [Scheduled Tasks](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md). Do not call the file `disk-space.sh`. On Debian and Ubuntu, `run-parts` silently skips names with a dot.
 
-The grace period determines how long a user can remain above the soft limit before it is enforced as a hard limit. To adjust it:
+For more than a few computers, you collect the numbers in one place. The usual set is Prometheus with Grafana. On each computer runs a small program, the *node exporter*, which shows its numbers as text at port 9100:
 
-```bash
-edquota -t
+```console
+$ curl -s localhost:9100/metrics | grep 'node_filesystem_avail_bytes.*vdb'
+node_filesystem_avail_bytes{device="/dev/vdb",device_error="",fstype="ext4",mountpoint="/srv/data"} 7.4358784e+08
 ```
 
-This opens an editor where you can set the grace period for both block and inode limits across the filesystem.
+Prometheus asks for them regularly and stores them, and Grafana draws the curves. In `/etc/prometheus/prometheus.yml`, you list the computers under `scrape_configs`. Because the history is there, an alarm can do the calculation from above by itself. This rule takes the last 6 hours, draws a straight line through them, and warns if it reaches zero within four days:
 
-### Automating Disk Usage Checks
-
-For ongoing disk usage monitoring, consider setting up automated tasks. For instance, you can schedule a cron job that runs `df` and `du` at regular intervals and sends reports via email or logs them for later review.
-
-Monitoring disk usage proactively can prevent potential issues related to low disk space, such as application errors, slow performance, or system crashes.
-
-#### Bash Script Example for Disk Usage Monitoring
-
-```bash
-#!/bin/bash
-
-# Script to monitor disk usage and report
-
-# Set the path for the log file
-LOG_FILE="/var/log/disk_usage_report.log"
-
-# Get disk usage with df
-echo "Disk Usage Report - $(date)" >> "$LOG_FILE"
-echo "---------------------------------" >> "$LOG_FILE"
-df -h >> "$LOG_FILE"
-
-# Get top 10 directories consuming space
-echo "" >> "$LOG_FILE"
-echo "Top 10 Directories by Size:" >> "$LOG_FILE"
-du -x / | sort -nr | head -10 >> "$LOG_FILE"
-
-# Optionally, you can send this log via email instead of writing to a file
-# For email, you can use: mail -s "Disk Usage Report" recipient@example.com < "$LOG_FILE"
-
-# End of script
+```console
+$ cat <<'EOF' | sudo tee /etc/prometheus/disk.yml > /dev/null
+> groups:
+>   - name: disk
+>     rules:
+>       - alert: DiskWillBeFull
+>         expr: predict_linear(node_filesystem_avail_bytes{fstype!="tmpfs"}[6h], 4 * 24 * 3600) < 0
+>         for: 30m
+> EOF
+$ promtool check rules /etc/prometheus/disk.yml
+Checking /etc/prometheus/disk.yml
+  SUCCESS: 1 rules found
 ```
 
-- Save it as `disk_usage_monitor.sh`.
-- If you prefer to move the script to a standard location for cron jobs and set it up with a single command, you can use a system directory like `/etc/cron.daily`. This directory is used for scripts that should be run daily by the system's cron daemon. Here's how you can do it:
+It is better than a fixed limit such as "less than 10% free". 10% of a large disk may last for years, and a small one can be full in an hour. For Grafana there are ready-made dashboards for the node exporter, the best known has the number 1860.
 
-```bash
-sudo chmod +x /path/to/disk_usage_monitor.sh && sudo mv /path/to/disk_usage_monitor.sh /etc/cron.daily/
+### Exercises
+
+**1.** Which kinds of files take the most space? Sum up the sizes by the ending of the name.
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ find /srv/data -xdev -type f -printf '%b %f\n' | awk '{
+>     n = split($0, part, "."); kind = n > 1 ? part[n] : "(none)"
+>     sum[kind] += $1 / 2048
+> } END {for (k in sum) printf "%6.1f MB %s\n", sum[k], k}' | sort -rn
+ 140.0 MB tar
+  45.0 MB jpg
+  11.7 MB (none)
 ```
 
-### Monitoring Disk Usage with Grafana
+`%b` is the number of blocks of 512 bytes, so 2048 of them are 1 MB. Many small files without an ending show up here just as a single large one does.
 
-For long-term disk usage monitoring and visualization, Grafana provides powerful dashboarding capabilities when paired with a data collection agent like Prometheus and its Node Exporter.
+</details>
 
-#### Installing Node Exporter
+**2.** You want to know what grew since yesterday. How do you compare two states?
 
-Node Exporter collects hardware and OS metrics, including disk usage, and exposes them for Prometheus to scrape.
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo apt install prometheus-node-exporter
-sudo systemctl enable --now prometheus-node-exporter
+Save the output of `du` each day and compare:
+
+```console
+$ du -xm --max-depth=2 /srv/data | sort -k2 > /tmp/before
+$ head -c 60M /dev/urandom > shop/images/film.mp4
+$ du -xm --max-depth=2 /srv/data | sort -k2 > /tmp/after
+$ join -1 2 -2 2 /tmp/before /tmp/after | awk '$3 > $2 {print "+" $3 - $2 " MB", $1}'
++60 MB /srv/data
++60 MB /srv/data/shop
++60 MB /srv/data/shop/images
 ```
 
-By default, Node Exporter listens on port `9100`. Verify it is running:
+Without `-h`, because one can calculate only with plain numbers. `join` stumbles over spaces in the names of directories, and there you would need a small program.
 
-```bash
-curl -s http://localhost:9100/metrics | grep node_filesystem_avail_bytes
-```
+</details>
 
-Example output:
+**3.** The system disk is at 100%, and you cannot delete anything, because the shell reports errors when you press Tab. Why does completing a name need space on the disk, and what can you do?
 
-```
-node_filesystem_avail_bytes{device="/dev/sda1",fstype="ext4",mountpoint="/"} 1.073741824e+10
-```
+<details>
+<summary>Answer</summary>
 
-The value is in bytes; `1.073741824e+10` equals roughly 10 GB of available space.
+Bash sometimes creates temporary files, for example for a here-document or for programs that complete names, and this fails when `/tmp` is on the full disk. Set `TMPDIR=/dev/shm` for the moment, which is in memory. `sudo` often works, because root may use the reserve of 5%. `rm` itself needs no space. On Btrfs even deleting needs some, because it never overwrites, and there you empty a file with `truncate` first.
 
-#### Configuring Prometheus to Scrape Metrics
+</details>
 
-Add the Node Exporter target to the Prometheus configuration file (`/etc/prometheus/prometheus.yml`):
+**4.** `du -sh /home/ada` says 12 GB, `du -sh /home/ben` 9 GB, and `du -sh /home` 16 GB. Is there an error?
 
-```yaml
-scrape_configs:
-  - job_name: 'node'
-    static_configs:
-      - targets: ['localhost:9100']
-```
+<details>
+<summary>Answer</summary>
 
-Restart Prometheus to apply the change:
+Not necessarily. If both have hard links to the same files, each of the two separate calls counts them, but the common call counts them only once. 12 + 9 − 16 = 5 GB are then shared. A backup made with `rsync --link-dest` always looks like this.
 
-```bash
-sudo systemctl restart prometheus
-```
+</details>
 
-#### Setting Up Grafana Dashboards
+**5.** A colleague suggests a nightly job, `find /var -mtime +30 -delete`, so that this never happens again. What do you say?
 
-After installing Grafana and logging in (default at `http://localhost:3000`), add Prometheus as a data source, then import a community dashboard for disk metrics.
+<details>
+<summary>Answer</summary>
 
-I. Add Prometheus as a data source under **Configuration → Data Sources → Add data source**, and set the URL to `http://localhost:9090`.
+Please not. Age says nothing about whether a file is needed. In `/var/lib` there are the databases of the package manager and of the services, and many of these files have not changed for months. For temporary files, systemd has a careful mechanism with rules for each directory (`man tmpfiles.d`), and for logs there is `logrotate`. Delete only where you know who creates the files.
 
-II. Import the **Node Exporter Full** dashboard (ID `1860`) via **Dashboards → Import**, which includes pre-built panels for disk space, inode usage, and I/O rates.
-
-III. Create custom alerts under **Alerting → Alert Rules** to trigger notifications when available disk space drops below a threshold:
-
-```
-node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.1
-```
-
-This PromQL expression fires when the root filesystem has less than 10% free space.
-
-#### Overview of the Monitoring Stack
-
-```
-+------------------+         +--------------+         +-----------+
-|  Node Exporter   |-------->|  Prometheus  |-------->|  Grafana  |
-|  (collects disk  |  scrape |  (stores     |  query  |  (visual  |
-|   metrics)       |         |   time-series|         |   dashbrd)|
-+------------------+         +--------------+         +-----------+
-```
-
-### Challenges
-
-1. Explain the concept of filesystems and mount points, and then display the available free space on the root filesystem (`/`). Discuss why monitoring free space on the root is crucial for system stability.
-2. List all currently mounted filesystems and calculate the percentage of space used on each. Explain the importance of monitoring multiple filesystems, especially in systems with separate partitions for critical directories like `/var`, `/home`, or `/boot`.
-3. Identify all filesystems configured on the system, whether mounted or not, and display relevant information such as filesystem type, size, and last mount point. Discuss the purpose of different filesystem types and reasons they might not be mounted.
-4. Calculate the total size of the directory you’re in, including all files and subdirectories. Discuss recursive disk usage and the impact of nested directories on storage.
-5. Provide a breakdown of disk space usage within the `/home` directory for each user. Discuss the significance of managing space within `/home` and how it affects individual user accounts.
-6. List the top 10 directories consuming the most disk space across the entire system. Explain how these large directories can affect disk performance and the importance of periodically checking them.
-7. Track data being written to the disk in real-time for a set period, displaying a summary of write activity. Discuss the reasons behind tracking disk write activity, including potential implications for system performance and health.
-8. Identify individual files that occupy the most space on the disk. Discuss strategies for managing large files and how deleting or relocating these files can reclaim disk space.
-9. Take snapshots of disk usage at two different times and compare them to identify any significant changes or trends. Discuss the importance of historical data in predicting future disk space needs and planning for expansion or cleanup.
-10. Analyze disk usage by categorizing files based on their extensions (e.g., `.txt`, `.jpg`, `.log`). Explain how file type classification can help in identifying disk space hogs and in organizing cleanup strategies.
+</details>

@@ -1,1968 +1,469 @@
-## Services, Daemons, and systemd
+## Services
 
-A service is a background program that provides a function to the system, users, or other programs.
+Ada has written a small web shop. She starts it in a terminal, and it works. She closes the laptop, and the shop is gone. She starts it again, this time in the background. In the night a strange request makes it crash, and nobody is there to start it again. On Sunday the server restarts after an update, and the shop does not come back, because only Ada knew the command.
 
-Services usually run without direct user interaction. They may start automatically when the system boots, listen for network connections, process scheduled work, write logs, or respond to requests from other programs.
+She is doing by hand what another program does better. Process number 1, on nearly every Linux *systemd*, starts everything else on the system and watches it. You do not start your program any more. You describe it in a small file: which program it is, as which user it runs, what it needs, and what should happen when it ends. systemd makes the description true and keeps it true. A program that is run in this way is a *service*. The older word for a program in the background is *daemon*, and that is where the `d` in `sshd` and `crond` comes from.
 
-Common examples include:
+A service is always in one of a few states, and the rest of this note is about the arrows between them:
 
-| Service          | Description                 |
-| ---------------- | --------------------------- |
-| `sshd`           | SSH server for remote login |
-| `nginx`          | Web server                  |
-| `httpd`          | Apache web server           |
-| `cron`           | Scheduled task service      |
-| `mariadb`        | Database server             |
-| `postgresql`     | Database server             |
-| `vsftpd`         | FTP server                  |
-| `NetworkManager` | Network management service  |
+![A service goes from inactive to activating to active, and back when it is stopped. If it crashes it is failed, and Restart= leads back to activating](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/services_states.svg)
 
-The main idea is:
+### Looking at a service
 
-- A service provides a function.
-- A daemon is often the background process that provides that function.
-- systemd manages services on many modern Linux systems.
+`systemctl` is the tool to talk to systemd. The server for `ssh` is a service that you have on most machines. It is called `ssh` on Debian and Ubuntu and `sshd` in the Red Hat family. Such differences are common (`cron` and `crond`, `apache2` and `httpd`), and `systemctl list-units --type=service` shows the names on your machine.
 
-### Service Management Big Picture
+```console
+$ systemctl status ssh
+● ssh.service - OpenBSD Secure Shell server
+     Loaded: loaded (/usr/lib/systemd/system/ssh.service; enabled; preset: enabled)
+     Active: active (running) since Mon 2026-12-28 09:00:03 UTC; 655ms ago
+ Invocation: 09333fae8de24328ad7c3533f589eb95
+       Docs: man:sshd(8)
+             man:sshd_config(5)
+    Process: 567 ExecStartPre=/usr/sbin/sshd -t (code=exited, status=0/SUCCESS)
+   Main PID: 585 (sshd)
+      Tasks: 1 (limit: 1131)
+     Memory: 8.8M (peak: 11M)
+        CPU: 68ms
+     CGroup: /system.slice/ssh.service
+             └─585 "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"
 
-Modern Linux systems commonly use `systemd` to manage services.
-
-The command-line tool used to control systemd is:
-
-```bash
-systemctl
-```
-
-A simplified model looks like this:
-
-```text
-+--------------------------------------------------+
-|                Linux Operating System            |
-|                                                  |
-|    +------------------------+   +-------------+  |
-|    |     Service Manager    |   | User        |  |
-|    |       systemd          |<--| Commands    |  |
-|    +------------------------+   | systemctl   |  |
-|         |         ^             +-------------+  |
-|         |         |                              |
-|   start |         | stop/restart/status          |
-| enable  |         | disable                      |
-|         v         |                              |
-|    +------------------------+                    |
-|    |      Linux Service     |                    |
-|    |                        |                    |
-|    | - runs in background   |                    |
-|    | - performs tasks       |                    |
-|    | - listens on ports     |                    |
-|    | - writes logs          |                    |
-|    | - responds to events   |                    |
-|    +------------------------+                    |
-|                                                  |
-+--------------------------------------------------+
-```
-
-The administrator uses `systemctl` to ask systemd to start, stop, enable, disable, restart, reload, or inspect services.
-
-### Services vs Processes
-
-A process is a running instance of a program.
-
-A service is a managed system function, usually represented by one or more processes.
-
-For example:
-
-```text
-Service:
-sshd.service
-
-Process:
-PID 1234 running /usr/sbin/sshd
-```
-
-A service may have one process, several worker processes, or no long-running process if it is a one-shot task.
-
-```text
-systemd unit: nginx.service
-        |
-        v
-main process: nginx master
-        |
-        v
-worker processes: nginx workers
-```
-
-So a service is not exactly the same thing as a process.
-
-A service is the managed unit. A process is the actual running program.
-
-### Daemons
-
-A daemon is a background process that usually runs independently of direct user control.
-
-Many daemon names end with the letter `d`.
-
-Examples:
-
-- sshd     SSH daemon
-- httpd    HTTP daemon
-- crond    cron daemon
-- slapd    LDAP daemon
-- vsftpd   Very Secure FTP daemon
-
-A daemon often starts during boot and keeps running until shutdown.
-
-The word daemon describes how the program runs:
-
-- background
-- non-interactive
-- long-running
-- system-managed
-
-### Daemon vs Service
-
-A daemon describes a background process.
-
-A service describes a function provided to the system or users.
-
-- Daemon = how it runs
-- Service = what it provides
-
-Example:
-
-- sshd is a daemon process.
-- sshd.service is the systemd service unit.
-- The service provides remote SSH login.
-
-Daemons are often services, but not every service is a traditional daemon.
-
-For example, a one-shot service may run once, complete a task, and exit.
-
-### systemd
-
-`systemd` is a service manager and initialization system used by many modern Linux distributions.
-
-It is responsible for:
-
-- starting system services
-- stopping services during shutdown
-- tracking service state
-- managing dependencies
-- starting services in the correct order
-- capturing service logs through journald
-- handling sockets, timers, mounts, and targets
-
-At boot time, systemd starts the services and units needed to bring the system into a usable state.
-
-### Units
-
-In systemd, a unit is something systemd can manage.
-
-Common unit types include:
-
-- .service   system service
-- .socket    socket activation unit
-- .target    group of units, similar to a boot milestone
-- .timer     scheduled activation unit
-- .mount     mount point
-- .automount automatic mount point
-- .path      path-based activation
-- .device    device unit
-
-A service unit usually ends in:
-
-```text
-.service
-```
-
-Example:
-
-- sshd.service
-- nginx.service
-- vsftpd.service
-- postgresql.service
-
-To list active units:
-
-```bash
-systemctl list-units
-```
-
-To list all service units, including inactive ones:
-
-```bash
-systemctl list-units --type=service --all
-```
-
-### Service States
-
-A service can have several important states.
-
-- loaded      systemd successfully read the unit file
-- active      the unit is currently active
-- inactive    the unit is not active
-- failed      the unit tried to start but failed
-- enabled     the unit is configured to start at boot
-- disabled    the unit is not configured to start at boot
-- static      the unit cannot be enabled directly
-- masked      the unit is blocked from being started
-
-Important distinction:
-
-- start/stop controls the current running state.
-- enable/disable controls boot-time behavior.
-
-For example:
-
-- A service can be active but disabled.
-- That means it is running now, but will not automatically start at boot.
-
-- A service can be inactive but enabled.
-- That means it is stopped now, but should start at boot.
-
-### Checking Service Status
-
-Use:
-
-```bash
-systemctl status sshd.service
-```
-
-or sometimes, depending on distribution:
-
-```bash
-systemctl status ssh.service
-```
-
-Example output:
-
-```text
-● sshd.service - OpenSSH server daemon
-     Loaded: loaded (/usr/lib/systemd/system/sshd.service; enabled; preset: enabled)
-     Active: active (running) since Mon 2026-06-01 10:30:00 CEST; 5min ago
-   Main PID: 1234 (sshd)
-      Tasks: 1
-     Memory: 6.2M
-        CPU: 120ms
-     CGroup: /system.slice/sshd.service
-             └─1234 /usr/sbin/sshd -D
-```
-
-Interpretation: 
-
-- Loaded means systemd found and loaded the unit file.
-- enabled means the service is configured to start at boot.
-- active (running) means it is currently running.
-- Main PID shows the main service process.
-
-If a service is broken, status output often includes recent log lines.
-
-### Starting and Stopping Services
-
-To start a service immediately:
-
-```bash
-sudo systemctl start sshd.service
-```
-
-To stop it immediately:
-
-```bash
-sudo systemctl stop sshd.service
-```
-
-To restart it:
-
-```bash
-sudo systemctl restart sshd.service
-```
-
-To reload configuration without fully stopping the service, if supported:
-
-```bash
-sudo systemctl reload sshd.service
-```
-
-If you are not sure whether reload is supported, use:
-
-```bash
-sudo systemctl reload-or-restart sshd.service
-```
-
-### Enabling and Disabling Services
-
-To enable a service at boot:
-
-```bash
-sudo systemctl enable sshd.service
-```
-
-Example output:
-
-```text
-Created symlink /etc/systemd/system/multi-user.target.wants/sshd.service → /usr/lib/systemd/system/sshd.service.
-```
-
-Interpretation: 
-
-- systemd created a startup link.
-- The service should start automatically at boot.
-
-To disable a service at boot:
-
-```bash
-sudo systemctl disable sshd.service
-```
-
-This prevents automatic startup, but it does not necessarily stop the service right now.
-
-To enable and start at the same time:
-
-```bash
-sudo systemctl enable --now sshd.service
-```
-
-To disable and stop at the same time:
-
-```bash
-sudo systemctl disable --now sshd.service
-```
-
-### Masking Services
-
-Masking is stronger than disabling.
-
-A disabled service can still be started manually.
-
-A masked service cannot be started unless it is unmasked first.
-
-Mask a service:
-
-```bash
-sudo systemctl mask service-name.service
-```
-
-Unmask it:
-
-```bash
-sudo systemctl unmask service-name.service
-```
-
-Use masking carefully. It is useful when you want to prevent a service from being started by mistake or by another dependency.
-
-### Listing Services
-
-List active services:
-
-```bash
-systemctl list-units --type=service
-```
-
-List all services:
-
-```bash
-systemctl list-units --type=service --all
-```
-
-List enabled services:
-
-```bash
-systemctl list-unit-files --type=service | grep enabled
-```
-
-List failed services:
-
-```bash
-systemctl --failed
-```
-
-Example failed output:
-
-```text
-UNIT                  LOAD   ACTIVE SUB    DESCRIPTION
-myapp.service          loaded failed failed My Test Service
-```
-
-Interpretation: 
-
-- myapp.service tried to run but failed.
-- Use systemctl status and journalctl to inspect why.
-
-### Service Logs with `journalctl`
-
-systemd services usually log to the system journal.
-
-To view logs for a service:
-
-```bash
-journalctl -u sshd.service
-```
-
-To view logs from the current boot:
-
-```bash
-journalctl -u sshd.service -b
-```
-
-To follow logs live:
-
-```bash
-journalctl -u sshd.service -f
-```
-
-To show recent lines:
-
-```bash
-journalctl -u sshd.service -n 50
-```
-
-Example output:
-
-```text
-Jun 01 10:30:00 host systemd[1]: Started OpenSSH server daemon.
-Jun 01 10:32:10 host sshd[1500]: Accepted publickey for adam from 192.168.1.20 port 53022
-```
-
-Interpretation: 
-
-- The service started successfully.
-- A user logged in using an SSH public key.
-
-### Dependencies
-
-Services may depend on other units.
-
-For example, a web service may need the network to be online before it starts.
-
-To list dependencies:
-
-```bash
-systemctl list-dependencies nginx.service
-```
-
-To see what depends on a service:
-
-```bash
-systemctl list-dependencies --reverse nginx.service
-```
-
-To check dependencies of a target:
-
-```bash
-systemctl list-dependencies multi-user.target
-```
-
-Example:
-
-```bash
-systemctl list-dependencies multi-user.target | grep sshd
-```
-
-If output appears, `sshd.service` is part of that dependency tree.
-
-### Targets
-
-A target is a group of units.
-
-Targets are similar to boot milestones.
-
-Common targets:
-
-- basic.target        basic system initialization
-- multi-user.target   multi-user text/server mode
-- graphical.target    graphical desktop mode
-- rescue.target       rescue mode
-- emergency.target    minimal emergency shell
-
-To see the default target:
-
-```bash
-systemctl get-default
-```
-
-Example output:
-
-```text
-graphical.target
-```
-
-Set default target:
-
-```bash
-sudo systemctl set-default multi-user.target
-```
-
-### Older Service Management Tools
-
-Older Linux systems may use SysV init scripts.
-
-Common tools include:
-
-- service
-- chkconfig
-- /etc/init.d/
-
-List old init scripts:
-
-```bash
-ls /etc/init.d
-```
-
-Start a service using the older interface:
-
-```bash
-sudo service httpd start
-```
-
-Enable a service on older Red Hat-style systems:
-
-```bash
-sudo chkconfig httpd on
-```
-
-Modern systems often keep the `service` command as a compatibility layer, but `systemctl` is preferred on systemd systems.
-
-### Installing and Managing an FTP Server Example
-
-The uploaded notes use `vsftpd` as an example service.
-
-FTP is useful for learning service management, ports, logs, and testing, but it is usually not preferred for secure production file transfer unless configured carefully with encryption. For secure remote administration, SSH/SFTP is usually safer.
-
-### Installing `vsftpd`
-
-On Red Hat/CentOS-style systems:
-
-```bash
-sudo yum install vsftpd
-```
-
-or newer systems:
-
-```bash
-sudo dnf install vsftpd
-```
-
-On Debian/Ubuntu systems:
-
-```bash
-sudo apt install vsftpd
-```
-
-Check if it is installed on RPM-based systems:
-
-```bash
-rpm -qa | grep vsftpd
-```
-
-Example output:
-
-```text
-vsftpd-3.0.2-29.el7.x86_64
-```
-
-Interpretation: 
-
-```text
-The vsftpd package is installed.
-```
-
-### Configuring `vsftpd`
-
-The configuration file is commonly:
-
-```text
-/etc/vsftpd/vsftpd.conf
-```
-
-Open it:
-
-```bash
-sudo vi /etc/vsftpd/vsftpd.conf
-```
-
-Common options:
-
-- anonymous_enable=NO
-- local_enable=YES
-- write_enable=YES
-
-Meaning:
-
-- anonymous_enable controls anonymous FTP access.
-- local_enable allows local Linux users to log in.
-- write_enable allows uploads and file changes.
-
-After changing configuration, restart the service:
-
-```bash
-sudo systemctl restart vsftpd.service
-```
-
-### Starting and Enabling `vsftpd`
-
-Start now:
-
-```bash
-sudo systemctl start vsftpd.service
-```
-
-Enable at boot:
-
-```bash
-sudo systemctl enable vsftpd.service
-```
-
-Enable and start together:
-
-```bash
-sudo systemctl enable --now vsftpd.service
-```
-
-Check status:
-
-```bash
-systemctl status vsftpd.service
-```
-
-Example output:
-
-```text
-● vsftpd.service - Vsftpd ftp daemon
-   Loaded: loaded (/usr/lib/systemd/system/vsftpd.service; enabled; vendor preset: disabled)
-   Active: active (running) since Mon 2026-06-01 12:30:50 CEST; 5min ago
-```
-
-Interpretation: 
-
-- The service is installed.
-- It is enabled for boot.
-- It is currently running.
-
-### Checking Listening Ports
-
-FTP normally listens on TCP port 21.
-
-Use `ss`:
-
-```bash
-sudo ss -tulnp | grep ':21'
-```
-
-Example output:
-
-```text
-tcp LISTEN 0 32 0.0.0.0:21 0.0.0.0:* users:(("vsftpd",pid=1234,fd=3))
-```
-
-Interpretation: 
-
-- vsftpd is listening on TCP port 21.
-- The process ID is 1234.
-- The service is ready for incoming FTP connections.
-
-Older command:
-
-```bash
-sudo netstat -tulnp | grep ftp
-```
-
-On modern Linux, `ss` is usually preferred.
-
-### Testing an FTP Service
-
-Test locally:
-
-```bash
-ftp localhost
-```
-
-Example output:
-
-```text
-Connected to localhost (127.0.0.1).
-220 (vsFTPd 3.0.2)
-Name (localhost:user):
-```
-
-Interpretation: 
-
-- The FTP server accepted a connection.
-- The 220 message means the server is ready.
-
-Test from another machine:
-
-```bash
-ftp SERVER_IP
-```
-
-If local testing works but remote testing fails, check:
-
-- firewall rules
-- network connectivity
-- service listen address
-- SELinux or security policy
-- router or NAT rules
-
-### Checking FTP Logs
-
-Common log file:
-
-```bash
-sudo tail -f /var/log/vsftpd.log
-```
-
-Example output:
-
-```text
-Mon Jun  1 12:35:15 2026 [pid 1235] CONNECT: Client "::1"
-Mon Jun  1 12:35:16 2026 [pid 1235] [anonymous] OK LOGIN: Client "::1"
-Mon Jun  1 12:36:20 2026 [pid 1236] [user] UPLOAD: Client "::1", "/home/user/testfile.txt"
-```
-
-Interpretation: 
-
-- A client connected.
-- Anonymous login succeeded.
-- A file upload occurred.
-
-You can also use systemd logs:
-
-```bash
-journalctl -u vsftpd.service -f
-```
-
-### Creating a Custom systemd Service
-
-A custom service is defined using a unit file.
-
-System-level service unit files are usually stored in:
-
-```text
-/etc/systemd/system/
-```
-
-A simple service file has three main sections:
-
-- [Unit]
-- [Service]
-- [Install]
-
-### Unit File Sections
-
-`[Unit]` describes the service and its ordering or dependencies.
-
-Common directives:
-
-- Description=
-- Documentation=
-- After=
-- Wants=
-- Requires=
-
-`[Service]` describes how the service runs.
-
-Common directives:
-
-- Type=
-- ExecStart=
-- ExecStop=
-- ExecReload=
-- Restart=
-- User=
-- WorkingDirectory=
-- Environment=
-
-`[Install]` describes how the service is enabled at boot.
-
-Common directive:
-
-```text
-WantedBy=multi-user.target
-```
-
-### Simple Custom Service Example
-
-Create an executable script:
-
-```bash
-sudo tee /usr/local/bin/sample-service.sh > /dev/null <<'EOF'
-#!/bin/bash
-while true; do
-    echo "$(date): sample service is running"
-    sleep 10
-done
-EOF
-
-sudo chmod +x /usr/local/bin/sample-service.sh
-```
-
-Create a service unit:
-
-```bash
-sudo tee /etc/systemd/system/sample.service > /dev/null <<'EOF'
-[Unit]
-Description=Sample Script Service
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/sample-service.sh
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-EOF
-```
-
-Reload systemd:
-
-```bash
-sudo systemctl daemon-reload
-```
-
-Start the service:
-
-```bash
-sudo systemctl start sample.service
-```
-
-Check status:
-
-```bash
-systemctl status sample.service
-```
-
-Example output:
-
-```text
-● sample.service - Sample Script Service
-     Loaded: loaded (/etc/systemd/system/sample.service; disabled)
-     Active: active (running) since Mon 2026-06-01 13:00:00 CEST
-   Main PID: 2401 (sample-service)
-```
-
-Interpretation: 
-
-- The custom service is loaded.
-- It is currently running.
-- It is disabled, so it will not start at boot unless enabled.
-
-Enable it:
-
-```bash
-sudo systemctl enable sample.service
-```
-
-### Common Service Types
-
-The `Type=` field controls how systemd decides whether a service has started successfully.
-
-Common types:
-
-- simple      process started by ExecStart is the main process
-- exec        similar to simple, but waits until exec succeeds
-- forking     service forks into background
-- oneshot     command runs once and exits
-- notify      service tells systemd when it is ready
-- idle        waits until other startup jobs are dispatched
-
-For most simple scripts, use:
-
-```text
-Type=simple
-```
-
-For one-time tasks, use:
-
-```text
-Type=oneshot
-```
-
-### Scenario 1: Simulate a Stopped Service
-
-Practice identifying when a service is installed but not running.
-
-#### Simulate the Problem
-
-Use the sample service or another safe test service:
-
-```bash
-sudo systemctl stop sample.service
-```
-
-#### Check Status
-
-```bash
-systemctl status sample.service
-```
-
-Example output:
-
-```text
-● sample.service - Sample Script Service
-     Loaded: loaded (/etc/systemd/system/sample.service; enabled)
-     Active: inactive (dead)
-```
-
-Interpretation: 
-
-- The service exists.
-- It is enabled for boot.
-- It is not currently running.
-- This is a runtime state problem, not a boot enablement problem.
-
-#### Fix
-
-```bash
-sudo systemctl start sample.service
+Warning: some journal files were not opened due to insufficient permissions.
 ```
 
-Verify:
-
-```bash
-systemctl status sample.service
-```
+Read it from the top. *Loaded* names the file with the description and says whether the service is started at boot (`enabled`). *Active* is the state from the picture. *Main PID* is the process that counts: if it ends, the service has ended. *CGroup* lists all processes that belong to the service. systemd keeps them together in a *control group* of the kernel, which a process cannot leave by itself, so not even a forgotten grandchild gets lost. A web server with ten worker processes is still one service.
 
-Expected:
+At the bottom you normally see the last lines of its log. They are missing here because Ada is an ordinary user. With `sudo` they are there.
 
-```text
-Active: active (running)
-```
+### Your own service
 
-### Scenario 2: Simulate a Disabled Service
+This is the shop. It gives out the files in `/srv/shop`, and we will meet two mistakes in it later:
 
-Understand the difference between stopped and disabled.
+```console
+$ cat /opt/shop/shop.py
+"""A web shop: every file in /srv/shop is a page. It has mistakes."""
+import http.server
+import sys
 
-#### Simulate the Problem
 
-```bash
-sudo systemctl disable sample.service
-```
+class Shop(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/cake":
+            sys.exit("cake is not implemented")
+        page = open("/srv/shop" + self.path).read()
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(page.encode())
 
-Check:
 
-```bash
-systemctl is-enabled sample.service
+http.server.HTTPServer(("", 8080), Shop).serve_forever()
 ```
 
-Example output:
+It gets a user of its own, so that it cannot touch the files of anybody else, and a description, a *unit file*, in `/etc/systemd/system`:
 
-```text
-disabled
+```console
+$ sudo useradd --system shop
+$ cat <<'END' | sudo tee /etc/systemd/system/shop.service > /dev/null
+> [Unit]
+> Description=Bread shop
+> 
+> [Service]
+> ExecStart=/usr/bin/python3 /opt/shop/shop.py
+> User=shop
+> 
+> [Install]
+> WantedBy=multi-user.target
+> END
+$ sudo systemctl daemon-reload
+$ sudo systemctl start shop
+$ sleep 1; curl -s localhost:8080/bread
+2 loaves left
+$ systemctl status shop | head -n 3
+● shop.service - Bread shop
+     Loaded: loaded (/etc/systemd/system/shop.service; disabled; preset: enabled)
+     Active: active (running) since Mon 2026-12-28 09:00:04 UTC; 1s ago
 ```
 
-The service may still be running.
+`[Unit]` is about the service and its relations to others, `[Service]` about the program, and `[Install]` about the boot. systemd keeps all units in memory, so it has to be told with `daemon-reload` that a file has changed. If you forget it, `systemctl` works with the old version and warns you.
 
-Check:
+`ExecStart=` looks like a command line, but no shell reads it. Pipes, `>`, `&&`, `*` and `~` mean nothing there, and `%` has to be written `%%`. If you need a shell, call one: `ExecStart=/bin/sh -c '...'`. The program also must not go to the background by itself. The output goes to the journal, so do not write `print()` lines to a file of your own. `journalctl -u shop` shows it, see [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md).
 
-```bash
-systemctl is-active sample.service
-```
+### Now, and after the next boot
 
-Example output:
+The status said `disabled`. `start` was for now, and it does not say anything about the next boot. That is a second question with a second command:
 
-```text
+```console
+$ sudo systemctl enable shop
+Created symlink '/etc/systemd/system/multi-user.target.wants/shop.service' → '/etc/systemd/system/shop.service'.
+$ ls -l /etc/systemd/system/multi-user.target.wants/shop.service
+lrwxrwxrwx 1 root root 32 Dec 28 09:00 /etc/systemd/system/multi-user.target.wants/shop.service -> /etc/systemd/system/shop.service
+$ sudo reboot
+$ systemctl is-active shop
 active
+$ systemctl is-enabled shop
+enabled
 ```
 
-Interpretation: 
+`enable` made a link, no more. `multi-user.target` is the point at which a server is up, and at boot everything in its directory `.wants` is started. This is what `WantedBy=` was for. (Targets are explained in [System Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md).)
 
-- The service is running now.
-- But it will not automatically start at boot.
-- This is boot-time configuration, not current runtime state.
+| Command | Now | At the next boot |
+| --- | --- | --- |
+| `start`, `stop` | started, stopped | no change |
+| `enable`, `disable` | no change | started, not started |
+| `enable --now`, `disable --now` | started, stopped | started, not started |
+| `mask` | keeps running, but cannot be started again | not started, not even if another unit wants it |
 
-#### Fix
+`mask` links the name of the unit to `/dev/null`, and `unmask` removes the link. It is for a service that comes back although you have disabled it, because something else starts it. It works for units from packages. For a file of your own in `/etc/systemd/system` the name is taken, and `mask` refuses. In lists you also see `static`. Such a unit has no `[Install]` section, so there is nothing to enable. Another unit starts it.
 
-```bash
-sudo systemctl enable sample.service
+### When it crashes
+
+Somebody asks for cake, which is the first of the two mistakes:
+
+```console
+$ curl -s localhost:8080/cake
+$ sudo systemctl status shop
+× shop.service - Bread shop
+     Loaded: loaded (/etc/systemd/system/shop.service; enabled; preset: enabled)
+     Active: failed (Result: exit-code) since Mon 2026-12-28 09:00:12 UTC; 12ms ago
+   Duration: 772ms
+ Invocation: 577e26c5c89843d28420f079bc8ecd59
+    Process: 569 ExecStart=/usr/bin/python3 /opt/shop/shop.py (code=exited, status=1/FAILURE)
+   Main PID: 569 (code=exited, status=1/FAILURE)
+   Mem peak: 16.8M
+        CPU: 41ms
+
+Dec 28 09:00:11 lab systemd[1]: Started shop.service - Bread shop.
+Dec 28 09:00:12 lab python3[569]: cake is not implemented
+Dec 28 09:00:12 lab systemd[1]: shop.service: Main process exited, code=exited, status=1/FAILURE
+Dec 28 09:00:12 lab systemd[1]: shop.service: Failed with result 'exit-code'.
+$ systemctl --failed --no-legend
+● shop.service loaded failed failed Bread shop
 ```
 
-Or enable and start:
+The program ended with exit status 1, so the service has `failed`. systemd remembers this until the service starts successfully or you type `sudo systemctl reset-failed shop`. To have it started again automatically, one line is enough:
 
-```bash
-sudo systemctl enable --now sample.service
+```console
+$ sudo sed -i '/^User=/a Restart=on-failure' /etc/systemd/system/shop.service
+$ sudo systemctl daemon-reload
+$ sudo systemctl start shop
+$ sleep 1; curl -s localhost:8080/cake
+$ sleep 1; curl -s localhost:8080/bread
+2 loaves left
+$ systemctl show -P NRestarts shop
+1
 ```
 
-### Scenario 3: Simulate a Service That Fails Because ExecStart Is Wrong
+`on-failure` means: after an exit status other than 0, a crash, or a timeout. `always` starts it again also after a normal end. After `systemctl stop` neither does. Be careful with one case. A program that ends because of a `SIGTERM` has done what it was told, and systemd counts this as a clean end. If somebody types `kill` with the number of the process, `on-failure` leaves the shop closed. For a service that should always be there, take `always`.
 
-Practice diagnosing a failed custom service.
+But what if it cannot start at all, because the database is away for a minute? We took a program that crashes a fifth of a second after each start, and noted the starts for 45 seconds:
 
-#### Simulate the Problem
+![With the defaults there are five starts in two seconds and then the service has failed, with RestartSec=2 there is a start every 2.5 seconds, with RestartSteps the pauses grow from 1 to 16 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/services_restart.svg)
 
-Create a broken unit:
+With the default settings, systemd waits only 100 ms before the next try, and it gives up after 5 starts within 10 seconds. So after less than three seconds it was all over, and the service would have stayed down even if the database had come back a minute later. The journal says "Start request repeated too quickly". This is a protection against programs that would keep the machine busy with starting. It never strikes if the sixth start comes more than 10 seconds after the first, so a pause of 2 seconds is just enough. With `RestartSec=5` you are on the safe side. The last row uses `RestartSteps=` and `RestartMaxDelaySec=` (since systemd 254), which let the pause grow.
 
-```bash
-sudo tee /etc/systemd/system/broken.service > /dev/null <<'EOF'
-[Unit]
-Description=Broken Service Example
+A restart is a bandage. It hides a program that crashes ten times a day, and you have to look at `NRestarts` or into the journal to notice it.
 
+### Who comes first?
+
+The shop is to get a database. It takes three seconds until it can answer. We write a unit for it, and one for a small program that connects to it once:
+
+```console
+$ cat <<'END' | sudo tee /etc/systemd/system/db.service > /dev/null
+> [Service]
+> ExecStart=/usr/bin/python3 /opt/shop/db.py
+> END
+$ cat <<'END' | sudo tee /etc/systemd/system/ask.service > /dev/null
+> [Unit]
+> Wants=db.service
+> After=db.service
+> 
+> [Service]
+> Type=oneshot
+> ExecStart=/usr/bin/curl -sS telnet://127.0.0.1:5432
+> END
+$ sudo systemctl daemon-reload
+$ sudo systemctl start ask
+Job for ask.service failed because the control process exited with error code.
+See "systemctl status ask.service" and "journalctl -xeu ask.service" for details.
+$ sudo journalctl -u ask -o cat -g '^curl'
+curl: (7) Failed to connect to 127.0.0.1 port 5432 after 0 ms: Could not connect to server
+```
+
+The unit says *after* the database, and still nobody answered. After what, exactly? As long as systemd knows nothing else, a service counts as started as soon as its process exists. This is `Type=simple`, the default. Our database had only begun to load. A better database tells systemd when it is ready, and the unit says that it will do so:
+
+```console
+$ sudo sed -i '/^\[Service\]/a Type=notify' /etc/systemd/system/db.service
+$ sudo systemctl daemon-reload
+$ sudo systemctl stop db
+$ sudo systemctl start ask && echo connected
+connected
+```
+
+![With simple, ask starts immediately and fails while the database is still loading for 3 seconds. With notify, ask starts after 3 seconds and succeeds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/services_ready.svg)
+
+So `Type=` answers the question when the arrow from *activating* to *active* is taken:
+
+| `Type=` | The service counts as started when |
+| --- | --- |
+| `simple` | its process exists, even if the program cannot be found |
+| `exec` | the program is really running |
+| `notify` | the program says that it is ready (`ssh` and `rsyslog` on Debian do this) |
+| `forking` | the first process has ended and left another one in the background, as old daemons do |
+| `oneshot` | the program has *finished*. For jobs that do something and end |
+| `dbus`, `idle` | its name appears on D-Bus; the other start jobs are done |
+
+For your own programs take `exec` instead of `simple`. It costs nothing, and `systemctl start` then reports a wrong path, which it otherwise does not.
+
+And why does the unit need both `Wants=` and `After=`? Because they answer different questions. `Wants=` and `Requires=` say *whether* the other unit is started too. `After=` and `Before=` say *in which order*, if both are to be started. We tried all combinations with an `app` and the database `db`:
+
+| In the unit of `app` | `systemctl start app` | If `db` cannot start | If you stop or restart `db` | If `db` crashes |
+| --- | --- | --- | --- | --- |
+| nothing, or only `After=` | starts only `app` | `app` does not notice | `app` runs on | `app` runs on |
+| `Wants=` | both at the same time | `app` runs without it | `app` runs on | `app` runs on |
+| `Wants=` and `After=` | first `db`, then `app` | `app` runs without it | `app` runs on | `app` runs on |
+| `Requires=` | both at the same time | `app` runs without it | `app` too | `app` runs on |
+| `Requires=` and `After=` | first `db`, then `app` | `app` is not started | `app` too | `app` runs on |
+| `BindsTo=` and `After=` | first `db`, then `app` | `app` is not started | `app` too | `app` is stopped |
+
+Two lines are surprising. `After=` alone never starts anything, so a unit with only this line works as long as somebody else starts the database. And `Requires=` alone does not wait, so `app` is already running when the database fails. Normally you take `Wants=` with `After=`. A good program can wait a moment and try again, and it then also survives a restart of the database. `Requires=` is for a service that makes no sense without the other one. `systemctl list-dependencies app` shows what a unit pulls in, and with `--reverse` who needs it.
+
+A frequent case is the network. A program that wants to connect to another machine as soon as it starts needs `Wants=network-online.target` and `After=network-online.target`. The similar `network.target` is reached before the machine has an address.
+
+### Changing a unit that is not yours
+
+The unit of `ssh` is in `/usr/lib/systemd/system` and belongs to its package. The next update would overwrite your changes. So leave the file alone and add a second one with only the lines that you want to change, a *drop-in*. `sudo systemctl edit ssh` opens an editor for this and reloads systemd afterwards. In a script, `--stdin` takes the text from the input:
+
+```console
+$ sudo systemctl edit --stdin ssh <<'END'
+> [Service]
+> Restart=always
+> RestartSec=5
+> END
+Successfully installed edited file '/etc/systemd/system/ssh.service.d/override.conf'.
+$ systemctl cat ssh | tail -n 5
+# /etc/systemd/system/ssh.service.d/override.conf
 [Service]
-Type=simple
-ExecStart=/not/a/real/path
-
-[Install]
-WantedBy=multi-user.target
-EOF
-```
-
-Reload and start:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start broken.service
-```
-
-#### Check Status
-
-```bash
-systemctl status broken.service
-```
-
-Example output:
-
-```text
-● broken.service - Broken Service Example
-     Loaded: loaded (/etc/systemd/system/broken.service; disabled)
-     Active: failed (Result: exit-code)
-    Process: 2500 ExecStart=/not/a/real/path (code=exited, status=203/EXEC)
-```
-
-Interpretation: 
-
-- status=203/EXEC usually means systemd could not execute the command.
-- The ExecStart path is wrong, missing, or not executable.
-
-#### Check Logs
-
-```bash
-journalctl -u broken.service -b
-```
-
-Example output:
-
-```text
-systemd[1]: broken.service: Failed to locate executable /not/a/real/path
-systemd[1]: broken.service: Failed at step EXEC spawning /not/a/real/path: No such file or directory
-```
-
-#### Fix
-
-Edit the unit:
-
-```bash
-sudo systemctl edit --full broken.service
-```
-
-Set a valid executable path.
-
-Then reload and restart:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart broken.service
-```
-
-### Scenario 4: Simulate a Service Crash and Auto-Restart
-
-Show how `Restart=` affects service behavior.
-
-#### Create a Crashing Script
-
-```bash
-sudo tee /usr/local/bin/crash-service.sh > /dev/null <<'EOF'
-#!/bin/bash
-echo "crash service started"
-sleep 2
-echo "crash service exiting with error"
-exit 1
-EOF
-
-sudo chmod +x /usr/local/bin/crash-service.sh
-```
-
-Create the unit:
-
-```bash
-sudo tee /etc/systemd/system/crash.service > /dev/null <<'EOF'
-[Unit]
-Description=Crash Test Service
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/crash-service.sh
 Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF
+RestartSec=5
+$ systemctl show ssh -p Restart -p RestartUSec -p FragmentPath
+Restart=always
+RestartUSec=5s
+FragmentPath=/usr/lib/systemd/system/ssh.service
 ```
 
-Start it:
+`systemctl cat` shows the unit with all its drop-ins, and `systemctl show` the values that are in effect, also all those that nobody has written down. `sudo systemctl revert ssh` removes your changes. If there are whole files with the same name, `/etc/systemd/system` (yours) wins over `/run/systemd/system` (until the next boot), and this one over `/usr/lib/systemd/system` (packages).
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start crash.service
-```
+One trap is waiting here. Some settings are lists, and a drop-in adds to a list. A second `ExecStart=` is refused, because a normal service can only have one. You have to empty the list first:
 
-#### Check Status
-
-```bash
-systemctl status crash.service
-```
-
-Example output:
-
-```text
-● crash.service - Crash Test Service
-     Loaded: loaded (/etc/systemd/system/crash.service; disabled)
-     Active: activating (auto-restart) (Result: exit-code)
-    Process: 2701 ExecStart=/usr/local/bin/crash-service.sh (code=exited, status=1/FAILURE)
-```
-
-Interpretation: 
-
-- The service exits with an error.
-- systemd is restarting it because Restart=always is set.
-- This can create a restart loop if the underlying problem is not fixed.
-
-#### Check Logs
-
-```bash
-journalctl -u crash.service -f
-```
-
-Example output:
-
-```text
-crash-service.sh[2701]: crash service started
-crash-service.sh[2701]: crash service exiting with error
-systemd[1]: crash.service: Main process exited, code=exited, status=1/FAILURE
-systemd[1]: crash.service: Scheduled restart job, restart counter is at 3.
-```
-
-#### Fix
-
-Fix the script or change restart policy.
-
-Stop the test:
-
-```bash
-sudo systemctl stop crash.service
-```
-
-### Scenario 5: Simulate a Port Conflict
-
-Understand why a network service may fail to start when its port is already in use.
-
-#### Simulate the Problem
-
-Start a temporary listener on port 8080:
-
-```bash
-python3 -m http.server 8080
-```
-
-In another terminal, check the port:
-
-```bash
-ss -tulnp | grep ':8080'
-```
-
-Example output:
-
-```text
-tcp LISTEN 0 5 0.0.0.0:8080 0.0.0.0:* users:(("python3",pid=3001,fd=3))
-```
-
-Now start another service configured to use the same port.
-
-Example failure log may look like:
-
-```text
-Address already in use
-Failed to bind to 0.0.0.0:8080
-```
-
-Interpretation: 
-
-- The service is not failing because systemd is broken.
-- It is failing because another process already owns the port.
-
-#### Fix
-
-Find and stop the conflicting process:
-
-```bash
-sudo ss -tulnp | grep ':8080'
-sudo kill 3001
-```
-
-Or configure one service to use a different port.
-
-### Scenario 6: Simulate a Service Configuration Error
-
-Practice checking service logs after a bad configuration change.
-
-#### Simulate the Problem
-
-For a real service like `nginx`, a bad config might cause restart failure.
-
-For a safer custom example, create a script that exits when a config file contains `bad`.
-
-```bash
-sudo tee /usr/local/bin/config-check-service.sh > /dev/null <<'EOF'
-#!/bin/bash
-if grep -q bad /etc/config-check-service.conf; then
-    echo "Bad configuration found"
-    exit 1
-fi
-
-echo "Configuration OK"
-sleep infinity
-EOF
-
-sudo chmod +x /usr/local/bin/config-check-service.sh
-echo "bad=true" | sudo tee /etc/config-check-service.conf
-```
-
-Create service:
-
-```bash
-sudo tee /etc/systemd/system/config-check.service > /dev/null <<'EOF'
-[Unit]
-Description=Config Check Service
-
+```ini
 [Service]
-Type=simple
-ExecStart=/usr/local/bin/config-check-service.sh
-
-[Install]
-WantedBy=multi-user.target
-EOF
+ExecStart=
+ExecStart=/usr/bin/python3 /opt/shop/shop.py --verbose
 ```
 
-Start it:
+Before you restart something important, let the unit be checked. A misspelled setting is ignored, and nothing but this and a line in the journal tells you:
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start config-check.service
+```console
+$ sudo sed -i 's/^Restart=/ReStart=/' /etc/systemd/system/shop.service
+$ systemd-analyze verify shop.service
+/etc/systemd/system/shop.service:7: Unknown key 'ReStart' in section [Service], ignoring.
+$ sudo sed -i 's/^ReStart=/Restart=/' /etc/systemd/system/shop.service
+$ sudo systemctl daemon-reload
 ```
 
-#### Check Status
+### What a service may use
 
-```bash
-systemctl status config-check.service
+Because every service has its own control group, the kernel can count what it uses, and limit it. This one calculates without end, and we give it a fifth of a CPU:
+
+```console
+$ sudo systemd-run --quiet --unit=spin -p CPUQuota=20% sh -c 'while :; do :; done'
+$ sleep 5; systemctl show -P CPUUsageNSec spin
+1019633000
+$ sudo systemctl stop spin
 ```
 
-Example output:
+After five seconds it has had about one second of CPU time. `systemd-run` makes a service out of any command, without a file, and `-p` takes any setting that you could write under `[Service]`. The ones you will need:
 
-```text
-Active: failed (Result: exit-code)
-Process: 3100 ExecStart=/usr/local/bin/config-check-service.sh (code=exited, status=1/FAILURE)
+| Setting | Effect |
+| --- | --- |
+| `CPUQuota=20%` | at most a fifth of one CPU. `CPUWeight=` only counts if several want it |
+| `MemoryMax=300M` | the kernel kills the service if it wants more |
+| `MemoryHigh=250M` | above this it is slowed down |
+| `TasksMax=100` | at most so many processes and threads |
+| `LimitNOFILE=65536` | open files for each process, the cure for "Too many open files" |
+| `TimeoutStopSec=30` | patience when stopping |
+
+`systemd-cgtop` shows who uses how much at the moment. What the limits do to a program is measured in [Performance Monitoring](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md) and [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md).
+
+The last line of the table is about the end of a service. `systemctl stop` sends `SIGTERM` to all its processes, waits 90 seconds, and then sends `SIGKILL`. If a stop always takes exactly 90 seconds, the program ignores the signal. `systemctl restart` is a stop and a start. `systemctl reload` lets the program run and asks it to read *its own* configuration again, with the command in `ExecReload=`. Not every service has one, and `reload-or-restart` takes what is there. Do not confuse it with `daemon-reload`, which makes systemd read the *units* again.
+
+### What a service may see
+
+Here is the second mistake in the shop. It opens the path that the visitor sends, and the visitor may send `..`:
+
+```console
+$ curl -s --path-as-is localhost:8080/../../home/ada/diary.txt
+Dear diary, the shop has a hole.
 ```
 
-#### Check Logs
+Such holes are found in serious programs every week. You cannot prevent them all, but you can decide what a hole is worth. A shop that sells bread does not need `/home`. It does not need to write to `/usr`, to load kernel modules, or to become root. systemd can take all of this away, and the program does not have to be changed:
 
-```bash
-journalctl -u config-check.service -b
+```console
+$ sudo systemctl edit --stdin shop <<'END'
+> [Service]
+> ProtectHome=yes
+> ProtectSystem=strict
+> PrivateTmp=yes
+> PrivateDevices=yes
+> NoNewPrivileges=yes
+> CapabilityBoundingSet=
+> SystemCallFilter=@system-service
+> END
+Successfully installed edited file '/etc/systemd/system/shop.service.d/override.conf'.
+$ sudo systemctl restart shop; sleep 1
+$ curl -s localhost:8080/bread
+2 loaves left
+$ curl -s --path-as-is localhost:8080/../../home/ada/diary.txt
+$ sudo journalctl -u shop -o cat -g '^PermissionError'
+PermissionError: [Errno 13] Permission denied: '/srv/shop/../../home/ada/diary.txt'
 ```
 
-Example output:
+The hole is still there, but it leads nowhere. This service cannot even open `/home`. `ProtectSystem=strict` makes the whole filesystem read-only for it. If it has data to keep, `StateDirectory=shop` creates `/var/lib/shop`, gives it to the user and leaves it writable. `systemd-analyze security` gives points for all this, from 10 (everything is possible) to 0. We added the settings one after the other:
 
-```text
-config-check-service.sh[3100]: Bad configuration found
+![The exposure of the service falls from 9.6 with no settings to 2.6 with twelve settings](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/services_exposure.svg)
+
+The number says what a broken service *could* do. It says nothing about whether the program is good. Add the lines one by one and try the service after each, because a program that really needs one of these things fails in strange ways. The first lines are the most useful and hardly ever harm.
+
+### Services that are started by something else
+
+A service need not run all the time. Other kinds of units start it when it is needed. A *timer* does it at a certain time, as cron does. You need two files with the same name, the job and the timer:
+
+```console
+$ cat <<'END' | sudo tee /etc/systemd/system/backup.service > /dev/null
+> [Service]
+> Type=oneshot
+> ExecStart=/usr/bin/tar -czf /var/backups/shop.tar.gz -C /srv shop
+> END
+$ cat <<'END' | sudo tee /etc/systemd/system/backup.timer > /dev/null
+> [Timer]
+> OnCalendar=*-*-* 02:30
+> RandomizedDelaySec=10min
+> Persistent=true
+> 
+> [Install]
+> WantedBy=timers.target
+> END
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable -q --now backup.timer
+$ systemctl list-timers backup.timer
+NEXT                        LEFT LAST PASSED UNIT         ACTIVATES
+Tue 2026-12-29 02:35:16 UTC  17h -         - backup.timer backup.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+$ sudo systemctl start backup
+$ systemctl status -n 0 backup
+○ backup.service
+     Loaded: loaded (/etc/systemd/system/backup.service; static)
+     Active: inactive (dead) since Mon 2026-12-28 09:00:23 UTC; 5ms ago
+ Invocation: 84fd26abd20f4e8488648c00ee227cac
+TriggeredBy: ● backup.timer
+    Process: 1009 ExecStart=/usr/bin/tar -czf /var/backups/shop.tar.gz -C /srv shop (code=exited, status=0/SUCCESS)
+   Main PID: 1009 (code=exited, status=0/SUCCESS)
+   Mem peak: 1.8M
+        CPU: 4ms
 ```
 
-Interpretation: 
+We enable the *timer*, not the service, and then start the job once by hand to see whether it works. It is `inactive` afterwards, and for a `oneshot` that is right: `status=0/SUCCESS` says that it has done its work. (With `RemainAfterExit=yes` it would stay `active`, which is useful for a job that switches something on.) `Persistent=true` makes up for a run that was missed because the machine was off. `RandomizedDelaySec=` spreads the start, so that a hundred servers do not all begin at 02:30. For times relative to something else there are `OnBootSec=10min` (after the boot) and `OnUnitActiveSec=1h` (after the last run). A timer may be up to a minute late, unless you set `AccuracySec=`, because systemd likes to wake up the machine once for several timers. `systemd-analyze calendar '*:0/15'` explains an expression and tells when it comes next. When cron is the better choice is discussed in [Cron](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md).
 
-- The service started successfully enough to run the script.
-- The script rejected the configuration and exited.
-- The issue is application configuration, not systemd itself.
+A *socket* unit opens a port and starts the service when somebody connects. A *path* unit waits for a file, see [Inotify](https://github.com/djeada/Linux-Notes/blob/main/notes/inotify.md). The disks from `/etc/fstab` become *mount* units, and *targets* group others. All of them can stand after `After=` and `Wants=`.
 
-#### Fix
+And every user has a small systemd of his own, `systemctl --user`, with units in `~/.config/systemd/user`. It needs no `sudo`, and it ends with your last session unless `sudo loginctl enable-linger ada` lets it stay.
 
-```bash
-echo "good=true" | sudo tee /etc/config-check-service.conf
-sudo systemctl restart config-check.service
-```
+### When it does not work
 
-### Scenario 7: Simulate a Missing Dependency or Wrong Startup Order
+| What you see | What it usually means |
+| --- | --- |
+| `Unit x.service could not be found` | the package is missing, the name is different, or `daemon-reload` was forgotten |
+| `status=203/EXEC` | the program cannot be started: wrong path, no `x` permission, no `#!` line |
+| `status=217/USER`, `200/CHDIR` | the user in `User=` or the directory in `WorkingDirectory=` does not exist |
+| another `status=` | the program itself has ended, and the reason is in the journal |
+| `Address already in use` in the journal | the port is taken. `sudo ss -tlnp` shows by whom, see [Ports](https://github.com/djeada/Linux-Notes/blob/main/notes/ports.md) |
+| `Start request repeated too quickly` | look further up in the journal for the first error, then `reset-failed` |
+| `A dependency job for x.service failed` | the culprit is another unit, `systemctl --failed` |
+| active, but not reachable | it listens only on 127.0.0.1, or a firewall is in between |
+| works by hand, but not as a service | another user, another directory, and hardly any environment variables |
+| works, but not after a boot | not enabled, or it starts before the network or a disk is there |
 
-Understand service ordering with `After=` and `Wants=`.
+The first two commands are always the same, `systemctl status NAME` and `sudo journalctl -u NAME -b`. Scripts ask with `systemctl is-active --quiet NAME`, which prints nothing and has the exit status 0 only if the service is active. Many servers can check their configuration before you restart them: `sudo sshd -t`, `sudo nginx -t`, `sudo apachectl configtest`. Do it, or a typing mistake turns a restart into a failure.
 
-Suppose a service needs the network before starting.
+On old machines, and in old instructions, you find scripts in `/etc/init.d` that are started with `service httpd start` and enabled with `chkconfig httpd on`. Where the command `service` still exists, it only calls `systemctl`. In RHEL 10 neither of the two is installed any more. Some distributions without systemd, such as Alpine, use OpenRC with `rc-service` and `rc-update`.
 
-A unit may include:
+### Exercises
 
-```systemd
-[Unit]
-Description=Network Dependent App
-Wants=network-online.target
-After=network-online.target
-```
+**1.** Write a unit for `python3 -m http.server 8000` that shows the files in `/srv`, runs as the user `nobody`, always comes back five seconds after it has ended, and starts at boot. How do you check each of the four?
 
-Meaning:
+<details>
+<summary>Answer</summary>
 
-- Wants asks systemd to start network-online.target too.
-- After controls ordering, so this service starts after network-online.target.
-
-#### Check Dependencies
-
-```bash
-systemctl list-dependencies network-online.target
-```
-
-Check reverse dependencies:
-
-```bash
-systemctl list-dependencies --reverse network-online.target
-```
-
-Interpretation: 
-
-- If a network-dependent service starts too early, it may fail because DNS or network routes are not ready.
-- Use After= and Wants= carefully to express startup requirements.
-
-Important note:
-
-- After= only controls order.
-- It does not automatically pull in the dependency.
-- Use Wants= or Requires= when the other unit should also be started.
-
-### Scenario 8: Simulate a Failed Service and Reset Its State
-
-Understand failed state and how to clear it.
-
-#### Simulate Failure
-
-Use the broken service:
-
-```bash
-sudo systemctl start broken.service
-```
-
-Check failed services:
-
-```bash
-systemctl --failed
-```
-
-Example output:
-
-```text
-UNIT             LOAD   ACTIVE SUB    DESCRIPTION
-broken.service   loaded failed failed Broken Service Example
-```
-
-Interpretation: 
-
-- systemd remembers that the service failed.
-- Even after fixing the issue, the failed state may remain until reset.
-
-#### Reset Failed State
-
-```bash
-sudo systemctl reset-failed broken.service
-```
-
-Check again:
-
-```bash
-systemctl --failed
-```
-
-Expected output:
-
-```text
-0 loaded units listed.
-```
-
-### Scenario 9: Simulate a Masked Service
-
-Understand why a service may refuse to start even though it exists.
-
-#### Simulate
-
-```bash
-sudo systemctl mask sample.service
-```
-
-Try to start it:
-
-```bash
-sudo systemctl start sample.service
-```
-
-Example output:
-
-```text
-Failed to start sample.service: Unit sample.service is masked.
-```
-
-Interpretation: 
-
-- The service is intentionally blocked.
-- Starting it is not allowed while it is masked.
-
-#### Fix
-
-```bash
-sudo systemctl unmask sample.service
-sudo systemctl start sample.service
-```
-
-### Scenario 10: Simulate a Service Consuming Too Much CPU
-
-Use service monitoring tools to identify a resource-heavy service.
-
-#### Create a CPU-Heavy Service
-
-```bash
-sudo tee /usr/local/bin/cpu-service.sh > /dev/null <<'EOF'
-#!/bin/bash
-while true; do
-    :
-done
-EOF
-
-sudo chmod +x /usr/local/bin/cpu-service.sh
-```
-
-Create unit:
-
-```bash
-sudo tee /etc/systemd/system/cpu-test.service > /dev/null <<'EOF'
-[Unit]
-Description=CPU Test Service
-
+```ini
 [Service]
-Type=simple
-ExecStart=/usr/local/bin/cpu-service.sh
+Type=exec
+ExecStart=/usr/bin/python3 -m http.server 8000
+WorkingDirectory=/srv
+User=nobody
+Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
-EOF
 ```
 
-Start:
+After `sudo systemctl daemon-reload` and `sudo systemctl enable --now web`: `curl localhost:8000` shows the files, `ps -o user= -p $(systemctl show -P MainPID web)` the user. After `sudo kill -9` with this number, `curl` fails for five seconds and then works again. `systemctl is-enabled web` answers the last question, and only a reboot really proves it.
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start cpu-test.service
-```
+</details>
 
-#### Check with `systemctl status`
+**2.** Two services want the same port. Start the second one while the first is running, with `Type=simple` and without `Restart=`. What do `systemctl start` and `echo $?` tell you? Where do you find the reason?
 
-```bash
-systemctl status cpu-test.service
-```
+<details>
+<summary>Answer</summary>
 
-Example output:
+`start` reports nothing, and the exit status is 0, because the process did exist for a moment. A second later `systemctl is-active` says `failed`. The reason is in the journal, `OSError: [Errno 98] Address already in use`, and `sudo ss -tlnp 'sport = 8000'` shows who has the port. A script that starts a service should therefore not rely on the exit status of `start`, but ask the service itself, for example with `curl`.
 
-```text
-● cpu-test.service - CPU Test Service
-     Active: active (running)
-   Main PID: 3500 (cpu-service.sh)
-      Tasks: 1
-        CPU: 1min 20s
-```
+</details>
 
-#### Check with `top`
+**3.** A colleague's unit contains `After=postgresql.service` and nothing else about the database. On the test machine it works. On a new server the program starts without a database. Why? He changes it to `Requires=postgresql.service` as well. What happens the next time somebody restarts PostgreSQL?
 
-```bash
-top -p 3500
-```
+<details>
+<summary>Answer</summary>
 
-Example output:
+`After=` only sets the order in case both are started. On the test machine PostgreSQL was enabled, on the new server it was not, or not even installed. With `Requires=` the database is started too, but every restart of it now also restarts his program. Often `Wants=` with `After=` is better, together with a program that connects again when the connection is lost.
 
-```text
-PID USER  PR NI  VIRT RES SHR S %CPU %MEM TIME+ COMMAND
-3500 root 20  0  4000 900 800 R 99.9  0.0  1:20 cpu-service.sh
-```
+</details>
 
-Interpretation: 
+**4.** Install a server that you have never used, for example `vsftpd`, on a test machine. Find out which unit it brought, whether it is running and enabled, on which port it listens, where its configuration is, and where it writes its log.
 
-- The service is active.
-- Its main process is consuming nearly one full CPU core.
-- This is a service-level CPU bottleneck.
+<details>
+<summary>Answer</summary>
 
-#### Fix
+`dpkg -L vsftpd | grep -E 'service|/etc'` (or `rpm -ql`) lists the unit and the configuration, `/etc/vsftpd.conf` on Debian and `/etc/vsftpd/vsftpd.conf` in the Red Hat family. `systemctl status vsftpd` shows that Debian has started and enabled it at once. The Red Hat family does neither, there you need `enable --now`. `sudo ss -tlnp` shows port 21. After the first attempt to connect, for example with `curl ftp://localhost/`, there is a new file `/var/log/vsftpd.log`. Look at `anonymous_enable` and `write_enable` before you let anybody in, and remember that FTP sends passwords in clear text. SFTP, which every SSH server can do, is nearly always the better choice.
 
-Stop the test service:
+</details>
 
-```bash
-sudo systemctl stop cpu-test.service
-```
+**5.** `systemd-analyze security ssh` gives the SSH server 9.6 points, "UNSAFE". Is it a good idea to add `ProtectHome=yes`?
 
-For real services, investigate configuration, loops, workload spikes, or bugs.
+<details>
+<summary>Answer</summary>
 
-### Scenario 11: Create a One-Shot Service
+No. Everything that you do after logging in is started by this service and inherits its view of the filesystem. We tried it: every login ended with "Could not chdir to home directory /home/ada: Permission denied". The points say how much a service *may* do, and a login server has to be able to do nearly everything. Protect it in other ways, with keys instead of passwords. The settings are for services with one narrow task.
 
-Understand services that run once and exit successfully.
+</details>
 
-Create script:
+**6.** A backup runs with `OnCalendar=daily` and `Persistent=true` on a laptop that was switched off for a week. How many backups are made when it is switched on again, and when?
 
-```bash
-sudo tee /usr/local/bin/oneshot-task.sh > /dev/null <<'EOF'
-#!/bin/bash
-echo "$(date): oneshot task ran" >> /var/log/oneshot-task.log
-EOF
+<details>
+<summary>Answer</summary>
 
-sudo chmod +x /usr/local/bin/oneshot-task.sh
-```
+One, soon after the start. systemd keeps the time of the last run in `/var/lib/systemd/timers`, sees that at least one date was missed, and starts the job once. If the program is heavy, add `RandomizedDelaySec=` so that it does not start in the same minute in which you want to work.
 
-Create unit:
-
-```bash
-sudo tee /etc/systemd/system/oneshot-task.service > /dev/null <<'EOF'
-[Unit]
-Description=One Shot Task Example
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/oneshot-task.sh
-
-[Install]
-WantedBy=multi-user.target
-EOF
-```
-
-Run:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start oneshot-task.service
-```
-
-Check status:
-
-```bash
-systemctl status oneshot-task.service
-```
-
-Example output:
-
-```text
-Active: inactive (dead)
-Process: 3600 ExecStart=/usr/local/bin/oneshot-task.sh (code=exited, status=0/SUCCESS)
-```
-
-Interpretation: 
-
-- The service is inactive now because the task finished.
-- This is normal for Type=oneshot.
-- status=0/SUCCESS means it completed successfully.
-
-### Scenario 12: Timers as Scheduled Services
-
-Understand systemd timers as an alternative to cron.
-
-A timer activates a service on a schedule.
-
-Create a timer for the one-shot task:
-
-```bash
-sudo tee /etc/systemd/system/oneshot-task.timer > /dev/null <<'EOF'
-[Unit]
-Description=Run oneshot task every minute
-
-[Timer]
-OnCalendar=*:0/1
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF
-```
-
-Reload and start timer:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now oneshot-task.timer
-```
-
-List timers:
-
-```bash
-systemctl list-timers --all
-```
-
-Example output:
-
-```text
-NEXT                        LEFT LAST                        PASSED UNIT                 ACTIVATES
-Mon 2026-06-01 14:01:00     30s  Mon 2026-06-01 14:00:00     30s    oneshot-task.timer   oneshot-task.service
-```
-
-Interpretation: 
-
-- The timer runs oneshot-task.service every minute.
-- The ACTIVATES column shows which service the timer starts.
-
-### Service Troubleshooting Workflow
-
-When a service is not working, troubleshoot in layers.
-
-1. Is the service installed?
-2. Does systemd know about the unit?
-3. Is it enabled for boot?
-4. Is it active right now?
-5. Did it fail?
-6. What do the logs say?
-7. Is the configuration valid?
-8. Are required ports available?
-9. Are dependencies ready?
-10. Are permissions, users, or paths wrong?
-
-### Step 1: Check Unit Exists
-
-```bash
-systemctl status service-name.service
-```
-
-If output says:
-
-```text
-Unit service-name.service could not be found.
-```
-
-then the package may not be installed, or the unit name may be wrong.
-
-Search unit files:
-
-```bash
-systemctl list-unit-files | grep service-name
-```
-
-### Step 2: Check Active State
-
-```bash
-systemctl is-active service-name.service
-```
-
-Possible output:
-
-- active
-- inactive
-- failed
-- unknown
-
-### Step 3: Check Boot State
-
-```bash
-systemctl is-enabled service-name.service
-```
-
-Possible output:
-
-- enabled
-- disabled
-- static
-- masked
-
-### Step 4: Read Status
-
-```bash
-systemctl status service-name.service
-```
-
-Look for:
-
-- Loaded
-- Active
-- Main PID
-- status code
-- recent log lines
-
-### Step 5: Read Logs
-
-```bash
-journalctl -u service-name.service -b
-```
-
-Follow logs:
-
-```bash
-journalctl -u service-name.service -f
-```
-
-### Step 6: Check Ports
-
-For network services:
-
-```bash
-sudo ss -tulnp
-```
-
-Example:
-
-```bash
-sudo ss -tulnp | grep ':80'
-```
-
-This helps answer:
-
-- Is the service listening?
-- Is another process already using the port?
-- Is it listening on localhost only or all interfaces?
-
-### Step 7: Check Processes
-
-```bash
-ps -ef | grep service-name
-```
-
-or use systemd’s process tree:
-
-```bash
-systemctl status service-name.service
-```
-
-### Step 8: Check Configuration
-
-Many services have a built-in config test.
-
-Examples:
-
-```bash
-sudo nginx -t
-sudo apachectl configtest
-sudo sshd -t
-```
-
-If available, always test configuration before restarting production services.
-
-### Common Service Problems and Fixes
-
-#### Problem: Service Not Found
-
-Example:
-
-```text
-Unit nginx.service could not be found.
-```
-
-Possible causes:
-
-- package not installed
-- wrong service name
-- unit file not reloaded
-- custom unit placed in wrong location
-
-Fix:
-
-```bash
-sudo systemctl daemon-reload
-systemctl list-unit-files | grep nginx
-```
-
-#### Problem: Service Failed to Start
-
-Check:
-
-```bash
-systemctl status service-name.service
-journalctl -u service-name.service -b
-```
-
-Common causes:
-
-- bad configuration
-- missing executable
-- wrong permissions
-- port already in use
-- missing dependency
-- invalid user or group
-- missing directory
-
-#### Problem: Service Running but Not Reachable
-
-Check:
-
-```bash
-systemctl status service-name.service
-sudo ss -tulnp
-journalctl -u service-name.service -b
-```
-
-Possible causes:
-
-- service listens only on localhost
-- firewall blocks access
-- wrong port
-- network problem
-- application-level access control
-- SELinux/AppArmor policy
-
-#### Problem: Service Starts Manually but Not at Boot
-
-Check:
-
-```bash
-systemctl is-enabled service-name.service
-systemctl status service-name.service
-```
-
-If disabled:
-
-```bash
-sudo systemctl enable service-name.service
-```
-
-If enabled but still fails at boot, check:
-
-```bash
-journalctl -u service-name.service -b
-systemctl list-dependencies service-name.service
-```
-
-Possible causes:
-
-- starts before network is ready
-- missing mount at boot
-- environment differs at boot
-- dependency missing
-- permissions or path issue
-
-#### Problem: Service Keeps Restarting
-
-Check:
-
-```bash
-systemctl status service-name.service
-journalctl -u service-name.service -b
-```
-
-Look for:
-
-- Scheduled restart job
-- restart counter
-- exit-code
-- core dump
-- configuration errors
-
-Possible causes:
-
-- application crashes
-- bad config
-- missing file
-- health check failure
-- Restart=always hides repeated failure
-
-### Useful Command Summary
-
-Service state:
-
-```bash
-systemctl status service.service
-systemctl is-active service.service
-systemctl is-enabled service.service
-systemctl --failed
-```
-
-Start and stop:
-
-```bash
-sudo systemctl start service.service
-sudo systemctl stop service.service
-sudo systemctl restart service.service
-sudo systemctl reload service.service
-sudo systemctl reload-or-restart service.service
-```
-
-Boot behavior:
-
-```bash
-sudo systemctl enable service.service
-sudo systemctl disable service.service
-sudo systemctl enable --now service.service
-sudo systemctl disable --now service.service
-```
-
-Masking:
-
-```bash
-sudo systemctl mask service.service
-sudo systemctl unmask service.service
-```
-
-Listing:
-
-```bash
-systemctl list-units --type=service
-systemctl list-units --type=service --all
-systemctl list-unit-files --type=service
-systemctl list-timers --all
-```
-
-Logs:
-
-```bash
-journalctl -u service.service
-journalctl -u service.service -b
-journalctl -u service.service -f
-journalctl -u service.service -n 50
-```
-
-Dependencies:
-
-```bash
-systemctl list-dependencies service.service
-systemctl list-dependencies --reverse service.service
-```
-
-Ports and processes:
-
-```bash
-sudo ss -tulnp
-ps -ef | grep service-name
-```
-
-Custom units:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl edit --full service.service
-sudo systemctl reset-failed service.service
-```
-
-### Safe Lab Cleanup
-
-If you created the sample services, clean them up:
-
-```bash
-sudo systemctl stop sample.service broken.service crash.service config-check.service cpu-test.service oneshot-task.timer oneshot-task.service 2>/dev/null
-
-sudo systemctl disable sample.service broken.service crash.service config-check.service cpu-test.service oneshot-task.timer oneshot-task.service 2>/dev/null
-
-sudo rm -f /etc/systemd/system/sample.service
-sudo rm -f /etc/systemd/system/broken.service
-sudo rm -f /etc/systemd/system/crash.service
-sudo rm -f /etc/systemd/system/config-check.service
-sudo rm -f /etc/systemd/system/cpu-test.service
-sudo rm -f /etc/systemd/system/oneshot-task.service
-sudo rm -f /etc/systemd/system/oneshot-task.timer
-
-sudo rm -f /usr/local/bin/sample-service.sh
-sudo rm -f /usr/local/bin/crash-service.sh
-sudo rm -f /usr/local/bin/config-check-service.sh
-sudo rm -f /usr/local/bin/cpu-service.sh
-sudo rm -f /usr/local/bin/oneshot-task.sh
-sudo rm -f /etc/config-check-service.conf
-
-sudo systemctl daemon-reload
-sudo systemctl reset-failed
-```
-
-### Challenges
-
-1. Use `systemctl list-units --type=service --all` to list active and inactive services. Pick five services and explain what each one does.
-2. Choose one service and inspect it with `systemctl status`, `systemctl is-active`, and `systemctl is-enabled`. Explain the difference between active and enabled.
-3. Start, stop, restart, enable, and disable a safe test service. Record the command and output for each action.
-4. Use `journalctl -u service-name -b` to inspect logs for a service. Identify when it started and whether it produced errors.
-5. Install and configure a simple service such as `vsftpd`, `nginx`, or `openssh-server` on a lab machine. Verify that it is running and listening on the expected port.
-6. Use `ss -tulnp` to identify which services are listening on network ports.
-7. Create a custom systemd service that runs a script. Start it, check its status, view logs, enable it, and then clean it up.
-8. Create a broken service with an invalid `ExecStart`. Start it, inspect the failure, fix it, and restart it.
-9. Create a one-shot service and a timer that runs it every minute. Use `systemctl list-timers --all` to verify the schedule.
-10. Explain the difference between a process, daemon, and service using examples such as `sshd`, `nginx`, and a one-shot backup task.
+</details>

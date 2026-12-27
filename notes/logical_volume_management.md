@@ -1,1663 +1,418 @@
-## Disk Partitions, Volumes, and LVM
+## Logical Volumes (LVM)
 
-Storage devices such as HDDs, SSDs, USB drives, and virtual disks provide raw space. Before that space can be used conveniently, it usually needs to be divided, organized, formatted, and mounted.
+The disk with the photos is full. A second disk is empty. With [partitions](https://github.com/djeada/Linux-Notes/blob/main/notes/partitions.md), you are stuck: a partition is one piece of one disk, so it can neither jump over its neighbour nor continue on another disk. You would have to copy everything to a larger disk, and do it again next year.
 
-Linux storage can be understood in layers.
+LVM, the *logical volume manager*, removes this limit with a simple idea. It puts a table between the filesystem and the disks. The filesystem sees one long, continuous device. When it asks for a block, the kernel looks up in the table on which disk and at which place this block really lies. If you want to make the device longer, you add lines to the table. If you want to move the data to another disk, you copy them and change the lines, while the filesystem notices nothing.
 
-```text
-Physical disk
-    |
-    v
-Partition
-    |
-    v
-Filesystem
-    |
-    v
-Mount point
-    |
-    v
-Usable files and directories
-```
-
-With LVM, there are extra layers that make storage more flexible.
-
-```text
-Physical disk or partition
-    |
-    v
-Physical Volume, PV
-    |
-    v
-Volume Group, VG
-    |
-    v
-Logical Volume, LV
-    |
-    v
-Filesystem
-    |
-    v
-Mount point
-```
-
-The main idea is that normal partitions are relatively fixed, while LVM gives you a flexible storage pool that can be expanded, resized, and organized more easily.
-
-### Partitions
-
-A partition is a section of a storage device.
-
-A physical disk can be divided into multiple partitions. Each partition can be used for a different purpose.
-
-For example, a disk might contain:
-
-```text
-/boot       boot files
-/           root filesystem
-/home       user files
-swap        swap space
-```
-
-A simple partition layout might look like this:
-
-```text
-Disk: /dev/sda
-+-------------+----------------+----------------+
-| /dev/sda1   | /dev/sda2      | /dev/sda3      |
-| /boot       | /              | /home          |
-| 1G          | 40G            | 200G           |
-+-------------+----------------+----------------+
-```
-
-Partitions are useful because they separate storage into independent regions. This can help with organization, booting, security, backups, and system recovery.
-
-### Partition Tables
-
-A partition table describes how a disk is divided into partitions.
-
-The two most common partition table types are:
-
-```text
-MBR
-GPT
-```
-
-MBR is older. GPT is newer and more common on modern systems.
-
-### MBR Partitions
-
-MBR stands for Master Boot Record.
-
-MBR has an important limitation: it supports only four primary partitions.
-
-To work around this, MBR uses extended and logical partitions.
-
-```text
-MBR Disk
-+-------------+-------------+-------------------------------+
-| Primary 1   | Primary 2   | Extended Partition            |
-|             |             | +----------+ +-------------+  |
-|             |             | | Logical  | | Logical     |  |
-|             |             | | Part 1   | | Part 2      |  |
-|             |             | +----------+ +-------------+  |
-+-------------+-------------+-------------------------------+
-```
-
-The extended partition is a container. It does not directly hold a filesystem in the normal way. Instead, it contains logical partitions.
-
-Important point:
-
-```text
-Primary, extended, and logical partitions are mainly MBR concepts.
-```
-
-### GPT Partitions
-
-GPT stands for GUID Partition Table.
-
-GPT is the modern partitioning scheme. It avoids many MBR limitations.
-
-With GPT:
-
-* No need for extended partitions
-* No need for logical partitions
-* Supports many partitions
-* Better support for large disks
-* More robust partition metadata
-
-A GPT disk looks simpler conceptually:
-
-```text
-GPT Disk
-+-------------+-------------+-------------+-------------+
-| Partition 1 | Partition 2 | Partition 3 | Partition 4 |
-+-------------+-------------+-------------+-------------+
-```
-
-On modern Linux systems, GPT is usually preferred unless there is a specific compatibility reason to use MBR.
-
-### Volumes
-
-A volume is a usable storage area that can contain a filesystem.
-
-A volume may be a simple partition, such as:
-
-```text
-/dev/sda1
-```
-
-or it may be a logical volume created by LVM, such as:
-
-```text
-/dev/vg_data/lv_home
-```
-
-The important difference is that a partition is tied directly to a section of one disk, while a logical volume can be created from a flexible storage pool.
-
-### Partition vs Volume
-
-A partition is a physical division of a disk.
-
-A volume is a usable storage unit that usually contains a filesystem.
-
-A simple partition-based setup looks like this:
-
-```text
-Disk
- |
- +--> Partition
-        |
-        +--> Filesystem
-               |
-               +--> Mount point
-```
-
-An LVM-based setup looks like this:
-
-```text
-Disk or partition
- |
- +--> Physical Volume
-        |
-        +--> Volume Group
-               |
-               +--> Logical Volume
-                      |
-                      +--> Filesystem
-                             |
-                             +--> Mount point
-```
-
-In everyday use, both a partition and a logical volume can be formatted and mounted.
-
-The difference is in how flexible they are to manage.
-
-### Why Use LVM?
-
-LVM stands for Logical Volume Manager.
-
-LVM allows Linux systems to manage storage more flexibly than traditional partitions.
-
-With LVM, you can:
-
-* Combine multiple disks into one storage pool
-* Create logical volumes from that pool
-* Extend logical volumes when more space is needed
-* Reduce some logical volumes carefully
-* Move data between disks
-* Create snapshots
-* Add new disks to existing storage
-* Manage storage using meaningful names
-
-For example, instead of being locked into a fixed `/home` partition size, you could create a logical volume for `/home` and expand it later if users need more space.
-
-### LVM Big Picture
-
-LVM has three main layers:
-
-```text
-Physical Volume, PV
-Volume Group, VG
-Logical Volume, LV
-```
-
-A physical volume is a disk or partition prepared for LVM.
-
-A volume group is a pool of storage made from one or more physical volumes.
-
-A logical volume is a usable storage unit created inside a volume group.
-
-```text
-|-----------------|     |-----------------|     |-----------------|
-| Physical Volume |     | Physical Volume |     | Physical Volume |
-| PV: /dev/sdb    |     | PV: /dev/sdc    |     | PV: /dev/sdd    |
-| Size: 50G       |     | Size: 100G      |     | Size: 150G      |
-|-----------------|     |-----------------|     |-----------------|
-        |                       |                       |
-        +-----------------------+-----------------------+
-                                |
-                                v
-|------------------------------------------------------------------|
-|                      Volume Group: TEST                          |
-|                        Total Size: 300G                          |
-|                                                                  |
-|  |------------------|     |------------------|                   |
-|  | Logical Volume   |     | Logical Volume   |   Free Space      |
-|  | vol_name_1       |     | vol_name_2       |   30G             |
-|  | Size: 180G       |     | Size: 90G        |                   |
-|  |------------------|     |------------------|                   |
-|                                                                  |
-|------------------------------------------------------------------|
-```
-
-This means:
-
-* `/dev/sdb`, `/dev/sdc`, and `/dev/sdd` are physical volumes
-* They are combined into a volume group named `TEST`
-* Logical volumes are created from space inside `TEST`
-* Unused space remains available for future expansion
-
-### Physical Volumes
-
-A physical volume, or PV, is a disk or partition initialized for use by LVM.
-
-Examples:
-
-```text
-/dev/sdb
-/dev/sdc1
-/dev/nvme1n1p3
-```
-
-A PV is not normally mounted directly. Instead, it becomes part of a volume group.
-
-To create a physical volume:
-
-```bash
-sudo pvcreate /dev/sdb
-```
-
-To view physical volumes:
-
-```bash
-sudo pvs
-```
-
-Example output:
-
-```text
-PV         VG      Fmt  Attr PSize   PFree
-/dev/sdb   TEST    lvm2 a--   50.00g  0
-/dev/sdc   TEST    lvm2 a--  100.00g 10.00g
-/dev/sdd   TEST    lvm2 a--  150.00g 20.00g
-```
-
-Interpretation:
-
-| Field     | Description                    |
-| --------- | ------------------------------ |
-| **PV**    | Physical volume device         |
-| **VG**    | Volume group the PV belongs to |
-| **PSize** | Total size of the PV           |
-| **PFree** | Unused space on that PV        |
-
-### Volume Groups
-
-A volume group, or VG, is a storage pool made from one or more physical volumes.
-
-Example:
-
-```text
-TEST
-```
-
-A VG combines the capacity of all physical volumes assigned to it.
-
-To create a volume group:
-
-```bash
-sudo vgcreate TEST /dev/sdb
-```
-
-To add more physical volumes to an existing volume group:
-
-```bash
-sudo vgextend TEST /dev/sdc /dev/sdd
-```
-
-To view volume groups:
-
-```bash
-sudo vgs
-```
-
-Example output:
-
-```text
-VG     #PV #LV #SN Attr   VSize    VFree
-TEST     3   2   0 wz--n- 300.00g  30.00g
-```
-
-Interpretation:
-
-| Field     | Description                             |
-| --------- | --------------------------------------- |
-| **#PV**   | Number of physical volumes in the group |
-| **#LV**   | Number of logical volumes in the group  |
-| **VSize** | Total size of the volume group          |
-| **VFree** | Unused space still available            |
-
-The `VFree` value is important. It tells you how much space is available for new logical volumes or for extending existing ones.
-
-### Logical Volumes
-
-A logical volume, or LV, is the usable storage area created inside a volume group.
-
-It behaves much like a partition. You can format it, mount it, and store files on it.
-
-Examples:
-
-```text
-/dev/TEST/vol_name_1
-/dev/mapper/TEST-vol_name_1
-```
-
-Both paths usually refer to the same logical volume.
-
-To create a logical volume:
-
-```bash
-sudo lvcreate -L 20G -n vol_name_1 TEST
-```
-
-This creates a 20 GB logical volume named `vol_name_1` inside the volume group `TEST`.
-
-To view logical volumes:
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV          VG    Attr       LSize   Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
-vol_name_1  TEST  -wi-a----- 180.00g
-vol_name_2  TEST  -wi-a-----  90.00g
-```
-
-Interpretation:
-
-| Field     | Description         |
-| --------- | ------------------- |
-| **LV**    | Logical volume name |
-| **VG**    | Volume group name   |
-| **LSize** | Logical volume size |
-| **Attr**  | Volume attributes   |
-
-### Filesystems on Logical Volumes
-
-A logical volume is not ready for normal file storage until it has a filesystem.
-
-For example, to create an ext4 filesystem:
-
-```bash
-sudo mkfs.ext4 /dev/TEST/vol_name_1
-```
-
-Then create a mount point:
-
-```bash
-sudo mkdir -p /mnt/mydata
-```
-
-Mount it:
-
-```bash
-sudo mount /dev/TEST/vol_name_1 /mnt/mydata
-```
-
-Check it:
-
-```bash
-df -h /mnt/mydata
-```
-
-Example output:
-
-```text
-Filesystem                    Size  Used Avail Use% Mounted on
-/dev/mapper/TEST-vol_name_1    20G   24K   19G   1% /mnt/mydata
-```
-
-Interpretation:
-
-```text
-The logical volume is formatted, mounted, and usable.
-Files written to /mnt/mydata are stored on the LV.
-```
-
-### LVM Naming
-
-LVM names usually follow this pattern:
-
-```text
-/dev/VOLUME_GROUP/LOGICAL_VOLUME
-```
-
-Example:
-
-```text
-/dev/TEST/vol_name_1
-```
-
-Linux may also show the same LV under `/dev/mapper`:
-
-```text
-/dev/mapper/TEST-vol_name_1
-```
-
-Both refer to the same logical volume.
-
-### Basic LVM Creation Workflow
-
-A full LVM setup usually follows this order:
-
-1. Identify disks or partitions
-2. Create physical volumes
-3. Create a volume group
-4. Create logical volumes
-5. Create filesystems
-6. Create mount points
-7. Mount logical volumes
-8. Optionally configure /etc/fstab
-
-Example:
-
-```bash
-sudo pvcreate /dev/sdb /dev/sdc /dev/sdd
-sudo vgcreate TEST /dev/sdb
-sudo vgextend TEST /dev/sdc /dev/sdd
-
-sudo lvcreate -L 20G -n vol_name_1 TEST
-sudo lvcreate -L 12G -n vol_name_2 TEST
-
-sudo mkfs.ext4 /dev/TEST/vol_name_1
-sudo mkdir -p /mnt/vol1
-sudo mount /dev/TEST/vol_name_1 /mnt/vol1
-```
-
-### Extending a Logical Volume
-
-One of the biggest advantages of LVM is that logical volumes can be extended.
-
-If the volume group has free space, you can increase an LV size.
-
-Example:
-
-```bash
-sudo lvextend -L +10G /dev/TEST/vol_name_1
-```
-
-This adds 10 GB to the logical volume.
-
-However, the filesystem also needs to be expanded.
-
-For ext4:
+### Building a pool
 
-```bash
-sudo resize2fs /dev/TEST/vol_name_1
-```
-
-A more convenient method is to use `-r`, which resizes the filesystem automatically:
-
-```bash
-sudo lvextend -r -L +10G /dev/TEST/vol_name_1
-```
-
-This is often safer and simpler because it handles both steps:
-
-```text
-extend LV
-resize filesystem
-```
-
-### Reducing a Logical Volume
-
-Reducing a logical volume is more dangerous than extending it.
-
-If done incorrectly, it can destroy data.
-
-The safe order for ext4 is:
-
-1. Back up important data
-2. Unmount the filesystem
-3. Check the filesystem
-4. Shrink the filesystem
-5. Shrink the logical volume
-6. Mount again
-7. Verify data
-
-Example:
-
-```bash
-sudo umount /dev/TEST/vol_name_1
-sudo e2fsck -f /dev/TEST/vol_name_1
-sudo resize2fs /dev/TEST/vol_name_1 15G
-sudo lvreduce -L 15G /dev/TEST/vol_name_1
-sudo mount /dev/TEST/vol_name_1 /mnt/vol1
-```
-
-Important warning:
-
-```text
-Do not reduce an LV before reducing the filesystem.
-The filesystem must fit inside the smaller LV.
-```
-
-For some filesystems, such as XFS, shrinking is not supported. XFS can be grown online but not shrunk in place.
-
-### Deleting a Logical Volume
-
-To delete a logical volume, first unmount it.
-
-```bash
-sudo umount /mnt/vol1
-```
-
-Then remove it:
-
-```bash
-sudo lvremove /dev/TEST/vol_name_1
-```
-
-LVM will ask for confirmation.
-
-After removal, the space returns to the volume group as free space.
-
-Check with:
-
-```bash
-sudo vgs
-```
-
-### LVM Snapshots
-
-An LVM snapshot captures the state of a logical volume at a point in time.
-
-Snapshots are useful for:
-
-* Temporary backups
-* Consistent backup windows
-* Testing risky changes
-* Rollback scenarios
-* Capturing a filesystem state before updates
-
-A snapshot does not immediately copy all data. Instead, it uses copy-on-write behavior. When data changes on the original LV, the snapshot keeps the old blocks so it can preserve the earlier state.
-
-```text
-Original LV before snapshot
-        |
-        v
-Snapshot created
-        |
-        v
-Changes happen on original LV
-        |
-        v
-Snapshot preserves old data blocks
-```
-
-Create a snapshot:
-
-```bash
-sudo lvcreate -L 1G -s -n snap_vol_name_1 /dev/TEST/vol_name_1
-```
-
-This creates a 1 GB snapshot named `snap_vol_name_1`.
-
-View snapshots:
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV               VG    Attr       LSize  Origin      Data%
-snap_vol_name_1  TEST  swi-a-s---  1.00g vol_name_1  12.00
-vol_name_1       TEST  owi-a-s--- 20.00g
-```
-
-Interpretation:
-
-* `snap_vol_name_1` is a snapshot of `vol_name_1`
-* `Data%` shows how much of the snapshot space is used
-* If `Data%` reaches `100%`, the snapshot becomes invalid
-
-### Restoring from a Snapshot
-
-To merge a snapshot back into the original logical volume:
-
-```bash
-sudo lvconvert --merge /dev/TEST/snap_vol_name_1
-```
-
-The merge may happen immediately or at the next activation, depending on whether the origin and snapshot are open (for example, mounted). If either is open, the merge starts the next time the origin is activated and both are closed.
-
-A common safe workflow is:
-
-* Create snapshot
-* Make changes
-* If changes are bad, unmount original LV
-* Merge snapshot
-* Reactivate LV
-* Mount again
-
-Snapshots are useful, but they are not a full backup replacement. If the disk fails, snapshots on the same disk may be lost too.
-
-### Persistent Mounting with `/etc/fstab`
-
-If you want an LV mounted automatically at boot, add it to `/etc/fstab`.
-
-Example:
-
-```text
-/dev/TEST/vol_name_1   /mnt/vol1   ext4   defaults   0   2
-```
-
-A more robust option is to use a UUID.
-
-Find the UUID:
-
-```bash
-sudo blkid /dev/TEST/vol_name_1
-```
-
-Example:
-
-```text
-/dev/TEST/vol_name_1: UUID="1111-2222" TYPE="ext4"
-```
-
-Then use:
-
-```text
-UUID=1111-2222   /mnt/vol1   ext4   defaults   0   2
-```
-
-Test `/etc/fstab` before rebooting:
-
-```bash
-sudo mount -a
-```
-
-### Partition Types Compared
-
-Primary partition:
-
-- traditional partition type, especially on MBR disks
-- can contain a filesystem or bootable OS files
-- MBR supports up to 4 primary partitions
-
-Extended partition:
-
-- MBR-only container used to work around the 4-partition limit
-- does not directly store normal data
-- contains logical partitions
-
-Logical partition:
-
-- created inside an extended partition on MBR disks
-- can contain a filesystem
-- used when more than 4 partitions are needed
-
-LVM logical volume:
-
-- flexible virtual storage unit created inside a volume group
-- can be resized more easily
-- can span multiple disks through the volume group
-- supports snapshots and advanced management
-
-Modern note:
-
-```text
-On GPT disks, primary/extended/logical partition limits are mostly not relevant.
-GPT supports many normal partitions without extended partitions.
-```
-
-### When to Use Partitions vs LVM
-
-Use normal partitions when:
-
-* The layout is simple
-* The system is small
-* You do not need resizing flexibility
-* You want easier recovery with minimal layers
-* You are creating simple boot or EFI partitions
+There are three words to learn. A *physical volume* is a disk or a partition that you give to LVM. One or more of them form a *volume group*, a pool of space. From the pool you cut *logical volumes*, which you use like partitions. We have two empty disks of 1 GB:
 
-Use LVM when:
-
-* Storage may grow later
-* You need flexible resizing
-* You want to combine disks into a pool
-* You want snapshots
-* You manage servers or virtual machines
-* You want meaningful volume names
-
-A common Linux server layout might use both:
-
-```text
-/boot      normal partition
-/boot/efi  EFI system partition
-/          LVM logical volume
-/home      LVM logical volume
-/var       LVM logical volume
-```
-
-### Useful LVM Commands
-
-| Command     | Description                         |
-| ----------- | ----------------------------------- |
-| `pvs`       | Show physical volumes               |
-| `pvdisplay` | Detailed physical volume info       |
-| `vgs`       | Show volume groups                  |
-| `vgdisplay` | Detailed volume group info          |
-| `lvs`       | Show logical volumes                |
-| `lvdisplay` | Detailed logical volume info        |
-| `lsblk`     | Show block devices and mount points |
-| `lsblk -f`  | Show filesystems and UUIDs          |
-| `df -h`     | Show mounted filesystem usage       |
-| `blkid`     | Show UUID and filesystem type       |
-
-Creation commands:
-
-* `pvcreate /dev/sdb`
-* `vgcreate TEST /dev/sdb`
-* `vgextend TEST /dev/sdc`
-* `lvcreate -L 20G -n vol_name_1 TEST`
-* `mkfs.ext4 /dev/TEST/vol_name_1`
-* `mount /dev/TEST/vol_name_1 /mnt/vol1`
-
-Resize commands:
-
-```bash
-lvextend -r -L +10G /dev/TEST/vol_name_1
-resize2fs /dev/TEST/vol_name_1
-lvreduce -L 15G /dev/TEST/vol_name_1
-```
-
-Snapshot commands:
-
-```bash
-lvcreate -L 1G -s -n snap_vol_name_1 /dev/TEST/vol_name_1
-lvconvert --merge /dev/TEST/snap_vol_name_1
-```
-
-Removal commands:
-
-```bash
-umount /mnt/vol1
-lvremove /dev/TEST/vol_name_1
-vgremove TEST
-pvremove /dev/sdb
-```
-
-### Safe LVM Lab Setup Using Loopback Disks
-
-The following lab simulates disks using regular files.
-
-This is safer than practicing on real disks because it avoids accidentally destroying real data.
-
-Important warning:
-
-* These commands still use `sudo` and create block devices
-* Run them only on a test machine or lab VM
-* Carefully copy device names
-* Do not use real disks such as `/dev/sda` unless you intend to erase them
-
-### Scenario 1: Create a Complete LVM Setup in a Lab
-
-Simulate three disks, create LVM physical volumes, combine them into one volume group, create a logical volume, format it, mount it, and verify that it works.
-
-#### Step 1: Create Test Disk Files
-
-```bash
-mkdir -p ~/lvm-lab
-
-truncate -s 1G ~/lvm-lab/disk1.img
-truncate -s 1G ~/lvm-lab/disk2.img
-truncate -s 1G ~/lvm-lab/disk3.img
-```
-
-These files act like fake disks.
-
-#### Step 2: Attach Files as Loop Devices
-
-```bash
-sudo losetup --find --show ~/lvm-lab/disk1.img
-sudo losetup --find --show ~/lvm-lab/disk2.img
-sudo losetup --find --show ~/lvm-lab/disk3.img
-```
-
-Example output:
-
-```text
-/dev/loop10
-/dev/loop11
-/dev/loop12
-```
-
-Interpretation:
-
-* The files are now visible as block devices
-* In this example, the fake disks are `/dev/loop10`, `/dev/loop11`, and `/dev/loop12`
-* Your device numbers may be different
-
-#### Step 3: Create Physical Volumes
-
-```bash
-sudo pvcreate /dev/loop10 /dev/loop11 /dev/loop12
-```
-
-Example output:
-
-```text
-Physical volume "/dev/loop10" successfully created.
-Physical volume "/dev/loop11" successfully created.
-Physical volume "/dev/loop12" successfully created.
-```
-
-Check:
-
-```bash
-sudo pvs
-```
-
-Example output:
-
-```text
-PV           VG  Fmt  Attr PSize    PFree
-/dev/loop10      lvm2 ---  1024.00m 1024.00m
-/dev/loop11      lvm2 ---  1024.00m 1024.00m
-/dev/loop12      lvm2 ---  1024.00m 1024.00m
-```
-
-Interpretation:
-
-```text
-The loop devices are prepared for LVM.
-They are not yet part of a volume group.
-```
-
-#### Step 4: Create a Volume Group
-
-```bash
-sudo vgcreate lab_vg /dev/loop10 /dev/loop11
-```
-
-Example output:
-
-```text
-Volume group "lab_vg" successfully created
-```
-
-Check:
-
-```bash
-sudo vgs
-```
-
-Example output:
-
-```text
-VG      #PV #LV #SN Attr   VSize  VFree
-lab_vg    2   0   0 wz--n- 1.99g  1.99g
-```
-
-Interpretation:
-
-```text
-Two 1 GB loop disks are combined into one volume group.
-The volume group has about 2 GB of usable space.
-```
-
-#### Step 5: Create a Logical Volume
-
-```bash
-sudo lvcreate -L 1G -n data lab_vg
+```console
+$ sudo pvcreate /dev/vdb /dev/vdc
+  Physical volume "/dev/vdb" successfully created.
+  Physical volume "/dev/vdc" successfully created.
+$ sudo vgcreate pool /dev/vdb /dev/vdc
+  Volume group "pool" successfully created
+$ sudo lvcreate -L 600M -n photos pool
+  Logical volume "photos" created.
+$ sudo lvcreate -L 200M -n mail pool
+  Logical volume "mail" created.
 ```
 
-Example output:
+`pvcreate` writes to the start of the disk, and a partition table or a filesystem that was there is gone. So look twice at the name. Three short commands show the three layers:
 
-```text
-Logical volume "data" created.
+```console
+$ sudo pvs
+  PV         VG   Fmt  Attr PSize    PFree
+  /dev/vdb   pool lvm2 a--  1020.00m  220.00m
+  /dev/vdc   pool lvm2 a--  1020.00m 1020.00m
+$ sudo vgs
+  VG   #PV #LV #SN Attr   VSize VFree
+  pool   2   2   0 wz--n- 1.99g 1.21g
+$ sudo lvs
+  LV     VG   Attr       LSize   Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
+  mail   pool -wi-a----- 200.00m
+  photos pool -wi-a----- 600.00m
 ```
 
-Check:
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV    VG      Attr       LSize Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
-data  lab_vg  -wi-a----- 1.00g
-```
-
-Interpretation:
-
-```text
-A 1 GB logical volume named data now exists inside lab_vg.
-```
-
-#### Step 6: Create a Filesystem
-
-```bash
-sudo mkfs.ext4 /dev/lab_vg/data
-```
-
-Example output:
-
-```text
-Creating filesystem with 262144 4k blocks and 65536 inodes
-Filesystem UUID: 12345678-abcd-1234-abcd-123456789abc
-```
-
-Interpretation:
-
-```text
-The logical volume now contains an ext4 filesystem.
-It can be mounted and used for files.
-```
-
-#### Step 7: Mount the Logical Volume
-
-```bash
-sudo mkdir -p /mnt/lvmlab
-sudo mount /dev/lab_vg/data /mnt/lvmlab
-```
-
-Check:
-
-```bash
-df -h /mnt/lvmlab
-```
+`PFree` is what is left on each disk, and `VFree` what is left in the pool. This last number is the one you will look at most often. In the attributes of `lvs`, the `a` means active. Once the volume is mounted, an `o` for open stands behind it. For more details there are `pvdisplay`, `vgdisplay` and `lvdisplay`.
 
-Example output:
+A logical volume appears as `/dev/pool/photos`. From here on it is like any other disk:
 
-```text
+```console
+$ sudo mkfs.ext4 -q /dev/pool/photos
+$ sudo mount /dev/pool/photos /srv/photos
+$ sudo chown ada: /srv/photos
+$ head -c 500M /dev/urandom > /srv/photos/2026.tar
+$ df -h /srv/photos
 Filesystem               Size  Used Avail Use% Mounted on
-/dev/mapper/lab_vg-data  974M   24K  907M   1% /mnt/lvmlab
+/dev/mapper/pool-photos  574M  501M   32M  95% /srv/photos
 ```
 
-Interpretation:
+`df` shows a longer name, `/dev/mapper/pool-photos`. Both mean the same. The hyphen separates the pool and the volume, and a hyphen inside a name is written twice. So `ubuntu--vg-ubuntu--lv`, which you see on many Ubuntu servers, is the volume `ubuntu-lv` in the group `ubuntu-vg`.
 
-```text
-The logical volume is mounted and usable.
-Files placed in /mnt/lvmlab are stored on the LVM logical volume.
-```
+### When it is full
 
-### Scenario 2: Simulate a Full Filesystem and Fix It with LVM
+The photos fill most of their volume, and the pool has room. One command makes the volume longer, and the filesystem in it as well:
 
-Simulate a common storage bottleneck: a mounted filesystem is almost full, but the volume group still has free space.
+```console
+$ sudo lvextend -r -L +600M pool/photos
+  File system ext4 found on pool/photos mounted at /srv/photos.
+  Size of logical volume pool/photos changed from 600.00 MiB (150 extents) to 1.17 GiB (300 extents).
+  Extending file system ext4 to 1.17 GiB (1258291200 bytes) on pool/photos...
+resize2fs /dev/pool/photos
+resize2fs 1.47.2 (1-Jan-2025)
+Filesystem at /dev/pool/photos is mounted on /srv/photos; on-line resizing required
+old_desc_blocks = 1, new_desc_blocks = 1
+The filesystem on /dev/pool/photos is now 307200 (4k) blocks long.
 
-This is one of the best practical use cases for LVM.
-
-#### Step 1: Fill the Filesystem
-
-```bash
-sudo fallocate -l 850M /mnt/lvmlab/bigfile
-```
-
-Check usage:
-
-```bash
-df -h /mnt/lvmlab
-```
-
-Example output:
-
-```text
+resize2fs done
+  Extended file system ext4 on pool/photos.
+  Logical volume pool/photos successfully resized.
+$ df -h /srv/photos
 Filesystem               Size  Used Avail Use% Mounted on
-/dev/mapper/lab_vg-data  974M  851M   58M  94% /mnt/lvmlab
+/dev/mapper/pool-photos  1.2G  501M  599M  46% /srv/photos
 ```
 
-Interpretation:
+Nobody had to stop working. The `-r` is for the filesystem. Without it, only the device grows, `df` shows the old size, and you have to call `resize2fs` yourself, or `xfs_growfs` for XFS. Note also the `+`. With `-L 600M`, you ask for a *total* of 600 MB.
 
-```text
-The filesystem is almost full.
-Applications writing to /mnt/lvmlab may fail soon.
+Now look at where the volume lies:
+
+```console
+$ sudo lvs --segments -o lv_name,seg_start_pe,seg_size_pe,seg_pe_ranges pool
+  LV     Start SSize PE Ranges
+  mail       0    50 /dev/vdb:150-199
+  photos     0   150 /dev/vdb:0-149
+  photos   150    55 /dev/vdb:200-254
+  photos   205    95 /dev/vdc:0-94
 ```
 
-#### Step 2: Check Whether the Volume Group Has Free Space
+This is the table of which we spoke. LVM counts in *extents* of 4 MB. The volume `photos` has 300 of them, in three pieces. The first 150 are at the beginning of `/dev/vdb`. Then comes `mail`, which was in the way. The next 55 fill the rest of the disk, and the last 95 are on the other disk.
 
-```bash
-sudo vgs
+![The volume photos consists of three pieces, two on the first disk around the volume mail and one on the second disk](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/lvm_map.svg)
+
+Suppose ext4 reads the byte at position 1 GB of the volume. This is extent $1024/4 = 256$. It is in the third piece, which begins at extent 205, so it is extent $256 - 205 = 51$ of `/dev/vdc`, or $51 \cdot 4 = 204$ MB from the start of the area there. The kernel does this little calculation for every access, and it costs practically nothing.
+
+How long can we go on?
+
+```console
+$ sudo lvextend -r -L +5G pool/photos
+  File system ext4 found on pool/photos mounted at /srv/photos.
+  Insufficient free space: 1280 extents needed, but only 160 available
 ```
 
-Example output:
+5 GB would be 1280 extents, and the pool has only 160 left, 640 MB. It needs another disk:
 
-```text
-VG      #PV #LV #SN Attr   VSize  VFree
-lab_vg    2   1   0 wz--n- 1.99g  1016.00m
+```console
+$ sudo vgextend pool /dev/vdd
+  Physical volume "/dev/vdd" successfully created.
+  Volume group "pool" successfully extended
+$ sudo vgs
+  VG   #PV #LV #SN Attr   VSize  VFree
+  pool   3   2   0 wz--n- <2.99g 1.62g
 ```
 
-Interpretation:
+A pool is not a reserve by itself, somebody has to notice that it runs low. Therefore do not give the whole pool away at the beginning. Make the volumes as large as they have to be now and leave the rest free. Growing takes one command, and shrinking is work.
 
-* The filesystem is almost full, but the volume group has about 1 GB free
-* This means the logical volume can be extended
+### Exchanging a disk
 
-#### Step 3: Extend the Logical Volume and Filesystem
+The first disk begins to make strange noises. We move its content to the others, take it out of the pool, and could pull it out of the computer, all this while the photos are in use:
 
-Use `-r` to resize the filesystem at the same time:
-
-```bash
-sudo lvextend -r -L +500M /dev/lab_vg/data
+```console
+$ sudo pvmove /dev/vdb 2>&1 | tail -1
+  /dev/vdb: Moved: 100.00%
+$ sudo vgreduce pool /dev/vdb
+  Removed "/dev/vdb" from volume group "pool"
+$ sudo pvremove /dev/vdb
+  Labels on physical volume "/dev/vdb" successfully wiped.
+$ sudo pvs
+  PV         VG   Fmt  Attr PSize    PFree
+  /dev/vdc   pool lvm2 a--  1020.00m      0
+  /dev/vdd   pool lvm2 a--  1020.00m 640.00m
 ```
 
-Example output:
+This also is the way to move a server from an old, slow disk to a new one.
 
-```text
-Size of logical volume lab_vg/data changed from 1.00 GiB to 1.49 GiB.
-Logical volume lab_vg/data successfully resized.
-resize2fs 1.46.5
-The filesystem is now 390144 blocks long.
-```
+### Making a volume smaller
 
-#### Step 4: Verify the Result
+Here the order matters. The filesystem has to become smaller first, or else you cut off its end. With `-r`, `lvreduce` takes care of this, but ext4 cannot shrink while it is mounted:
 
-```bash
-df -h /mnt/lvmlab
-```
+```console
+$ sudo umount /srv/photos
+$ sudo lvreduce -r -L 1000M pool/photos
+  File system ext4 found on pool/photos.
+  File system size (1.17 GiB) is larger than the requested size (1000.00 MiB).
+  File system reduce is required using resize2fs.
+  File system fsck will be run before reduce.
+  Reducing file system ext4 to 1000.00 MiB (1048576000 bytes) on pool/photos...
+e2fsck /dev/pool/photos
+/dev/pool/photos: 13/76800 files (0.0% non-contiguous), 137416/307200 blocks
+e2fsck done
+resize2fs /dev/pool/photos 1024000k
+resize2fs 1.47.2 (1-Jan-2025)
+Resizing the filesystem on /dev/pool/photos to 256000 (4k) blocks.
+The filesystem on /dev/pool/photos is now 256000 (4k) blocks long.
 
-Example output:
-
-```text
+resize2fs done
+  Reduced file system ext4 on pool/photos.
+  Size of logical volume pool/photos changed from 1.17 GiB (300 extents) to 1000.00 MiB (250 extents).
+  Logical volume pool/photos successfully resized.
+$ sudo mount /dev/pool/photos /srv/photos
+$ df -h /srv/photos
 Filesystem               Size  Used Avail Use% Mounted on
-/dev/mapper/lab_vg-data  1.5G  851M  542M  62% /mnt/lvmlab
+/dev/mapper/pool-photos  968M  501M  408M  56% /srv/photos
 ```
 
-Interpretation:
+Do not cut too close to what is in use. `resize2fs` needs some room to move the blocks and refuses a size that it finds too small, 800 MB in our case, although the photos take only 500. Then nothing is changed, neither the filesystem nor the volume.
 
-* The logical volume grew
-* The filesystem grew
-* The mount point now has more free space
-* The capacity bottleneck is resolved
+By hand these are the steps `e2fsck -f`, `resize2fs` to the new size, and then `lvreduce`. A backup before is not a sign of cowardice. XFS cannot be shrunk. There you save the files, create a smaller volume, and copy them back. This is one more reason to begin small.
 
-### Scenario 3: Simulate “No Space Left in Volume Group”
+### Snapshots
 
-Show what happens when the filesystem needs more space but the volume group does not have enough free space.
+You want to try something risky, an update or a script that renames all photos. A *snapshot* keeps the state of the volume at this moment:
 
-#### Step 1: Try to Extend Too Much
+```console
+$ echo "good" > /srv/photos/state
+$ sudo lvcreate -s -L 100M -n before pool/photos
+  Logical volume "before" created.
+$ echo "everything broken" > /srv/photos/state
+$ sudo lvs
+  LV     VG   Attr       LSize    Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
+  before pool swi-a-s---  100.00m      photos 0.02
+  mail   pool -wi-a-----  200.00m
+  photos pool owi-aos--- 1000.00m
+```
+
+It was created in an instant, although the volume has 1000 MB, and it got only 100 MB of space. This works because at first the snapshot is identical to the original, and so nothing has to be stored. Only when a block of the original is about to change, LVM first saves the old one in the snapshot (*copy on write*). The column `Data%` shows how much of the space is used up.
+
+To go back, *merge* the snapshot into the original. Both must be unmounted, otherwise it happens at the next activation:
+
+```console
+$ sudo umount /srv/photos
+$ sudo lvconvert --merge pool/before
+  Merging of volume pool/before started.
+  pool/photos: Merged: 100.00%
+$ sudo mount /dev/pool/photos /srv/photos
+$ cat /srv/photos/state
+good
+```
+
+You can also mount a snapshot read-only and make a backup from it. The backup then shows a single moment, although people continue to work. For a snapshot of XFS you need the option `nouuid`, because the original with the same UUID is mounted too.
+
+How large must a snapshot be? As large as the places in the original that change while it exists. It does not matter how often they change:
+
+![New data fill the snapshot of 100 MB until it breaks at 100 percent. Overwriting the same 40 MB again and again stays at 40 percent](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/lvm_snapshot.svg)
+
+If it gets full, it is lost. LVM cannot keep the old state any more and declares it invalid. The original goes on as if nothing had happened:
+
+```console
+$ sudo lvcreate -q -s -L 40M -n small pool/photos
+  Logical volume "small" created.
+$ head -c 60M /dev/urandom > /srv/photos/new.tar; sync
+$ sudo lvs -o lv_name,lv_attr,origin,data_percent pool
+  LV     Attr       Origin Data%
+  mail   -wi-a-----
+  photos owi-aos---
+  small  swi-I-s--- photos 100.00
+$ sudo mount -o ro /dev/pool/small /mnt
+mount: /mnt: can't read superblock on /dev/mapper/pool-small.
+       dmesg(1) may have more information after failed mount system call.
+$ sudo lvremove -y pool/small
+  Logical volume "small" successfully removed.
+```
+
+The large `I` in the attributes means invalid. If you still need a snapshot that fills up, make it larger with `lvextend -L +100M` in time.
+
+Snapshots also cost speed. For each block that is changed for the first time, the old one must be read and written elsewhere:
+
+![For 100 MB of new data the disk writes 100 MB without a snapshot. With a snapshot it reads 100 MB and writes about 200 MB, but only when a place changes for the first time](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/lvm_cost.svg)
+
+So use them for hours or days, not for months. And they do not replace a backup, because they are on the same disks as the original.
+
+### Promising more than you have
+
+A *thin pool* takes the idea one step further. Its volumes have a size on paper, and take space only when something is written:
+
+```console
+$ sudo lvcreate -q --type thin-pool -L 400M -n thin pool
+  Thin pool volume with chunk size 64.00 KiB can address at most <15.88 TiB of data.
+  Logical volume "thin" created.
+$ sudo lvcreate -V 2G --thin-pool thin -n project pool
+  WARNING: Sum of all thin volume sizes (2.00 GiB) exceeds the size of thin pool pool/thin and the size of whole volume group (1.99 GiB).
+  WARNING: You have not turned on protection against thin pools running out of space.
+  WARNING: Set activation/thin_pool_autoextend_threshold below 100 to trigger automatic extension of thin pools before they get full.
+  Logical volume "project" created.
+$ sudo lvs -o lv_name,lv_size,pool_lv,data_percent pool
+  LV      LSize    Pool Data%
+  mail     200.00m
+  photos  1000.00m
+  project    2.00g thin 0.00
+  thin     400.00m      0.00
+```
+
+There are 2 GB in a pool of 400 MB. This is practical if ten customers each want 100 GB and use 20. Snapshots in a thin pool share their blocks, need no size of their own, and you can have many of them at a much smaller cost. The price is a new kind of accident. When the pool is full, *all* volumes in it get write errors, although `df` in each of them shows plenty of space. We filled a pool through one volume and then wrote 20 MB to a second one, which was 3% full according to `df`. The program ended without an error. Only `sync` reported "No space left on device", and the data were lost. Watch `Data%`, and set `thin_pool_autoextend_threshold` in `/etc/lvm/lvm.conf`, so that the pool grows by itself.
+
+### What if a disk dies?
+
+A pool over several disks has a weak point. If a volume lies on two disks, it needs both. Suppose a disk fails within a year with a probability of 3%. Then both survive with $0.97^2 = 0.941$, and the risk for your data has nearly doubled, from 3% to 5.9%.
+
+The remedy is to store everything twice, on different disks. This is called *RAID 1*, a mirror. Data are lost only if both fail, and with the same numbers this is $0.03^2 = 0.0009$, less than one in a thousand, even if nobody replaces the first one in the meantime. (This assumes that they fail independently. Two disks of the same age from the same box, in the same heat, do so less than one would like.) LVM can do this for single volumes. We make a second pool from two disks and then remove one of them from the running machine:
+
+```console
+$ sudo vgcreate -q vault /dev/vdb /dev/vde
+  Physical volume "/dev/vdb" successfully created.
+  Physical volume "/dev/vde" successfully created.
+  Volume group "vault" successfully created
+$ sudo lvcreate --type raid1 -m 1 -L 100M -n safe vault
+  Logical volume "safe" created.
+$ sudo mkfs.ext4 -q /dev/vault/safe
+$ sudo mount /dev/vault/safe /srv/safe
+$ echo "important" | sudo tee /srv/safe/papers.txt
+important
+$ until sudo lvs --noheadings -o sync_percent vault/safe | grep -q 100; do sleep 1; done
+$ sudo lvs -o lv_name,lv_size,sync_percent,devices vault
+  LV   LSize   Cpy%Sync Devices
+  safe 100.00m 100.00   safe_rimage_0(0),safe_rimage_1(0)
+$ echo 1 | sudo tee /sys/block/vde/device/../remove
+1
+$ cat /srv/safe/papers.txt
+important
+$ sudo lvs -o lv_name,sync_percent,lv_health_status vault
+  WARNING: Couldn't find device with uuid 5hYMbQ-kCzC-fK87-sm0t-fx1y-mqpE-v9y1Yw.
+  WARNING: VG vault is missing PV 5hYMbQ-kCzC-fK87-sm0t-fx1y-mqpE-v9y1Yw (last written to /dev/vde).
+  LV   Cpy%Sync Health
+  safe 100.00   partial
+```
+
+The files are still there. The disk is reported as missing. (The `until` line waits for the first copy. LVM makes it in the background, and before `Cpy%Sync` has reached 100, the second disk cannot replace the first.) We add a new one and let LVM copy the mirror to it:
+
+```console
+$ sudo vgextend vault /dev/vdf
+  Physical volume "/dev/vdf" successfully created.
+...
+  Volume group "vault" successfully extended
+$ sudo lvconvert -y --repair vault/safe
+...
+  Faulty devices in vault/safe successfully replaced.
+$ sudo vgreduce --removemissing vault
+...
+  Wrote out consistent volume group vault.
+$ until sudo lvs --noheadings -o sync_percent vault/safe | grep -q 100; do sleep 1; done
+$ sudo lvs -o lv_name,sync_percent,lv_health_status,devices vault
+  LV   Cpy%Sync Health          Devices
+  safe 100.00                   safe_rimage_0(0),safe_rimage_1(0)
+```
+
+The dots stand for a lot of warnings about the lost disk. Other levels exist: RAID 5 and 6 store checksums instead of a full copy and survive the loss of one or two disks. RAID 0, or *striping*, spreads the blocks over several disks to make large transfers faster, and it survives nothing. With `lvcreate -i 2 -I 64`, a volume is written in stripes of 64 kB to two disks in turn. Many people build the RAID below LVM, with `mdadm` or a hardware controller, and give the result to LVM as one physical volume. Then everything in the pool is protected. The two tools use the same code in the kernel.
+
+A mirror is no backup either. If you delete a file, it is deleted on both disks.
+
+LVM can also use a small fast SSD as a *cache* for a volume on a slow large disk. You add the SSD to the group and connect the two with `lvconvert --type cache --cachevol FAST pool/slow`. `man lvmcache` explains the details.
+
+### Good to know
+
+LVM keeps its table at the start of each disk of a group. That is why you can take the disks to another computer, or start a rescue system, and find everything. If the volumes appear in `lvs` but not in `/dev`, they are not active yet:
+
+```console
+$ sudo umount /srv/photos
+$ sudo vgchange -an pool
+  0 logical volume(s) in volume group "pool" now active
+$ ls /dev/pool
+ls: cannot access '/dev/pool': No such file or directory
+$ sudo vgchange -ay pool
+  4 logical volume(s) in volume group "pool" now active
+$ ls /dev/pool
+mail
+photos
+project
+```
+
+Before every change, LVM also saves the table in `/etc/lvm/archive`. After a wrong `lvremove`, `vgcfgrestore --list pool` shows the older versions. Take the one that says "created *before* executing lvremove" and not simply the newest. `vgcfgrestore -f FILE pool` brings the volume back with its content, as long as nobody has written to the freed space. Then switch it on with `lvchange -ay pool/mail`.
+
+On the Red Hat family, LVM looks only at disks that are listed in `/etc/lvm/devices/system.devices`. `pvcreate` and `vgcreate` add their disks to it. A disk from another computer stays invisible until you name it with `lvmdevices --adddev /dev/sdb`.
+
+In `/etc/fstab` you can use the name `/dev/pool/photos`, which does not change when a disk gets a different letter. A UUID works too, but a snapshot has the same one as its original. See [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md).
+
+To take everything apart, go back in the opposite order: `lvremove`, `vgremove`, `pvremove`.
+
+Is it worth it? For a laptop with one disk and one filesystem, LVM is one more layer that does not do much, except to make encryption and swap convenient. On a server, where nobody knows today what will be needed in two years, it pays off with the first full disk. The EFI system partition always stays an ordinary partition, because the firmware does not understand LVM, and `/boot` usually too. Btrfs and ZFS contain a volume manager of their own, and you do not need both.
+
+### Exercises
+
+**1.** You have no spare disks, but want to practise. Build a pool from two files.
+
+<details>
+<summary>Answer</summary>
+
+A loop device makes a file look like a disk:
+
+```console
+$ truncate -s 1G disk1.img disk2.img
+$ sudo losetup --find --show disk1.img
+/dev/loop0
+$ sudo losetup --find --show disk2.img
+/dev/loop1
+$ sudo vgcreate practice /dev/loop0 /dev/loop1
+  Physical volume "/dev/loop0" successfully created.
+  Physical volume "/dev/loop1" successfully created.
+  Volume group "practice" successfully created
+$ sudo vgremove practice
+  Volume group "practice" successfully removed
+$ sudo losetup --detach-all
+```
+
+`vgcreate` calls `pvcreate` for new disks by itself. On a computer with snaps, some loop devices are in use already, so take the names that `losetup` prints, and detach only these.
+
+</details>
+
+**2.** `lvextend` says "Insufficient free space: 1280 extents needed, but only 129 available". How much is free, and what can you do?
+
+<details>
+<summary>Answer</summary>
+
+$129 \cdot 4 = 516$ MB, if the group uses the usual extents of 4 MB (`vgs -o +vg_extent_size` shows it). You can take these with `lvextend -r -l +100%FREE`, add a disk with `vgextend`, or make another volume smaller, if it is not XFS.
+
+</details>
+
+**3.** A disk of 1 GB gives only 255 extents and not 256. Where is the missing one?
+
+<details>
+<summary>Answer</summary>
+
+The first MB of the disk is for LVM itself: a label by which it is recognised, and the table of the group as readable text. What remains is 1023 MB, and only 255 whole extents of 4 MB fit in. You can read the text directly from the disk:
+
+```console
+$ sudo head -c 1M /dev/vdc | grep -a -A 3 'photos {' | head -4
+photos {
+id = "Peda39-8s3M-76yx-8cey-WeXO-KoUL-mn2Pgf"
+status = ["READ", "WRITE", "VISIBLE"]
+flags = []
+```
+
+</details>
+
+**4.** You make a snapshot of 50 MB for a test and write a file with `fallocate -l 200M big` to the original. The snapshot is still nearly empty. Why? And why does it fill when you *delete* a large file and write a new one?
+
+<details>
+<summary>Answer</summary>
+
+`fallocate` only reserves blocks and notes them in the metadata. Hardly any block of the disk is changed, so hardly any has to be saved. Deleting is just as cheap at first. But the freed blocks belong to the state that the snapshot has to keep, and as soon as new data are written there, the old content must be saved. LVM knows nothing of files and cannot tell whether a block is still needed.
+
+</details>
+
+**5.** `/home` is full, `/var` has 40 GB too much, and the pool is empty. Both are ext4. What is your plan?
+
+<details>
+<summary>Answer</summary>
+
+Shrink `/var` and give the space to `/home`:
 
 ```bash
-sudo lvextend -r -L +5G /dev/lab_vg/data
+sudo lvreduce -r -L -30G pool/var     # /var must not be mounted
+sudo lvextend -r -L +30G pool/home    # can stay mounted
 ```
 
-Example output:
+`/var` is always in use on a running system, so the first line needs a rescue system or at least a stop of all services. If the space is urgent, look for a new disk instead. This is not a run example, because it needs a machine whose `/var` is on LVM.
 
-```text
-Insufficient free space: 1280 extents needed, but only 129 available
-```
-
-Interpretation:
-
-* The logical volume cannot be extended because the volume group does not have enough free space
-* This is not a filesystem problem
-* This is a volume group capacity problem
-
-#### Step 2: Confirm with `vgs`
-
-```bash
-sudo vgs
-```
-
-Example output:
-
-```text
-VG      #PV #LV #SN Attr   VSize  VFree
-lab_vg    2   1   0 wz--n- 1.99g  516.00m
-```
-
-Interpretation:
-
-```text
-Only about 516 MB is free in the volume group.
-A 5 GB extension is impossible without adding more storage.
-```
-
-#### Step 3: Add Another Physical Volume
-
-Earlier, `/dev/loop12` was prepared as a PV but not added to the VG.
-
-Add it now:
-
-```bash
-sudo vgextend lab_vg /dev/loop12
-```
-
-Example output:
-
-```text
-Volume group "lab_vg" successfully extended
-```
-
-Check:
-
-```bash
-sudo vgs
-```
-
-Example output:
-
-```text
-VG      #PV #LV #SN Attr   VSize  VFree
-lab_vg    3   1   0 wz--n- 2.99g  1.50g
-```
-
-Interpretation:
-
-* The volume group now includes another physical volume
-* Free space increased
-* The LV can now be extended further
-
-#### Step 4: Extend Again
-
-```bash
-sudo lvextend -r -L +1G /dev/lab_vg/data
-```
-
-Check:
-
-```bash
-df -h /mnt/lvmlab
-```
-
-Example output:
-
-```text
-Filesystem               Size  Used Avail Use% Mounted on
-/dev/mapper/lab_vg-data  2.5G  851M  1.6G  35% /mnt/lvmlab
-```
-
-Interpretation:
-
-* Adding a PV increased VG capacity
-* The LV and filesystem were extended
-* The filesystem now has enough free space
-
-### Scenario 4: Simulate and Inspect LVM Layers
-
-Use LVM tools to understand the relationship between PVs, VGs, LVs, filesystems, and mount points.
-
-#### Check Block Devices
-
-```bash
-lsblk
-```
-
-Example output:
-
-```text
-NAME              SIZE TYPE MOUNTPOINT
-loop10              1G loop
-└─lab_vg-data     2.5G lvm  /mnt/lvmlab
-loop11              1G loop
-└─lab_vg-data     2.5G lvm  /mnt/lvmlab
-loop12              1G loop
-└─lab_vg-data     2.5G lvm  /mnt/lvmlab
-```
-
-Interpretation:
-
-* The logical volume data is built from space in the volume group
-* The volume group is backed by multiple loop devices
-* The logical volume is mounted at `/mnt/lvmlab`
-
-#### Check Physical Volumes
-
-```bash
-sudo pvs
-```
-
-Example output:
-
-```text
-PV           VG      Fmt  Attr PSize    PFree
-/dev/loop10  lab_vg  lvm2 a--  1020.00m    0
-/dev/loop11  lab_vg  lvm2 a--  1020.00m    0
-/dev/loop12  lab_vg  lvm2 a--  1020.00m  512.00m
-```
-
-Interpretation:
-
-```text
-All three loop devices are physical volumes.
-Some free space remains on /dev/loop12.
-```
-
-#### Check Volume Group
-
-```bash
-sudo vgs
-```
-
-Example output:
-
-```text
-VG      #PV #LV #SN Attr   VSize  VFree
-lab_vg    3   1   0 wz--n- 2.99g 512.00m
-```
-
-Interpretation:
-
-* The volume group contains 3 PVs and 1 LV
-* It still has 512 MB free
-
-#### Check Logical Volume
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV    VG      Attr       LSize Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
-data  lab_vg  -wi-ao---- 2.49g
-```
-
-Interpretation:
-
-* The data LV is 2.5 GB
-* The `o` attribute indicates it is open, meaning it is active and mounted or in use
-
-### Scenario 5: Create a Snapshot Before a Risky Change
-
-Create a snapshot, make a risky change, and understand how the snapshot protects the earlier state.
-
-#### Step 1: Create a Test File
-
-```bash
-echo "original version" | sudo tee /mnt/lvmlab/example.txt
-cat /mnt/lvmlab/example.txt
-```
-
-Example output:
-
-```text
-original version
-```
-
-#### Step 2: Create a Snapshot
-
-```bash
-sudo lvcreate -L 200M -s -n data_snap /dev/lab_vg/data
-```
-
-Example output:
-
-```text
-Logical volume "data_snap" created.
-```
-
-Check:
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV        VG      Attr       LSize   Origin Data%
-data      lab_vg  owi-aos---   2.49g
-data_snap lab_vg  swi-a-s--- 200.00m data   0.01
-```
-
-Interpretation:
-
-* `data_snap` is a snapshot of `data`
-* It preserves the original state at the time the snapshot was created
-
-#### Step 3: Make a Risky Change
-
-```bash
-echo "bad change" | sudo tee /mnt/lvmlab/example.txt
-cat /mnt/lvmlab/example.txt
-```
-
-Example output:
-
-```text
-bad change
-```
-
-#### Step 4: Inspect Snapshot Usage
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV        VG      Attr       LSize   Origin Data%
-data      lab_vg  owi-aos---   2.49g
-data_snap lab_vg  swi-a-s--- 200.00m data   1.25
-```
-
-Interpretation:
-
-* The snapshot is using some space because the original LV changed after the snapshot was created
-* If `Data%` reaches `100%`, the snapshot becomes invalid
-
-#### Step 5: Restore by Merging the Snapshot
-
-Unmount the filesystem first:
-
-```bash
-cd ~
-sudo umount /mnt/lvmlab
-```
-
-Merge the snapshot:
-
-```bash
-sudo lvconvert --merge /dev/lab_vg/data_snap
-```
-
-Example output:
-
-```text
-Merging of volume lab_vg/data_snap started.
-lab_vg/data: Merged: 100.00%
-```
-
-Reactivate if needed:
-
-```bash
-sudo lvchange -ay /dev/lab_vg/data
-```
-
-Mount again:
-
-```bash
-sudo mount /dev/lab_vg/data /mnt/lvmlab
-cat /mnt/lvmlab/example.txt
-```
-
-Expected output:
-
-```text
-original version
-```
-
-Interpretation:
-
-* The snapshot merge restored the LV to the earlier state
-* The risky change was undone
-
-### Scenario 6: Simulate Snapshot Space Exhaustion
-
-Show why snapshot size matters.
-
-Snapshots need enough space to store changed blocks. If too much changes after the snapshot is created, the snapshot can fill up and become unusable.
-
-#### Step 1: Create a Small Snapshot
-
-```bash
-sudo lvcreate -L 50M -s -n small_snap /dev/lab_vg/data
-```
-
-#### Step 2: Write Enough Data to the Original LV
-
-```bash
-sudo dd if=/dev/urandom of=/mnt/lvmlab/change-after-snapshot.bin bs=1M count=200 conv=fsync
-```
-
-Use `dd` rather than `fallocate` here: `fallocate` only reserves blocks as unwritten extents without writing data, so it changes very few blocks on the origin and barely fills the snapshot.
-
-#### Step 3: Check Snapshot Usage
-
-```bash
-sudo lvs
-```
-
-Example output:
-
-```text
-LV          VG      Attr       LSize  Origin Data%
-data        lab_vg  owi-aos--- 2.49g
-small_snap  lab_vg  swi-a-s--- 50.00m data   100.00
-```
-
-Interpretation:
-
-* The snapshot is full
-* A full snapshot may become invalid
-* This means the snapshot can no longer reliably represent the original point-in-time state
-
-#### Lesson
-
-* Snapshot size must be chosen based on how much data may change while the snapshot exists
-* Snapshots should usually be temporary
-
-### Scenario 7: Clean Up the LVM Lab
-
-Remove the test LVM setup safely.
-
-#### Step 1: Unmount
-
-```bash
-cd ~
-sudo umount /mnt/lvmlab
-```
-
-#### Step 2: Remove Snapshots if Any Remain
-
-```bash
-sudo lvs
-sudo lvremove /dev/lab_vg/small_snap
-```
-
-Only remove snapshots that exist.
-
-#### Step 3: Remove the Logical Volume
-
-```bash
-sudo lvremove /dev/lab_vg/data
-```
-
-Example output:
-
-```text
-Do you really want to remove active logical volume lab_vg/data? [y/n]: y
-Logical volume "data" successfully removed.
-```
-
-#### Step 4: Remove the Volume Group
-
-```bash
-sudo vgremove lab_vg
-```
-
-#### Step 5: Remove Physical Volume Labels
-
-```bash
-sudo pvremove /dev/loop10 /dev/loop11 /dev/loop12
-```
-
-#### Step 6: Detach Loop Devices
-
-```bash
-sudo losetup -d /dev/loop10
-sudo losetup -d /dev/loop11
-sudo losetup -d /dev/loop12
-```
-
-#### Step 7: Delete Test Files
-
-```bash
-rm -rf ~/lvm-lab
-sudo rmdir /mnt/lvmlab
-```
-
-Check:
-
-```bash
-lsblk
-```
-
-Interpretation:
-
-```text
-The test loop devices, LVM objects, mount point, and files have been removed.
-The lab environment is cleaned up.
-```
-
-### Common LVM Troubleshooting
-
-#### Problem: Filesystem Is Full
-
-Symptoms:
-
-```text
-applications cannot write files
-df -h shows 100% usage
-"No space left on device"
-```
-
-Check:
-
-```bash
-df -h
-sudo vgs
-sudo lvs
-```
-
-Interpretation:
-
-* If `df` is full but `VFree` exists in `vgs`, extend the LV
-* If `df` is full and `VFree` is `0`, add storage or delete/move data
-
-Fix if VG has free space:
-
-```bash
-sudo lvextend -r -L +10G /dev/VG_NAME/LV_NAME
-```
-
-#### Problem: Volume Group Has No Free Space
-
-Symptoms:
-
-```text
-lvextend fails
-error mentions insufficient free extents
-vgs shows VFree as 0
-```
-
-Check:
-
-```bash
-sudo vgs
-sudo pvs
-```
-
-Fix:
-
-```bash
-sudo pvcreate /dev/newdisk
-sudo vgextend VG_NAME /dev/newdisk
-sudo lvextend -r -L +10G /dev/VG_NAME/LV_NAME
-```
-
-#### Problem: Logical Volume Exists but Is Not Mounted
-
-Check:
-
-```bash
-sudo lvs
-lsblk
-findmnt
-```
-
-If the LV exists but is not mounted, mount it:
-
-```bash
-sudo mkdir -p /mnt/data
-sudo mount /dev/VG_NAME/LV_NAME /mnt/data
-```
-
-#### Problem: LVM Devices Not Active
-
-Sometimes LVM volumes exist but are inactive.
-
-Check:
-
-```bash
-sudo lvs
-```
-
-Activate all volume groups:
-
-```bash
-sudo vgchange -ay
-```
-
-Then check again:
-
-```bash
-lsblk
-```
-
-#### Problem: Snapshot Is Full
-
-Check:
-
-```bash
-sudo lvs
-```
-
-If snapshot `Data%` is near 100%, it is at risk.
-
-Fix options:
-
-* Remove the snapshot if no longer needed
-* Extend the snapshot if possible
-* Merge it if rollback is needed
-* Avoid keeping snapshots too long
-
-Remove snapshot:
-
-```bash
-sudo lvremove /dev/VG_NAME/SNAPSHOT_NAME
-```
-
-### LVM Safety Rules
-
-* Always back up important data before resizing
-* Extending is usually safer than reducing
-* Do not reduce an LV before shrinking the filesystem
-* Use `lvextend -r` when possible
-* Check `df -h`, `lvs`, `vgs`, and `pvs` before making changes
-* Do not run `pvcreate` on a disk containing data you want to keep
-* Snapshots are useful, but they are not full backups
-* Test `/etc/fstab` changes with `mount -a` before rebooting
-
-### Challenges
-
-1. Describe the process of reducing the size of an LVM partition. Explain the precautions to take, such as ensuring adequate free space and backing up any critical data on the partition. Outline the commands you would use, including how to first resize the filesystem before reducing the logical volume itself.
-2. Explain how to extend an LVM partition to utilize more free space within the volume group. Describe the process and commands required to first extend the logical volume and then resize the filesystem to use the additional space.
-3. Describe the process of taking a snapshot of an LVM logical volume, including the reasons why snapshots are useful (such as for backups or testing changes). Provide the commands needed to create a snapshot and explain how to restore data from a snapshot if needed.
-4. Detail the steps required to remove a logical volume from an LVM setup. Describe the commands needed for each step and discuss precautions to ensure data safety before, during, and after the removal process, such as unmounting the volume and backing up important data.
-5. Explain the steps for adding a new physical disk to an existing volume group in an LVM setup. Describe the process, including the commands to initialize the disk as a physical volume, add it to the volume group, and verify the volume group has expanded.
-6. Research and describe the concept of striping in LVM, including how striping can improve read and write performance by distributing data across multiple physical volumes. Explain the process of setting up a striped logical volume and the commands needed to specify the stripe size.
-7. Describe how to monitor the status of your LVM setup, including checking for available free space, the health of logical volumes, and the status of volume groups. List the commands you would use, such as `lvdisplay`, `vgdisplay`, and `pvdisplay`, and explain the key information each command provides.
-8. Compare a RAID setup with and without LVM. Discuss the benefits that LVM adds to a RAID environment, such as simplified management, easier resizing of logical volumes, and flexibility in adding storage. Provide examples of how LVM complements RAID setups.
-9. Describe the process for moving data from one physical volume to another within an LVM setup, using the `pvmove` command. Explain why this might be necessary, such as for hardware maintenance or upgrading storage, and outline the steps to ensure data remains accessible throughout the move.
-10. Research the LVM caching feature, which allows you to use a faster disk (such as an SSD) as a cache for a slower logical volume. Describe how this setup can improve performance, and provide an outline of the commands needed to set up an LVM cache.
+</details>

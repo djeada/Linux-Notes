@@ -1,169 +1,298 @@
-## Dynamic Window Manager (DWM)
+## Dynamic Window Manager (dwm)
 
-The Dynamic Window Manager (DWM) is a minimal, lightweight, and highly efficient tiling window manager designed to help you manage application windows in a clean and distraction-free manner. Instead of overlapping windows as seen in traditional window managers, DWM organizes windows in a tiled layout, making it easy to see and navigate multiple applications simultaneously. DWM is based on the X Window System, making it suitable for use on Unix-like operating systems.
+You have a terminal open and start a second one. It covers the first. You move it aside, make it smaller, open an editor, and move all three again. In an hour you have reached for the mouse a hundred times, and nothing of it was work.
 
-DWM stands out for its extreme simplicity and high customization capability. It is part of the suckless software philosophy, which emphasizes clarity, simplicity, and resource efficiency. 
+A *tiling* window manager takes this over. It divides the whole screen among the windows, without gaps and without overlaps, and with every new window it divides anew. You do not say where a window should be, only which one is the most important. dwm, the *dynamic window manager*, does this with one simple rule and about two thousand lines of C. It has no settings menu and no configuration file. Whoever wants it different changes the program itself, and that is easier than it sounds.
 
-![dwm](https://user-images.githubusercontent.com/37275728/189493108-20a94d0c-24fd-4b35-8b78-527a350abc0c.png)
+![A screen with three terminals: a large one on the left, two smaller ones above each other on the right, and a thin bar at the top](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/dwm_tiled.png)
 
-Here's how DWM looks in action. Each window takes a portion of the screen, allowing for easy multitasking.
+### What a window manager is
 
-### Installation
+On Linux the desktop is not one program. With the *X Window System* (X11), a server controls the screen, the keyboard and the mouse. Programs ask it for a rectangle and draw in it. Where this rectangle lies, whether it has a frame, and what happens when you press a certain key, is decided by yet another program, and this is the window manager. It can be exchanged like any other program, even while the others are running.
 
-Installation of DWM is straightforward. If you're on a Debian-based system such as Ubuntu or Mint, you can install DWM and its related suckless-tools packages using the following command in your terminal:
-
-```bash
-sudo apt install dwm suckless-tools
-```
-
-The suckless-tools package contains additional utilities developed by the suckless community, including dmenu, a fast and lightweight dynamic menu for X, and slock, a simple screen locker utility.
-
-After installation, you can choose DWM as your window manager from the login screen.
-
-Remember that DWM is highly customizable, but changes typically require modifying the source code and recompiling. So if you're up for some tinkering, you can clone the DWM source code from the suckless website, make changes to suit your needs, and then build and install your custom version of DWM.
-
-### Usage
-
-These shortcuts assume upstream's default `MODKEY` (`Alt`). Distribution packages and custom builds can use a different modifier or terminal. Compare your `config.h` with the [upstream default configuration](https://git.suckless.org/dwm/file/config.def.h.html); the optional features below require explicit configuration or patches.
-
-- After installing DWM, interaction is mainly through keyboard shortcuts, making it quicker and more efficient than using a mouse in a tiling window manager environment.
-- `Shift + Alt + Enter` launches the terminal configured in `termcmd`, which is `st` upstream. There is no automatic fallback to `xterm`; install the configured terminal or change that setting.
-- To move focus between different windows, you use `Alt + j` and `Alt + k`, which cycle through the windows in the currently visible tag.
-- Promoting a window from the stack to the master area or vice versa is done by pressing `Alt + Enter`.
-- Close the focused client with `Shift + Alt + c`, use the application's own quit action, or type `exit` in a terminal shell. Upstream dwm does not draw a conventional window close button.
-- DWM uses a concept called tags, similar to virtual desktops or workspaces, and switching views to another tag is done by pressing `Alt + [tag number]`, with tag numbers ranging from 1 to 9.
-- To quit DWM, you press `Shift + Alt + q`, which will close the window manager and return you to your display manager or console.
-- Moving a window to another tag involves focusing on the window and then pressing `Shift + Alt + [tag number]`.
-- `Alt + Shift + Space` toggles floating for the focused client. `Alt + t` selects the tiled layout, while `Alt + f` selects the floating layout for the current view.
-- `Alt + m` selects the monocle layout, which gives each tiled client the available layout area. This differs from an application's fullscreen mode and does not inherently hide dwm's bar.
-- Resizing a floating window can be accomplished by holding `Alt`, then right-clicking and dragging the window.
-- Moving a floating window similarly requires holding `Alt` and then left-clicking and dragging the window.
-- Launching an application launcher like `dmenu` can be done by pressing `Alt + p`, allowing you to start applications by typing their name, making for a quick and efficient workflow.
-- `Alt + Space` switches between the two most recently selected layouts; use `Alt + t`, `Alt + f`, or `Alt + m` to choose a particular layout.
-- Viewing all windows across all tags simultaneously can be achieved by pressing `Alt + 0`. This allows you to quickly access any open window without switching tags.
-- A scratchpad can keep a window available in a hidden floating workspace, but it requires a patch or custom implementation. `Shift + Alt + s` is a possible custom binding, not an upstream default.
-- Switching between the last used tags is quickly done by pressing `Alt + Tab`, allowing for fast toggling between workspaces.
-- A direct focus-master shortcut can be added through a patch or custom binding. Upstream `Alt + l` increases the master-area width rather than focusing its window.
-- Adjusting the master area size can be done dynamically by holding `Alt` and pressing `h` or `l`. This allows you to give more screen space to the master window or the stack area as needed.
-- Restart support and a binding such as `Shift + Alt + r` require an appropriate patch or session setup; upstream dwm has no default restart shortcut. Recompiling does not reload the running process automatically.
-- Taking a screenshot can be done by integrating tools like `scrot` or `maim` and binding them to a key combination in your `config.h`. For example, `Alt + Shift + s` could be used to take a screenshot of your current screen.
-- Adjusting gaps between windows (if you've patched DWM with gaps support) can be done with custom keybindings, allowing you to increase or decrease spacing dynamically, tailoring your workspace to your visual preferences.
-- Killing a non-responsive window can be done by focusing on it and pressing `Shift + Alt + c`, force-closing the application without needing to open a task manager.
-- Checking the system status (like CPU usage, memory, or battery) can be enhanced by adding a custom status bar script to DWM, providing real-time system information directly on your screen.
-- Locking your screen for security can be done by setting up a keybinding like `Alt + Shift + l` to launch a screen locker like `slock`, ensuring your system is protected when you step away.
-- Upstream monitor focus uses `Alt + ,` and `Alt + .`; add `Shift` to move the focused client to the previous or next monitor. Arrow-key bindings require customization.
-
-### Configuration
-
-Unlike other window managers that use configuration files, DWM is customized by directly modifying its source code and then recompiling it. This approach provides a lot of flexibility and control over DWM's behavior and appearance. The main configuration is located in the `config.h` file, which can be found in the DWM source code directory.
-
-Follow these steps to customize DWM to your preferences:
-
-#### Download the DWM Source Code
-
-You can clone the source code from the official suckless git repository using the following command:
+This makes it easy to try one. You need not log out:
 
 ```bash
-git clone https://git.suckless.org/dwm
+sudo apt install dwm suckless-tools stterm xserver-xephyr
+Xephyr :1 -screen 1280x720 &
+DISPLAY=:1 dwm &
 ```
 
-#### Navigate to the `dwm` Directory and Create a `config.h` File
+Xephyr is an X server whose screen is a window on your desktop. (These lines were not run for this note, because they need a desktop. We used `Xvfb` instead, a server whose screen exists only in memory. All pictures and numbers here come from it.) The package `suckless-tools` contains `dmenu`, which starts programs, and `slock`, which locks the screen. They come from the same people as dwm, [suckless.org](https://suckless.org/). `stterm` is their terminal.
 
-The `config.def.h` file contains the default settings. To customize DWM, you should first copy `config.def.h` to `config.h`. Then, you can edit the `config.h` file with your preferred text editor (e.g., nano, vim, emacs). Here's how to do that:
+If you like it, choose "dwm" at the login screen, usually behind a small wheel next to the password. The package has registered itself there. Without a login screen, write `exec dwm` into `~/.xinitrc` and start with `startx`.
+
+### Three windows
+
+Nearly all keys go together with one other key, the *modifier*, and this is Alt. The first one to learn is Alt+Shift+Enter. It opens a terminal. We start dwm, press it three times, and look each time where the windows are. (`press` and `windows` are two helpers from [the setup of this note](https://github.com/djeada/Linux-Notes/blob/main/examples/dwm.sh). The first presses keys, the second prints x, y and the size of each window.)
+
+```console
+$ dwm &
+$ sleep 1
+$ press alt+shift+Return
+$ windows
+   0   19  1276 x 693
+$ press alt+shift+Return
+$ windows
+   0   19   700 x 693
+ 704   19   574 x 693
+$ press alt+shift+Return
+$ windows
+   0   19   700 x 693
+ 704   19   574 x 342
+ 704  363   574 x 355
+```
+
+The first window gets everything below the bar. The second one takes the *master area* on the left, and the first moves to the *stack* on the right. From the third on, the stack is divided evenly. That is the whole rule:
+
+![Measured positions of the windows: one, two, three and four windows, then two masters, then a wider master area](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/dwm_layouts.svg)
+
+A new window always becomes the master. If that is not what you want, bring another one there. Alt+J and Alt+K move the focus through the windows, and Alt+Enter exchanges the focused one with the master:
+
+```console
+$ press alt+j
+$ press alt+Return
+$ press alt+l alt+l
+$ windows
+   0   19   826 x 693
+ 832   19   442 x 342
+ 832  363   442 x 355
+$ press alt+h alt+h
+```
+
+Alt+L makes the master area wider and Alt+H narrower, in steps of 5 % of the screen. Alt+I puts one more window into the master area, and Alt+D one less.
+
+You close a window with Alt+Shift+C, or with `exit` in the terminal. There is no button for it.
+
+### One window alone, or all in disorder
+
+For reading a long text you want one window only. Alt+M switches to the layout *monocle*, in which every window has the full size and Alt+J turns the pages. Alt+T brings the tiles back:
+
+```console
+$ press alt+m
+$ windows
+   0   19  1276 x 693
+   0   19  1276 x 693
+   0   19  1276 x 693
+$ press alt+t
+```
+
+The third layout, with Alt+F, is the one you know from other desktops: the windows float. Hold Alt and drag with the left mouse button to move a window, with the right one to resize it. Alt+Space jumps between the last two layouts.
+
+Often a single window should float and the rest stay tiled, a calculator for example. Alt+Shift+Space does this for the focused window. Dialogs float by themselves.
+
+In the bar at the top you see the layout as a small sign, `[]=` for tiles, `[M]` for monocle (or the number of windows) and `><>` for floating.
+
+### Tags
+
+Sooner or later the screen is too small. Other desktops have several workspaces, and a window lives in one of them. dwm has nine *tags*, and this is a little different. A tag is a label on a window. A window can have more than one, and you choose which labels you want to see, also several at a time.
+
+```console
+$ windows | wc -l
+3
+$ press alt+shift+2
+$ windows | wc -l
+2
+$ press alt+2
+$ windows
+   0   19  1276 x 693
+$ press alt+0
+$ windows | wc -l
+3
+$ press alt+1
+```
+
+Alt+Shift+2 has given the focused window the tag 2, so it left the view of tag 1. Alt+2 shows it, alone and with the whole screen. Alt+0 shows all tags together. With Ctrl in addition, you add instead of replacing: Alt+Ctrl+2 adds tag 2 to the view, and Alt+Ctrl+Shift+2 adds it to the window. So the mail can be on 1, the editor on 2, and a terminal that you need for both on 1 and 2.
+
+Alt+Tab goes back to the view before. That is the key you will use most.
+
+With several monitors, each has its own set of tags. Alt+comma and Alt+period move the focus to another monitor, and with Shift they take the window along.
+
+### All keys on one page
+
+| Key | Effect |
+| --- | --- |
+| Alt+Shift+Enter | new terminal |
+| Alt+P | `dmenu`: type the beginning of a program's name, press Enter |
+| Alt+J, Alt+K | next, previous window |
+| Alt+Enter | focused window becomes the master |
+| Alt+H, Alt+L | master area narrower, wider |
+| Alt+I, Alt+D | one more, one fewer window in the master area |
+| Alt+T, Alt+M, Alt+F | tiles, monocle, floating |
+| Alt+Space, Alt+Shift+Space | last layout; let this window float |
+| Alt+1 to Alt+9, Alt+0 | show a tag, show all |
+| Alt+Shift+1 to 9 | give the window this tag |
+| Alt+Tab | the view before |
+| Alt+B | bar on, off |
+| Alt+Shift+C | close the window |
+| Alt+Shift+Q | leave dwm |
+
+This is the default of the original. If a key does nothing, look into `man dwm`, because a distribution may have changed it. Debian brings four versions, one of them with the Windows key in the place of Alt. `sudo update-alternatives --config dwm` lets you choose.
+
+### The bar
+
+The right side of the bar shows whatever stands in the name of the root window, the background behind all windows. dwm does not care what it is. So every program can write there:
+
+```console
+$ xsetroot -name "$(date '+%a %d %b, %H:%M')"
+$ xprop -root WM_NAME
+WM_NAME(STRING) = "Mon 28 Dec, 09:00"
+```
+
+A loop in the background makes a clock of it. This belongs into `~/.xinitrc` or `~/.xsession`, before `exec dwm`:
 
 ```bash
-cd dwm
-cp config.def.h config.h
-nano config.h
+while true; do
+    xsetroot -name "$(cut -d' ' -f1 /proc/loadavg) | $(date '+%a %d %b, %H:%M')"
+    sleep 20
+done &
 ```
 
-#### Customize the `config.h` File
+A script that starts twenty programs every second needs more power than dwm itself. Every 20 seconds is enough for a clock without seconds.
 
-In the `config.h` file, you can change various settings according to your preferences. For example, you can modify key bindings, set custom colors, define the status bar's appearance, and select the default font. 
+### Making it your own
 
-**Changing the Border Configuration:**
+All settings are in a C file. This sounds like a joke at first, but consider what it saves: no parser for a configuration language, no documentation for it, no error messages. The compiler checks your settings, and the result is a program that can do exactly what you need. Get the source and build it once:
 
-I. Within `config.h`, locate the section where the border settings are defined. It typically looks like this:
-
-```c
-static const unsigned int borderpx  = 1;        /* border pixel of windows */
+```console
+$ git clone -q https://git.suckless.org/dwm
+$ cd dwm
+$ git -c advice.detachedHead=false checkout -q 6.8
+$ wc -l dwm.c config.def.h
+ 2165 dwm.c
+  117 config.def.h
+ 2282 total
+$ make > /dev/null
 ```
 
-`borderpx` controls the width of the border around each window. The default value is usually `1` pixel.
+(To build it you need the packages `libx11-dev`, `libxft-dev` and `libxinerama-dev`.) `make` has copied `config.def.h` to `config.h`. The second one is yours. Do not change the first, because the next version will bring a new one, and then you want to see what is different. In `config.h` you find the border, the colours, the keys and the rules:
 
-II. To increase or decrease the border width, change the value of `borderpx`. For example, to set the border width to 2 pixels, change the line to:
-
-```c
-static const unsigned int borderpx  = 2;
+```console
+$ grep -n -E 'borderpx|col_cyan|define MODKEY|termcmd\[|XK_p,' config.h
+4:static const unsigned int borderpx  = 1;        /* border pixel of windows */
+14:static const char col_cyan[]        = "#005577";
+18:     [SchemeSel]  = { col_gray4, col_cyan,  col_cyan  },
+49:#define MODKEY Mod1Mask
+61:static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_gray1, "-nf", col_gray3, "-sb", col_cyan, "-sf", col_gray4, NULL };
+62:static const char *termcmd[]  = { "st", NULL };
+66:     { MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
 ```
 
-If you want to remove the border entirely, you can set `borderpx` to `0`:
+We want a wider border in orange for the focused window, the Windows key instead of Alt (Alt is used by many programs, in the terminal for example), and Shift+Win+S for a picture of the screen:
 
-```c
-static const unsigned int borderpx  = 0;
+```console
+$ sed -i 's/borderpx  = 1/borderpx  = 4/; s/"#005577"/"#d95f0e"/; s/define MODKEY Mod1Mask/define MODKEY Mod4Mask/' config.h
+$ sed -i '/XK_p, /a\	{ MODKEY|ShiftMask, XK_s, spawn, SHCMD("scrot") },' config.h
+$ make > /dev/null
+$ diff config.def.h config.h
+4c4
+< static const unsigned int borderpx  = 1;        /* border pixel of windows */
+---
+> static const unsigned int borderpx  = 4;        /* border pixel of windows */
+14c14
+< static const char col_cyan[]        = "#005577";
+---
+> static const char col_cyan[]        = "#d95f0e";
+49c49
+< #define MODKEY Mod1Mask
+---
+> #define MODKEY Mod4Mask
+66a67
+>       { MODKEY|ShiftMask, XK_s, spawn, SHCMD("scrot") },
 ```
 
-III. The border color for both focused and unfocused windows is defined in the color scheme section of `config.h`. Look for the following lines:
+`Mod1` is Alt and `Mod4` the Windows key. `sudo make install` would put it into `/usr/local/bin`, where it is found before the one of the package.
+
+Now the running dwm has to be replaced. The windows do not belong to it, so they survive if you do it right. The trick is a loop in `~/.xinitrc`, instead of `exec dwm`:
+
+```bash
+while true; do
+    dwm || break
+done
+```
+
+Now Alt+Shift+Q starts the new version, and all windows are still there. (To log out for real, end the loop: `pkill xinit`, or a key of your own.) Let us see whether the windows also remember their tags:
+
+```console
+$ press alt+shift+q
+$ ~/dwm/dwm &
+$ sleep 1
+$ windows
+   0   19   694 x 693
+ 704   19   568 x 342
+ 704  369   568 x 342
+$ press super+2
+$ windows
+$ press super+1
+```
+
+All three terminals are there, and nothing in them was interrupted. But one of them had the tag 2, and now tag 2 is empty. The tags live in the memory of dwm and are gone with it, so every window has got the tag that was in view. The same screen with our own dwm:
+
+![The same three terminals with an orange border and the time in the bar](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/dwm_own.png)
+
+Rules are worth a look too. They say what happens with certain programs, for example that the browser always goes to tag 9:
 
 ```c
-static const char col_gray1[]       = "#222222";
-static const char col_gray2[]       = "#444444";
-static const char col_gray3[]       = "#bbbbbb";
-static const char col_gray4[]       = "#eeeeee";
-static const char col_cyan[]        = "#005577";
-static const char *colors[][3]      = {
-   /*               fg         bg         border   */
-   [SchemeNorm] = { col_gray3, col_gray1, col_gray2 },
-   [SchemeSel]  = { col_gray4, col_cyan,  col_cyan  },
+static const Rule rules[] = {
+	/* class      instance    title       tags mask     isfloating   monitor */
+	{ "Gimp",     NULL,       NULL,       0,            1,           -1 },
+	{ "Firefox",  NULL,       NULL,       1 << 8,       0,           -1 },
 };
 ```
 
-Here, `col_cyan` is used for the border of the focused window, and `col_gray2` is used for the unfocused windows. To change the border color, replace the hex color code with your preferred color. For example, to change the focused window border to red:
+`1 << 8` is a one, moved eight places to the left. Each tag is a bit, the first one is `1 << 0`. `xprop WM_CLASS` and a click on a window tell you its class; it is the second of the two words.
 
-```c
-static const char col_red[]         = "#ff0000";
-static const char *colors[][3]      = {
+For bigger changes there are [patches](https://dwm.suckless.org/patches/), files with differences that others have made: gaps between the windows, a tray for icons, a window that appears at a key and vanishes again (a *scratchpad*). You apply one with `patch -p1 < file.diff` and compile again. The first one nearly always works. The third often fails, because each was made for the original and they change the same lines. Then you have to understand the code and put it in by hand. Keep your version in Git, with one commit for each patch, and you can always go back.
 
-   /*               fg         bg         border   */
+### Is it for you?
 
-   [SchemeNorm] = { col_gray3, col_gray1, col_gray2 },
+A window manager this small is not a desktop. There is no volume control, no menu for the wireless network, no notifications and no icons, and the size of the letters on a sharp laptop screen is your problem too. You put together what you need, and at the end you know every part. Some people love this. Others want to work.
 
-   [SchemeSel]  = { col_gray4, col_red,   col_red   },
+Do not do it for the memory:
 
-};
+```console
+$ grep -E '^Pss:' /proc/$(pgrep -x dwm)/smaps_rollup
+Pss:                2821 kB
 ```
 
-IV. After adjusting the border settings and any other customizations, save your changes and exit the text editor.
+That is less than 3 MB. i3 needed 6 MB in the same place and Openbox 10 MB. So dwm wins, but nobody will notice the difference as long as a web browser is running.
 
-#### Compile and Install the Modified DWM
+There is a more serious question. dwm needs an X server, and X11 is on its way out. Its successor is Wayland, where the window manager and the display server are one program, so a window manager cannot simply be carried over. RHEL 10 [no longer has an X server](https://www.redhat.com/en/blog/rhel-10-plans-wayland-and-xorg-server) of its own, and GNOME 50 removed its X11 session in 2026. X11 will be available in Debian and others for years, but if you are starting now and want to stay with one thing, look at [dwl](https://codeberg.org/dwl/dwl), which rebuilds dwm for Wayland, or at Sway. Sway and its older brother for X11, i3, have an ordinary configuration file and more documentation. They are the better choice for people who want tiles and no C.
 
-After modifying the `config.h` file, you need to compile the DWM source code and install the new binary:
+### Exercises
 
-```bash
-sudo make clean install
-```
+**1.** Four windows are open. You press Alt+I once and then Alt+M. What do you see after each? And what after Alt+T?
 
-This command will clean up any previous builds and compile your customized version of DWM.
+<details>
+<summary>Answer</summary>
 
-#### Apply the Changes
+After Alt+I there are two windows on the left and two on the right, each a quarter of the screen (the left ones a little wider, 55 %). After Alt+M there is one window with the full size, and the others lie behind it. With Alt+T the two and two are back, because the number of masters is remembered for the tag.
 
-To apply your changes, you need to restart DWM. You can do this by logging out and logging back in, or by restarting your X session. Once you log back in, the updated DWM with your new border settings and other customizations should be in effect.
+</details>
 
-### Challenges
+**2.** A window is gone. It was neither closed nor has the program crashed. How can this have happened, and how do you find it again?
 
-1. Install DWM on a virtual machine or spare system. Launch several terminal windows and practice switching between them using the keyboard shortcuts (`Alt + j`, `Alt + k`). Document how DWM arranges the windows in its default tiling layout and compare the experience to a traditional floating window manager.
-2. Clone the DWM source code from the suckless repository and modify the `config.h` file to change the border width and border color of focused windows. Recompile, install, and verify that your changes take effect. Explain the process and why DWM requires recompilation for configuration changes.
-3. Customize your DWM key bindings by editing `config.h` to launch a specific application (such as a web browser or file manager) with a new keyboard shortcut. Rebuild DWM and test the binding. Discuss the advantages and disadvantages of source-level configuration compared to configuration files.
-4. Use DWM's tag system to organize windows across multiple workspaces. Open different applications on separate tags, practice moving windows between tags using `Shift + Alt + [tag number]`, and explain how tags differ from traditional virtual desktops.
-5. Apply a patch from the suckless community (such as the gaps patch, systray patch, or autostart patch) to your DWM build. Document the patching process, rebuild DWM, and verify that the patch works as expected. Discuss how the suckless patching workflow compares to plugin systems in other window managers.
-6. Set up a custom status bar for DWM by writing a shell script that displays system information (CPU usage, memory, date/time, battery status) and pipes the output to `xsetroot -name`. Configure the script to run on startup and explain how DWM uses the root window name as the status bar text.
-7. Configure `dmenu` as your application launcher within DWM. Practice launching applications by typing their names, and customize the `dmenu` appearance (font, colors) through command-line flags or source code modifications. Compare `dmenu` with other application launchers you have used.
-8. Experiment with DWM's different layouts (tiled, floating, monocle) by cycling through them with `Alt + Space`. Resize the master area using `Alt + h` and `Alt + l`, and explain when each layout mode might be most useful for your workflow.
-9. Set up DWM for a multi-monitor configuration. Practice moving windows between monitors and assigning specific tags to each screen. Document any challenges you encounter and how you resolved them.
-10. Compare DWM with at least two other tiling window managers (such as i3, bspwm, or Awesome WM). Evaluate each based on configuration approach, resource usage, ease of customization, and community support. Summarize your findings and explain which one you would recommend for different types of users.
+<details>
+<summary>Answer</summary>
 
-### Further Resources
+Probably you have pressed Alt+Shift and a number, and the window now has another tag. The bar shows a small square at each tag that has windows. Alt+0 shows all of them, and there you can focus it and give it the right tag again. The other possibility is monocle, where it is behind another window.
 
-- If you are seeking additional information about configuring and using DWM, the official DWM Tutorial provided by the suckless community is an excellent starting point. It offers a comprehensive walkthrough of basic DWM usage and configuration, available at [https://dwm.suckless.org/tutorial/](https://dwm.suckless.org/tutorial/).
-- For a more in-depth understanding of DWM and its functionalities, the DWM man page is an invaluable resource. You can access it in your terminal by running the command `man dwm`.
-- The DWM Config Archive is a collection of user-submitted `config.h` files, serving as a treasure trove of interesting and varied configurations. Exploring these files can provide new ideas for your own DWM setup or even a ready-to-use configuration that suits your needs. Visit the archive at [https://dwm.suckless.org/customisation/](https://dwm.suckless.org/customisation/).
+</details>
+
+**3.** Write a line for `config.h` that locks the screen with Win+Shift+L, and say why `system("slock")` would be a bad idea in its place.
+
+<details>
+<summary>Answer</summary>
+
+`{ MODKEY|ShiftMask, XK_l, spawn, SHCMD("slock") },` in the list `keys`. `spawn` starts the program in a process of its own, and dwm goes on at once. `system` waits for its end. dwm has only one thread, so it would draw and move nothing until the screen is unlocked. Compile, restart dwm, and try it, with a second way to log in at hand.
+
+</details>
+
+**4.** You get a new version of dwm with `git pull`. Which file do you compare with your `config.h` and what do you do if `make` fails now?
+
+<details>
+<summary>Answer</summary>
+
+`diff config.def.h config.h`. If the new version knows a new setting, your old `config.h` does not define it, and the compiler says so: `'refreshrate' undeclared`, for example. Copy the missing lines from `config.def.h`. The compiler is the one who tells you about every change that concerns you.
+
+</details>

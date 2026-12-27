@@ -1,0 +1,7 @@
+block 0: drwxrwxr-x ada/ada 0 2026-12-28 09:00 site/
+block 1: drwxrwxr-x ada/ada 0 2026-12-28 09:00 site/pages/
+block 2: -rw-rw-r-- ada/ada 51 2026-12-28 09:00 site/pages/index.html
+block 4: -rw-rw-r-- ada/ada 1300 2026-12-28 09:00 site/prices.txt
+block 8: lrwxrwxrwx ada/ada 0 2026-12-28 09:00 site/start.html -> pages/index.html
+block 9: ** Block of NULs **
+total 10240

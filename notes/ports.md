@@ -1,664 +1,340 @@
 ## Ports
 
-In computer networking, ports serve as endpoints for communication between devices, similar to doors through which data flows in and out of a computer. In today's interconnected digital landscape, network security is paramount. Network ports are critical points that require diligent management and security measures. Unsecured ports can become vulnerabilities, exposing systems to unauthorized access, data breaches, and various cyber threats. 
+You start a web server, and it ends at once with "Address already in use". Who is using it, and what exactly is in use?
 
-Main idea:
+An IP address brings a packet to the right computer. But many programs run there, and the packet is meant for one of them. So every packet carries a second number, the *port*, and the kernel keeps a list of which program has asked for which number. This note is about that list: how a program gets into it, how one port can serve a thousand visitors at the same time, and how you find out what your computer offers to strangers.
 
-- Ports control how data is directed in and out of a computer or server, ensuring proper communication between devices and services.
-- They make it possible for multiple services to run simultaneously on a single device by assigning specific ports to each service, thereby organizing traffic effectively.
-- While IP addresses identify individual machines on a network, ports differentiate the various services running on a single machine, allowing multiple services to coexist and function properly.
-- The **Port Range** extends from 0 to 65,535, providing a wide array of port numbers for different applications and services.
-- **Well-Known Ports** range from 0 to 1023 and are reserved for standard services like HTTP (port 80), HTTPS (port 443), FTP (port 21), and SSH (port 22).
-- **Registered Ports**, ranging from 1024 to 49151, are assigned to non-standard, less common applications, allowing for a diverse set of services beyond the well-known ones.
-- **Dynamic/Private Ports**, ranging from 49152 to 65535, are typically used for temporary purposes or private communications, often assigned dynamically for short-term needs.
+In the examples there are two machines. `server$` is a command on the computer that offers something, `$` one on `lab`, another computer in the same network.
 
-TCP and UDP each have their own 16-bit port space: 65,536 values, numbered 0–65,535. Port 0 is reserved rather than an ordinary service port; binding to port 0 asks Linux to choose an available port. The two protocols do not split one shared pool. Linux's automatic local-port range is configurable and may differ from the IANA dynamic/private range; inspect it with `sysctl net.ipv4.ip_local_port_range`.
-
-Example:
-
-```
-+-----------------------------------------------+
-|                  Server                       |
-|        IP Address: 192.168.1.10               |
-|                                               |
-|  +---------+     +---------+     +----------+ |
-|  | Port 22 |     | Port 80 |     | Port 443 | |
-|  |  SSH    |     |  HTTP   |     |  HTTPS   | |
-|  +----+----+     +----+----+     +----+-----+ |
-|       |               |               |       |
-+-------+---------------+---------------+-------+
-|               |               |
-|               |               |
-Client Connections over Network
+```console
+server$ python3 -m http.server 8000 > /dev/null 2>&1 &
+server$ sleep 1; python3 -m http.server 8000 2>&1 | tail -1
+OSError: [Errno 98] Address already in use
+server$ ss -tlnp 'sport = :8000'
+State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process
+LISTEN  0       5              0.0.0.0:8000        0.0.0.0:*      users:(("python3",pid=730,fd=3))
 ```
 
-- The server at IP `192.168.1.10` is running services on ports 22 (SSH), 80 (HTTP), and 443 (HTTPS).
-- Clients connect to these services by specifying the IP address and the port number.
-- The server distinguishes incoming traffic based on the port number.
+The first web server has asked the kernel for port 8000 and got it. The second one asks for the same number and is refused. `ss` shows the list. The letters stand for TCP (`-t`), *listening* (`-l`), numbers in place of names (`-n`) and the program (`-p`), which here is `python3` with its process number. Without `sudo`, `-p` only shows your own programs. `lsof` answers the same question from the side of the programs:
 
-### Protocols and Their Associated Ports
-
-There are two primary protocols employed in internet communication, each with its own set of 65,536 ports:
-
-I. TCP (Transmission Control Protocol)
-
-- Reliable, connection-oriented.
-- Best for data requiring accuracy and completeness.
-- Requires security controls appropriate to the service; TCP alone does not provide encryption or peer authentication.
-
-II. UDP (User Datagram Protocol)
-
-- Faster, connectionless.
-- Suited for streaming, real-time communication where speed is key.
-- Requires security controls too. Lack of delivery or ordering guarantees does not make UDP safer; UDP services can also face spoofing, amplification, or application attacks.
-
-Ports in the OSI Model:
-
-```
-+-----------------------+
-|       Application     |
-+-----------------------+
-|      Presentation     |
-+-----------------------+
-|        Session        |
-+-----------------------+
-| Transport (TCP/UDP)   |  <-- Ports operate here
-+-----------------------+
-|         Network       |
-+-----------------------+
-|       Data Link       |
-+-----------------------+
-|        Physical       |
-+-----------------------+
+```console
+server$ sudo lsof -i :8000
+COMMAND PID USER FD   TYPE DEVICE SIZE/OFF NODE NAME
+python3 730  ada 3u  IPv4   5030      0t0  TCP *:8000 (LISTEN)
+$ curl -sS http://server:8000/
+Fresh bread, 2 euros
 ```
 
-### Common Services and Their Ports
+Now you can decide. Stop the program that holds the port, or give the new one another number.
 
-Below is a table detailing some of the most commonly used services and their associated port numbers:
+### The numbers
 
-| Service            | Port Number | Protocol |
-|--------------------|-------------|----------|
-| HTTP (Web Server)  | 80          | TCP      |
-| HTTPS (Secure Web) | 443         | TCP      |
-| FTP (File Transfer)| 21          | TCP      |
-| SSH (Secure Shell) | 22          | TCP      |
-| Telnet             | 23          | TCP      |
-| SMTP (Email Send)  | 25          | TCP      |
-| DNS (Domain Name)  | 53          | TCP/UDP  |
-| DHCP (Dynamic IP)  | 67, 68      | UDP      |
-| TFTP (Trivial FTP) | 69          | UDP      |
-| POP3 (Email Receive)| 110        | TCP      |
-| IMAP (Email Access)| 143         | TCP      |
-| SNMP (Network Manage)| 161       | UDP      |
-| LDAP (Directory Access)| 389     | TCP/UDP  |
-| SFTP (Secure File Transfer)| 22  | TCP      |
-| SQL (Database Access)| Varied*   | TCP      |
+A port has 16 bits, so the numbers go from 0 to 2¹⁶ − 1 = 65535. Certain numbers have become customary for certain services. A browser that is given `https://` goes to port 443 without asking, and that is the only reason why web servers listen there. The list is kept by an organisation called IANA, and a copy is on your computer:
 
-Note: SQL services vary in port numbers based on the specific SQL database being used (e.g., MySQL, MSSQL, PostgreSQL, etc.).
-
-These are conventional defaults, not guarantees about what is listening. FTP uses additional data connections, HTTP/3 uses QUIC over UDP (commonly 443), and a service may be configured on another port. Identify the protocol and listening process before changing a firewall rule. See [IANA's port registry](https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml) and the [Linux IP manual](https://man7.org/linux/man-pages/man7/ip.7.html).
-
-### The Importance of Securing Network Ports
-
-Securing network ports is a fundamental aspect of network security. Unsecured or misconfigured ports can lead to:
-
-- Attackers may gain access to systems by exploiting open ports associated with vulnerable services.
-- Sensitive information can be compromised if services handling confidential data are accessible through open ports.
-- Denial-of-service (DoS) attacks can target open ports to overwhelm services, causing interruptions.
-- Open ports can be entry points for malware, including worms and trojans, which can spread across networks.
-
-### Security Measures for Network Ports
-
-#### Implementing Firewalls
-
-Firewalls are essential security devices or software that monitor and control incoming and outgoing network traffic based on predetermined security rules. They establish a barrier between trusted internal networks and untrusted external networks.
-
-#### Managing Open Ports
-
-Monitoring and managing open ports is crucial to prevent unauthorized access.
-
-**Using `netstat`:**
-
-```bash
-sudo netstat -tuln
+```console
+$ getent services 443 ssh 5432
+https                 443/tcp
+ssh                   22/tcp
+postgresql            5432/tcp postgres
 ```
 
-Expected Output:
+These are the ones you meet most often:
 
-```
-Active Internet connections (only servers)
-Proto Recv-Q Send-Q Local Address           Foreign Address         State
-tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN
-tcp6       0      0 :::80                   :::*                    LISTEN
-udp        0      0 0.0.0.0:68              0.0.0.0:*
-```
+| Port | Service | Port | Service |
+| --- | --- | --- | --- |
+| 20, 21 | FTP | 143, 993 | IMAP, with encryption |
+| 22 | SSH, also `scp` and SFTP | 161 (UDP) | SNMP, monitoring of devices |
+| 23 | Telnet, not encrypted | 389, 636 | LDAP, with encryption |
+| 25, 587 | SMTP between servers, from a mail program | 443 | HTTPS |
+| 53 (UDP and TCP) | DNS | 631 | printing |
+| 67, 68 (UDP) | DHCP | 2049 | NFS |
+| 69 (UDP) | TFTP | 3306 | MySQL, MariaDB |
+| 80 | HTTP | 5432 | PostgreSQL |
+| 110, 995 | POP3, with encryption | 1433 | Microsoft SQL Server |
 
-- **Proto:** Protocol used (tcp, tcp6, udp).
-- **Local Address:** The IP and port on the local machine. `0.0.0.0` means all IPv4 addresses on the local machine.
-- **Foreign Address:** The remote IP and port; `*` indicates any.
-- **State:** The state of the socket (e.g., `LISTEN` for servers).
+It is a custom and not a law. Something else may well be behind port 443, and SSH may be on 2222.
 
-**Using `ss`:**
+The numbers below 1024 are the *well-known* ports. An ordinary user cannot take them:
 
-```bash
-sudo ss -tuln
-```
-
-Expected Output:
-
-```
-Netid State      Recv-Q Send-Q Local Address:Port               Peer Address:Port
-udp   UNCONN     0      0      0.0.0.0:68                      0.0.0.0:*
-tcp   LISTEN     0      128    0.0.0.0:22                      0.0.0.0:*
-tcp   LISTEN     0      128    [::]:80                         [::]:*
+```console
+server$ python3 -m http.server 80 2>&1 | tail -1
+PermissionError: [Errno 13] Permission denied
 ```
 
-Similar to `netstat`, but `ss` provides faster and more detailed socket information.
+The idea is from a time when many people shared a computer, and nobody was supposed to put a false login service on it. Today a service like nginx starts as root, opens port 80, and then continues as an ordinary user. From 1024 to 49151 are the *registered* ports, on which anyone may listen, and IANA leaves the ones from 49152 for short use.
 
-#### Evaluating Services
+TCP and UDP each have their own 65536 numbers. The same number can be used by both, at the same time and by different programs:
 
-Determine if the services running on open ports are required for your system's operation.
-
-**Stopping a Service:**
-
-```bash
-sudo systemctl stop service_name
+```console
+server$ nc -dul 8000 > /dev/null &
+server$ sleep 1; ss -tulnp 'sport = :8000'
+Netid State  Recv-Q Send-Q Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0      0            0.0.0.0:8000        0.0.0.0:*     users:(("nc",pid=743,fd=3))
+tcp   LISTEN 0      5            0.0.0.0:8000        0.0.0.0:*     users:(("python3",pid=730,fd=3))
 ```
 
-The service `service_name` has been stopped.
+*TCP* first sets up a connection and then takes care that everything arrives, and in the right order. *UDP* sends single packets and does not look back. It is used where a repeated packet would come too late, as in a call, or where a question and an answer fit into one packet each, as in DNS. A newer protocol, QUIC, builds its own connections on top of UDP, and with it HTTP/3 brings the web to UDP port 443.
 
-**Disabling a Service:**
+### One port, many visitors
 
-```bash
-sudo systemctl disable service_name
+If only one program can have port 8000, how can two people visit it at the same time? We open two connections and leave them open. (Bash connects when it opens a file with the name `/dev/tcp/...`.)
+
+```console
+$ exec 3<> /dev/tcp/server/8000 4<> /dev/tcp/server/8000
+$ ss -tn dst server
+State       Recv-Q       Send-Q             Local Address:Port               Peer Address:Port
+ESTAB       0            0                  192.168.50.10:41738             192.168.50.20:8000
+ESTAB       0            0                  192.168.50.10:41754             192.168.50.20:8000
+server$ ss -Htan 'sport = :8000' | sort
+ESTAB          0           0                192.168.50.20:8000             192.168.50.10:59064
+ESTAB          0           0                192.168.50.20:8000             192.168.50.10:59076
+LISTEN         0           5                      0.0.0.0:8000                   0.0.0.0:*
+TIME-WAIT      0           0                192.168.50.20:8000             192.168.50.10:54162
 ```
 
-Expected Output:
+On the server we let `ss` show all states (`-a`) without the header (`-H`) and sorted them. There are two different things here. The line `LISTEN` belongs to the program that waits. Each line `ESTAB` is a connection, and a connection has four numbers: address and port on this side, address and port on the other side. Our own side has a port, too. The kernel picked a free one for each connection, and nobody needs to know it in advance. (`TIME-WAIT` is what remains of our visit with `curl`. We will come to that.)
 
-```
-Removed /etc/systemd/system/multi-user.target.wants/service_name.service.
-```
+![Three connections lead to port 8000 of the server. Each differs from the others in the address or the port of the client](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/ports_connections.svg)
 
-The service `service_name` has been disabled and will not start at boot.
+When a packet arrives, the kernel compares all four numbers. If a connection matches, the packet belongs to it. If none does, and the packet wants to open a new connection, the program that listens gets it. So the number of visitors is not limited by the ports of the server.
 
-#### Closing Unused Ports
+It can be limited by the ports of the visitor, though. For one and the same destination, three of the four numbers are fixed, and only the own port is left to make a difference. Linux takes it from this range:
 
-Closing ports that are not in use reduces the attack surface.
-
-**Using Nmap to Scan for Open Ports:**
-
-```bash
-nmap -sT localhost
+```console
+$ exec 3>&- 4>&-
+$ cat /proc/sys/net/ipv4/ip_local_port_range
+32768   60999
 ```
 
-Expected Output:
+That is 60999 − 32768 + 1 = 28232 ports. You can see the limit if you make the range very small:
 
-```
-Starting Nmap 7.80 ( https://nmap.org ) at 2023-10-08 12:34 UTC
-Nmap scan report for localhost (127.0.0.1)
-Host is up (0.000012s latency).
-Not shown: 997 closed ports
-PORT    STATE SERVICE
-22/tcp  open  ssh
-80/tcp  open  http
-631/tcp open  ipp
-
-Nmap done: 1 IP address (1 host up) scanned in 0.03 seconds
-```
-
-Nmap found that ports 22 (SSH), 80 (HTTP), and 631 (Internet Printing Protocol) are open on localhost.
-
-**Using `ufw` to Deny Access:**
-
-```bash
-sudo ufw deny 631/tcp
+```console
+$ sudo sysctl -w net.ipv4.ip_local_port_range="40000 40003"
+net.ipv4.ip_local_port_range = 40000 40003
+$ exec 3<> /dev/tcp/server/8000 4<> /dev/tcp/server/8000
+$ exec 5<> /dev/tcp/server/8000 6<> /dev/tcp/server/8000
+$ nc -zv server 8000
+nc: connect to server (192.168.50.20) port 8000 (tcp) failed: Cannot assign requested address
+$ nc -zv server 22
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
+$ exec 3>&- 4>&- 5>&- 6>&-
+$ sudo sysctl -q -w net.ipv4.ip_local_port_range="32768 60999"
 ```
 
-Expected Output:
+Four connections use up the four ports, and the fifth fails with "Cannot assign requested address". To another destination, here port 22, the same ports can be used again. A person never comes near 28232 connections. A proxy that passes on all its traffic to a single server does.
 
+### The life of a connection
+
+![The packets of a visit to the web server, with the states of both sides](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/ports_states.svg)
+
+Three packets open a connection. The client sends SYN, the server answers SYN and ACK, and the client confirms. To close it, each side says FIN when it has nothing more to send, and the other confirms. The words at the edge are the *states* that `ss` shows, and some of them are a diagnosis:
+
+| State | What it tells you |
+| --- | --- |
+| `LISTEN` | a program waits for connections |
+| `SYN-SENT` | we knocked and have no answer. If it stays, a firewall drops the packets or the computer is off |
+| `ESTAB` | the connection is open, whether or not anything is sent |
+| `CLOSE-WAIT` | the other side has finished, and *our* program has not closed. If these pile up, the program has a bug |
+| `TIME-WAIT` | the connection is over, and the side that closed first keeps it in mind for a minute |
+
+The last one looks like a leftover, but it has a purpose. A packet of the old connection may still be on its way. If the same four numbers were used again at once, it could end up in the new connection. Linux waits for 60 seconds, and this time cannot be changed.
+
+Usually nobody notices. But a program that opens a new connection for every small job, and closes it itself, uses up its ports. We gave a client only 1000 ports and let it open and close connections to one server as fast as it could:
+
+![After 1000 connections within the first moment nothing works until the first ports come back after 60 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/ports_timewait.svg)
+
+The thousand were used up at once, and then every attempt failed for a minute. In the long run, there are 1000 / 60 = 17 connections per second. With the normal range it is 28232 / 60 = 470 per second to one destination. If you need more, the cure is to keep connections open and use them again, which web clients and database *connection pools* do. (There is also a setting, `net.ipv4.tcp_tw_reuse=1`, with which new outgoing connections may take over such ports early. Many guides recommend `tcp_fin_timeout` for this purpose, but that belongs to another state and changes nothing here.)
+
+You meet the same state when you restart a server and it complains that the address is in use, although no program holds it. The old connections in `TIME-WAIT` block the port. Servers therefore tell the kernel that they accept this (the option `SO_REUSEADDR`), and most programs do so today.
+
+### Who may knock?
+
+A program chooses not only a port but also an address on which it listens. We start a second web server, for ourselves only:
+
+```console
+server$ python3 -m http.server -b 127.0.0.1 9000 > /dev/null 2>&1 &
+server$ sleep 1; ss -Htln 'sport = :8000 or sport = :9000' | sort
+LISTEN        0              5                        0.0.0.0:8000                 0.0.0.0:*
+LISTEN        0              5                      127.0.0.1:9000                 0.0.0.0:*
+server$ curl -sS http://127.0.0.1:9000/
+Fresh bread, 2 euros
+$ curl -sS http://server:9000/
+curl: (7) Failed to connect to server port 9000 after 0 ms: Could not connect to server
 ```
-Rule added
-Rule added (v6)
+
+`0.0.0.0` means all IPv4 addresses of the machine, and `[::]` all IPv6 addresses, which usually includes IPv4. On `127.0.0.1` only programs on the same machine can connect. Anyone else gets "Connection refused", the same as if there were no program.
+
+This explains one of the most common puzzles: the service runs, a test on the server works, and nobody else can reach it. Look at the address in `ss -tln` before you look at the firewall. To change it, look for a setting such as `listen`, `bind` or `listen_addresses` in the configuration of the service.
+
+It is also the simplest protection there is. A database that is only used by the web application on the same machine should listen on 127.0.0.1. Nobody can attack what cannot be reached.
+
+### What does this computer offer?
+
+Go through the list once on every server you are responsible for:
+
+```console
+server$ sudo ss -Htulnp | sort | sed -E 's/users:\(\("([^"]*)".*/\1/'
+tcp LISTEN 0      128                [::]:22      [::]:* sshd
+tcp LISTEN 0      128             0.0.0.0:22   0.0.0.0:* sshd
+tcp LISTEN 0      4096               [::]:5355    [::]:* systemd-resolve
+tcp LISTEN 0      4096            0.0.0.0:5355 0.0.0.0:* systemd-resolve
+tcp LISTEN 0      4096         127.0.0.54:53   0.0.0.0:* systemd-resolve
+tcp LISTEN 0      4096      127.0.0.53%lo:53   0.0.0.0:* systemd-resolve
+tcp LISTEN 0      5               0.0.0.0:8000 0.0.0.0:* python3
+tcp LISTEN 0      5             127.0.0.1:9000 0.0.0.0:* python3
+udp UNCONN 0      0                  [::]:5355    [::]:* systemd-resolve
+udp UNCONN 0      0               0.0.0.0:5355 0.0.0.0:* systemd-resolve
+udp UNCONN 0      0               0.0.0.0:8000 0.0.0.0:* nc
+udp UNCONN 0      0            127.0.0.54:53   0.0.0.0:* systemd-resolve
+udp UNCONN 0      0         127.0.0.53%lo:53   0.0.0.0:* systemd-resolve
+udp UNCONN 0      0      10.0.2.15%enp0s2:68   0.0.0.0:* systemd-network
 ```
 
-Incoming TCP traffic on port 631 is now blocked.
+(`sed` only shortens the last column here.) For each line that is not on a 127 address, ask three questions. What is it? Do we need it? Who has to reach it?
 
-**Verifying Port Closure:**
+8000 and 22 are ours. Port 68 is the DHCP client. But what is 5355? We did not ask for it. The process says `systemd-resolve`, and the port belongs to LLMNR, a way to find names in a local network without a DNS server. A server does not need that. Switch it off at the source:
 
-```bash
-sudo ss -tuln | grep :631
+```console
+server$ sudo mkdir -p /etc/systemd/resolved.conf.d
+server$ printf '[Resolve]\nLLMNR=no\n' | sudo tee /etc/systemd/resolved.conf.d/no-llmnr.conf
+[Resolve]
+LLMNR=no
+server$ sudo systemctl restart systemd-resolved
+server$ ss -tuln 'sport = :5355'
+Netid     State     Recv-Q      Send-Q           Local Address:Port           Peer Address:Port
 ```
 
-A firewall rule does not close the socket, so `ss` still shows port 631 listening after `ufw deny`; test the block from another host (for example with `nmap` or `nc -zv`). To stop the port listening at all, stop and disable the service that owns it. If `ss` shows no output, nothing is listening on port 631.
+If a whole service is not needed, `sudo systemctl disable --now NAME` stops it and keeps it from starting again. This is better than closing its port in the firewall. A firewall rule leaves the program running, and one day somebody changes the rule. Take away what is not needed, let the rest listen only where it must, and use the [firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md) for what remains.
 
-####  Changing Default Ports
+One surprise is possible. If `systemd` itself holds a port, a *socket unit* is at work. It listens in place of the service and starts it with the first visitor. Then you have to stop the `.socket` and not only the `.service`.
 
-Changing default ports can help obscure services from automated scans and reduce the likelihood of attacks targeting default port numbers.
+### The view from outside
 
-##### Example: Changing SSH Port
+What `ss` shows is the view from inside. What a stranger can reach may be less, because of firewalls in between. For a single port, ask `nc`:
 
-**Editing the SSH Configuration:**
-
-```bash
-sudo nano /etc/ssh/sshd_config
+```console
+$ nc -zv server 8000
+Connection to server (192.168.50.20) 8000 port [tcp/*] succeeded!
+$ nc -zv server 9000
+nc: connect to server (192.168.50.20) port 9000 (tcp) failed: Connection refused
+$ nc -zvw 2 server 5432
+nc: connect to server (192.168.50.20) port 5432 (tcp) timed out: Operation now in progress
 ```
 
-Find the line:
+These are the three possible answers. Somebody opened the door. Nobody lives there, and the kernel said so at once. Or there is silence, because a firewall dropped our packet.
 
-```
-#Port 22
+`nmap` tries many ports in one go and calls the three cases *open*, *closed* and *filtered*:
+
+```console
+$ nmap server
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-12-28 09:00 UTC
+Nmap scan report for server (192.168.50.20)
+Host is up (0.00043s latency).
+Not shown: 997 closed tcp ports (conn-refused)
+PORT     STATE    SERVICE
+22/tcp   open     ssh
+5432/tcp filtered postgresql
+8000/tcp open     http-alt
+
+Nmap done: 1 IP address (1 host up) scanned in 1.22 seconds
 ```
 
-Uncomment and change it to:
+It has tried the 1000 most common ports, and `-p-` tries all. For `filtered`, nmap cannot tell whether a program is behind it. The names in the last column are only looked up in the list of customary ports. If you want to know what is really there, `-sV` talks to the programs:
 
+```console
+$ nmap -sV -p 22,8000 server
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-12-28 09:00 UTC
+Nmap scan report for server (192.168.50.20)
+Host is up (0.00027s latency).
+
+PORT     STATE SERVICE VERSION
+22/tcp   open  ssh     OpenSSH 10.0p2 Debian 7+deb13u4 (protocol 2.0)
+8000/tcp open  http    SimpleHTTPServer 0.6 (Python 3.13.5)
+Service Info: OS: Linux; CPE: cpe:/o:linux:linux_kernel
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+Nmap done: 1 IP address (1 host up) scanned in 6.16 seconds
 ```
+
+An attacker sees the same, with versions. Compare them with the security updates of your distribution, which often repair a program without changing its version number.
+
+| Option | What it does |
+| --- | --- |
+| `-sn 192.168.50.0/24` | only find out which computers are there |
+| `-sT` | complete connections, the default for ordinary users |
+| `-sS` | send only the first packet of a connection, the default for root |
+| `-sU` | UDP ports, slow, because silence may also mean open |
+| `-O` | guess the operating system, needs root |
+| `-A` | versions, operating system, scripts and the way there |
+| `-oN file` | write the result to a file |
+
+Scan only machines that belong to you or whose owner has agreed. In many countries anything else can bring you into trouble with the law, and providers notice it.
+
+### Moving a service to another port
+
+SSH is often moved from 22 to another port. As an example of how to move anything without locking yourself out, let it listen on both for a while:
+
+```console
+server$ printf 'Port 22\nPort 2222\n' | sudo tee /etc/ssh/sshd_config.d/port.conf
+Port 22
 Port 2222
+server$ sudo sshd -t && sudo systemctl restart ssh
+server$ ss -Htln 'sport = :22 or sport = :2222' | sort
+LISTEN         0              128                       [::]:22                      [::]:*
+LISTEN         0              128                       [::]:2222                    [::]:*
+LISTEN         0              128                    0.0.0.0:22                   0.0.0.0:*
+LISTEN         0              128                    0.0.0.0:2222                 0.0.0.0:*
+$ nmap -sV -p 2222 server | grep open
+2222/tcp open  ssh     OpenSSH 10.0p2 Debian 7+deb13u4 (protocol 2.0)
 ```
 
-**Restarting the SSH Service:**
+`sshd -t` checks the configuration before anything is restarted, and sessions that are already open stay alive. Now allow 2222 in the firewall, try `ssh -p 2222 server` from a second window, and only then remove the line `Port 22`. Three things differ between systems. On Red Hat's family the service is called `sshd`, and SELinux must be told about the new port, see [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md). On Ubuntu since 22.10, `systemd` holds the port with a socket unit, so you need `sudo systemctl daemon-reload` and `sudo systemctl restart ssh.socket`.
 
-```bash
-sudo systemctl restart sshd
-```
+Is it worth it? The log becomes quieter, because the simplest robots only try 22. But look at the last output. `nmap` recognises SSH on any port in a few seconds. Keys in place of passwords protect you, a new number does not. See [SSH](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md).
 
-On Ubuntu 22.10 and later, where `sshd` is socket-activated by `ssh.socket`, run `sudo systemctl daemon-reload` and then `sudo systemctl restart ssh.socket` instead; restarting only the service keeps the old port.
+### Exercises
 
-**Updating Firewall Rules:**
+**1.** `sudo ss -tlnp` shows PostgreSQL on `127.0.0.1:5432`. A colleague cannot connect to it from her computer and asks you to open the port in the firewall. Will that help?
 
-```bash
-sudo ufw allow 2222/tcp
-sudo ufw delete allow 22/tcp
-```
+<details>
+<summary>Answer</summary>
 
-Expected Output:
+No. The database only listens on the loopback address, so packets from outside find no program there, with or without a firewall. PostgreSQL would have to listen on another address (`listen_addresses`), and the firewall should then let in only her computer. Often it is better to leave everything as it is and use an SSH tunnel, `ssh -L 5432:localhost:5432 server`, which ends on the server and connects from there.
 
-```
-Rule added
-Rule added (v6)
-Deleting...
-Rule deleted
-Rule deleted (v6)
-```
+</details>
 
-The firewall now allows traffic on port 2222 and blocks port 22.
+**2.** A program asks for port 0. Try it: `python3 -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname())'`. What do you get, and what is it good for?
 
-**Verifying SSH on New Port:**
+<details>
+<summary>Answer</summary>
 
-```bash
-sudo ss -tuln | grep :2222
-```
+A free port from the range in `ip_local_port_range`, another one each time. Zero is not a real port but a request to the kernel to choose. Test programs use it, because many of them can run at the same time without a conflict. The program then has to tell the others which number it got.
 
-Expected Output:
+</details>
 
-```
-tcp   LISTEN 0      128    0.0.0.0:2222      0.0.0.0:*
-tcp   LISTEN 0      128    [::]:2222         [::]:*
-```
+**3.** On a web server, `ss -tan` shows 4000 connections in `CLOSE-WAIT`, and the number grows. Whose fault is it: the visitors, the network, or the application on the server?
 
-SSH is now listening on port 2222.
+<details>
+<summary>Answer</summary>
 
-When connecting via SSH, specify the new port:
+The application's. `CLOSE-WAIT` means that the other side has closed, the kernel has told the program, and the program has not closed its own end. It probably forgets to do so after an error. Each of them holds an open file, so at some point the application reaches its limit and accepts no more visitors. Restarting helps for a while. The repair has to be made in the program.
 
-```bash
-ssh -p 2222 user@hostname
-```
+</details>
 
-While changing default ports can reduce noise from automated scans, it is not a substitute for proper security measures like strong authentication and encryption.
+**4.** Start a server that accepts nobody, with `python3 -c 'import socket, time; s = socket.create_server(("", 7000), backlog=2); time.sleep(600)'`. Open five connections to it with `nc server 7000 &` and look at `ss -tln 'sport = :7000'`. What do the columns `Recv-Q` and `Send-Q` mean here?
 
-##### Securing Port Forwarding
+<details>
+<summary>Answer</summary>
 
-Port forwarding can expose internal services to external networks if not properly configured.
+For a listening program, `Send-Q` is the length of the waiting line that it asked for (2), and `Recv-Q` is how many connections are waiting to be accepted. You will see 3, because Linux lets in one more than the limit. The kernel has opened these connections without help from the program, so for `nc` they look successful. The rest are not let in. On the client you find them in `SYN-SENT`, trying again. (If several arrive at the same moment, one more may look open on the client although the server has not accepted it.) If you see `Recv-Q` near `Send-Q` on a real server, the program is too slow or stuck.
 
-**Using `iptables` to List NAT Rules:**
+</details>
 
-```bash
-sudo iptables -t nat -L -n -v
-```
+**5.** `ss -tuln` on your laptop shows a UDP line with `0.0.0.0:68` and the state `UNCONN`. Why is it not `LISTEN`, and should you worry?
 
-Expected Output:
+<details>
+<summary>Answer</summary>
 
-```
-Chain PREROUTING (policy ACCEPT 0 packets, 0 bytes)
-pkts bytes target     prot opt in     out     source               destination
+UDP has no connections, so there is nothing to listen for in the sense of TCP. A UDP program that waits for packets is shown as `UNCONN`, not connected. Port 68 is the side of the DHCP client, which receives the address of your computer from the network. It is normal on every machine that gets its address automatically.
 
-Chain INPUT (policy ACCEPT 0 packets, 0 bytes)
-pkts bytes target     prot opt in     out     source               destination
-
-Chain OUTPUT (policy ACCEPT 0 packets, 0 bytes)
-pkts bytes target     prot opt in     out     source               destination
-
-Chain POSTROUTING (policy ACCEPT 0 packets, 0 bytes)
-pkts bytes target     prot opt in     out     source               destination
-```
-
-If there are no entries under the chains, it indicates that no port forwarding rules are set up.
-
-Only forward necessary ports and restrict access using firewall rules.
-
-**Example of Adding a Port Forwarding Rule:**
-
-Forward external port 8080 to internal port 80 on a specific internal IP:
-
-```bash
-sudo iptables -t nat -A PREROUTING -p tcp --dport 8080 -j DNAT --to-destination 192.168.1.10:80
-sudo iptables -A FORWARD -p tcp -d 192.168.1.10 --dport 80 -m state --state NEW,ESTABLISHED,RELATED -j ACCEPT
-```
-
-Expected Output:
-
-*(No output if successful)*
-
-Traffic arriving on port 8080 will be forwarded to port 80 on the internal IP `192.168.1.10`.
-
-Limit port forwarding to specific external IP addresses.
-
-**Enable Logging for Port Forwarding:**
-
-```bash
-sudo iptables -A FORWARD -j LOG --log-prefix "PORT_FORWARDING: "
-```
-
-Expected Output:
-
-*(No output if successful)*
-
-This rule logs forwarded packets with the prefix "PORT_FORWARDING:" to the system logs.
-
-### Monitoring Ports and Processes
-
-Proactive monitoring of network ports and associated processes is essential for detecting anomalies and potential security threats.
-
-#### Using `lsof` (List Open Files)
-
-**Finding Processes Using a Specific Port:**
-
-```bash
-sudo lsof -i :80
-```
-
-Expected Output:
-
-```
-COMMAND   PID   USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
-apache2  1234   root    4u  IPv6  12345      0t0  TCP *:http (LISTEN)
-apache2  1235 www-data 4u  IPv6  12345      0t0  TCP *:http (LISTEN)
-apache2  1236 www-data 4u  IPv6  12345      0t0  TCP *:http (LISTEN)
-```
-
-- **COMMAND:** The name of the process (`apache2`).
-- **PID:** Process ID.
-- **USER:** The user running the process.
-- **FD:** File descriptor.
-- **TYPE:** Type of network (IPv4 or IPv6).
-- **DEVICE/SIZE/OFF:** Device and size/offset.
-- **NODE:** Network node (TCP).
-- **NAME:** The port and state (e.g., `*:http (LISTEN)`).
-
-- **Filtering for Listening Processes:**
-
-```bash
-sudo lsof -i TCP -sTCP:LISTEN
-```
-
-Expected Output:
-
-```
-COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
-sshd     2345     root    3u  IPv4  67890      0t0  TCP *:ssh (LISTEN)
-sshd     2345     root    4u  IPv6  67891      0t0  TCP *:ssh (LISTEN)
-apache2  1234     root    4u  IPv6  12345      0t0  TCP *:http (LISTEN)
-```
-
-Lists all processes that are in a `LISTEN` state for TCP connections.
-
-#### Using `netstat`
-
-**Listing Processes by Port:**
-
-```bash
-sudo netstat -tulpn | grep :22
-```
-
-Expected Output:
-
-```
-tcp   0    0 0.0.0.0:22    0.0.0.0:*    LISTEN   2345/sshd
-tcp6  0    0 :::22         :::*         LISTEN   2345/sshd
-```
-
-- **Proto:** Protocol (`tcp` or `tcp6`).
-- **Local Address:** IP and port (`0.0.0.0:22` means listening on all IPv4 interfaces on port 22).
-- **Foreign Address:** `*` indicates any.
-- **State:** `LISTEN` indicates it's waiting for incoming connections.
-- **PID/Program name:** Process ID and name (`2345/sshd`).
-
-#### Using `ss` (Socket Statistics)
-
-- **Listing Sockets for a Specific Port:**
-
-```bash
-sudo ss -tulwn | grep :80
-```
-
-Expected Output:
-
-```
-tcp   LISTEN 0      128    0.0.0.0:80      0.0.0.0:*
-tcp   LISTEN 0      128    [::]:80         [::]:*
-```
-
-- **State:** `LISTEN` indicates the socket is listening for connections.
-- **Recv-Q/Send-Q:** Receive and send queue sizes.
-- **Local Address:Port:** The IP and port on the local machine.
-- **Peer Address:Port:** The remote IP and port; `*` indicates any.
-
-### Checking Socket Status with `ss`
-
-`ss` provides detailed information about network sockets.
-
-- **Display Summary Statistics:**
-
-```bash
-ss -s
-```
-
-Expected Output:
-
-```
-Total: 100 (kernel 110)
-TCP:   50 (estab 10, closed 30, orphaned 0, synrecv 0, timewait 30/0), ports 0
-
-Transport Total     IP        IPv6
-*         110       -         -
-RAW       0         0         0
-UDP       20        15        5
-TCP       20        10        10
-INET      40        25        15
-FRAG      0         0         0
-```
-
-Provides a summary of socket usage, including the number of TCP connections in different states.
-
-**List Established TCP Connections:**
-
-```bash
-ss -tan state established
-```
-
-Expected Output:
-
-```
-State      Recv-Q Send-Q Local Address:Port               Peer Address:Port
-ESTAB      0      0      192.168.1.5:22                   192.168.1.10:54321
-ESTAB      0      0      192.168.1.5:80                   192.168.1.20:12345
-```
-
-Shows TCP connections that are currently established, including the local and peer addresses and ports.
-
-**Count Established Connections:**
-
-```bash
-ss -tan state established | wc -l
-```
-
-Expected Output:
-
-```
-3
-```
-
-The output number indicates the total established TCP connections (including the header line).
-
-### Network Scanning with Nmap
-
-Nmap (Network Mapper) is a powerful open-source tool for network exploration and security auditing. It allows you to discover hosts and services on a computer network, thereby creating a "map" of the network.
-
-Main idea:
-
-- Identifies live hosts on a network.
-- Discovers open ports on target hosts.
-- Determines the application name and version running on each port.
-- Estimates the operating system and hardware characteristics of network devices.
-- Extensible with scripts for advanced discovery and vulnerability detection.
-
-Common Use Cases:
-
-- Identify open ports and vulnerabilities.
-- Map network devices and services.
-- Ensure systems meet security policies.
-- Gather information for ethical hacking.
-- Diagnose network issues.
-
-#### Basic Nmap Commands
-
-I. **Default TCP Scan:**
-
-```bash
-nmap <IP-address>
-```
-
-Expected Output:
-
-```
-Starting Nmap 7.80 ( https://nmap.org ) at 2023-10-08 13:00 UTC
-Nmap scan report for example.com (93.184.216.34)
-Host is up (0.10s latency).
-Not shown: 997 filtered ports
-PORT    STATE SERVICE
-80/tcp  open  http
-443/tcp open  https
-8080/tcp open  http-proxy
-
-Nmap done: 1 IP address (1 host up) scanned in 5.23 seconds
-```
-
-Nmap scanned the target IP and found that ports 80, 443, and 8080 are open.
-
-**Interpreting Nmap Output**
-
-| **Category**         | **Description**                                                                                          |
-|----------------------|----------------------------------------------------------------------------------------------------------|
-| **Host Status**      | Indicates if the host is **up** or **down**.                                                              |
-| **Port State**       | - **open**: Accepting connections. <br> - **closed**: Not accepting connections but reachable. <br> - **filtered**: Status undetermined due to packet filtering. |
-| **Service Detection**| Displays the **service name** and **version** running on each open port.                                 |
-
-II. **TCP SYN Scan (Stealth Scan):**
-
-```bash
-sudo nmap -sS <IP-address>
-```
-
-Expected Output:
-
-When Nmap runs as root, this SYN scan is already the default scan type. Without root privileges, Nmap cannot send raw packets and falls back to a full TCP connect scan (`-sT`).
-
-III. **Ping Scan (Discover Live Hosts):**
-
-```bash
-nmap -sn 192.168.1.0/24
-```
-
-Expected Output:
-
-```
-Starting Nmap 7.80 ( https://nmap.org ) at 2023-10-08 13:05 UTC
-Nmap scan report for 192.168.1.1
-Host is up (0.0010s latency).
-Nmap scan report for 192.168.1.5
-Host is up (0.0015s latency).
-Nmap scan report for 192.168.1.10
-Host is up (0.0012s latency).
-Nmap done: 256 IP addresses (3 hosts up) scanned in 2.50 seconds
-```
-
-Nmap found that hosts at IP addresses `192.168.1.1`, `192.168.1.5`, and `192.168.1.10` are up.
-
-IV. **Enable Version Detection:**
-
-```bash
-nmap -sV <IP-address>
-```
-
-Expected Output:
-
-```
-PORT    STATE SERVICE  VERSION
-22/tcp  open  ssh      OpenSSH 7.6p1 Ubuntu 4ubuntu0.3 (Ubuntu Linux; protocol 2.0)
-80/tcp  open  http     Apache httpd 2.4.29 ((Ubuntu))
-443/tcp open  ssl/http Apache httpd 2.4.29 ((Ubuntu))
-```
-
-Nmap detected the services running on the open ports and identified their versions.
-
-V. **Enable OS Detection:**
-
-```bash
-sudo nmap -O <IP-address>
-```
-
-Expected Output:
-
-```
-OS details: Linux 3.10 - 4.11
-Network Distance: 1 hop
-```
-
-Nmap estimates the target is running a Linux operating system with a kernel version between 3.10 and 4.11.
-
-VI. **Combining Multiple Scans:**
-
-```bash
-sudo nmap -A <IP-address>
-```
-
-Expected Output:
-
-Provides detailed information including open ports, services, versions, OS detection, and traceroute.
-
-VII. **Saving Output to a File:**
-
-```bash
-nmap -oN output.txt <IP-address>
-```
-
-Expected Output:
-
-The scan results are saved in `output.txt`.
-
-**Legal Implications:**
-
-- Scanning networks without permission is illegal and unethical.
-- Only scan networks and systems you own or have explicit permission to scan.
-
-### Challenges
-
-1. Research reserved ports and explain whether they can be used for purposes other than their designated services. Discuss the potential risks (such as conflicting services) and benefits (like reducing the need for custom port configurations) of using reserved ports for other applications.
-2. Check available port numbers on your system by identifying currently open ports. Use commands like `netstat` or `ss` on Linux, or `netstat` on Windows, and explain the differences in how these tools are used on each platform. Discuss the importance of knowing which ports are open on your system.
-3. Identify which process is running on a specific port using commands like `lsof -i :<port>` on Linux or `netstat -ano` on Windows. Explain how this information can help you monitor unknown services and manage resource usage on your system.
-4. After installing a new service or application, determine which port(s) it is using. Use tools like `netstat`, `ss`, or `lsof` on Linux, and explain how you can track and manage the ports used by new services.
-5. Describe the role of ports in networking, focusing on how they facilitate multi-tasking and allow multiple services to operate simultaneously on the same IP address. Discuss how ports enable different applications to communicate independently over the network.
-6. Explain the 65,536 port-number values (0–65,535) in each of TCP's and UDP's independent port spaces, including the special role of port 0. Discuss how ports are allocated and how source/destination addresses and ports distinguish simultaneous connections.
-7. Compare TCP and UDP ports, describing the differences in how they function. Discuss the underlying mechanisms of each protocol and provide examples of when one might be preferred over the other, such as reliability with TCP and speed with UDP.
-8. Use a tool like `nmap` to view open ports on a server you have access to, and explain how this information can help you understand which services are running. Describe the basic usage of `nmap` and the insights it provides into a system’s network security.
-9. Research the purpose and ethical considerations of port scanning in cybersecurity. Perform a basic `nmap` scan on a local IP address or server you control to identify open ports, and explain why ethical hackers use port scanning as part of their methodology.
-10. Investigate the firewall on your system and configure a basic rule to allow or block traffic on a specific port. Test the rule by attempting to access the service associated with the port, and explain why firewalls are essential for protecting open ports from unauthorized access.
+</details>

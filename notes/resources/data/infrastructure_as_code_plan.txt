@@ -1,0 +1,94 @@
+local_file.shop["changed"]: Refreshing state... [id=5fc7e38bffe00ca46add89145464a2eaf759d5c2]
+local_file.shop["same"]: Refreshing state... [id=5fc7e38bffe00ca46add89145464a2eaf759d5c2]
+local_file.shop["removed"]: Refreshing state... [id=5fc7e38bffe00ca46add89145464a2eaf759d5c2]
+local_file.shop["gone"]: Refreshing state... [id=5fc7e38bffe00ca46add89145464a2eaf759d5c2]
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # local_file.shop["changed"] will be created
+  + resource "local_file" "shop" {
+      + content              = "open"
+      + content_base64sha256 = (known after apply)
+      + content_base64sha512 = (known after apply)
+      + content_md5          = (known after apply)
+      + content_sha1         = (known after apply)
+      + content_sha256       = (known after apply)
+      + content_sha512       = (known after apply)
+      + directory_permission = "0777"
+      + file_permission      = "0777"
+      + filename             = "shops/changed"
+      + id                   = (known after apply)
+    }
+
+  # local_file.shop["forgotten"] will be created
+  + resource "local_file" "shop" {
+      + content              = "open"
+      + content_base64sha256 = (known after apply)
+      + content_base64sha512 = (known after apply)
+      + content_md5          = (known after apply)
+      + content_sha1         = (known after apply)
+      + content_sha256       = (known after apply)
+      + content_sha512       = (known after apply)
+      + directory_permission = "0777"
+      + file_permission      = "0777"
+      + filename             = "shops/forgotten"
+      + id                   = (known after apply)
+    }
+
+  # local_file.shop["gone"] will be created
+  + resource "local_file" "shop" {
+      + content              = "open"
+      + content_base64sha256 = (known after apply)
+      + content_base64sha512 = (known after apply)
+      + content_md5          = (known after apply)
+      + content_sha1         = (known after apply)
+      + content_sha256       = (known after apply)
+      + content_sha512       = (known after apply)
+      + directory_permission = "0777"
+      + file_permission      = "0777"
+      + filename             = "shops/gone"
+      + id                   = (known after apply)
+    }
+
+  # local_file.shop["new"] will be created
+  + resource "local_file" "shop" {
+      + content              = "open"
+      + content_base64sha256 = (known after apply)
+      + content_base64sha512 = (known after apply)
+      + content_md5          = (known after apply)
+      + content_sha1         = (known after apply)
+      + content_sha256       = (known after apply)
+      + content_sha512       = (known after apply)
+      + directory_permission = "0777"
+      + file_permission      = "0777"
+      + filename             = "shops/new"
+      + id                   = (known after apply)
+    }
+
+  # local_file.shop["removed"] will be destroyed
+  # (because key ["removed"] is not in for_each map)
+  - resource "local_file" "shop" {
+      - content              = "open" -> null
+      - content_base64sha256 = "I0j5mHRCElddhZWWdPlgerJvZ3CKkXFXRygyOGM3yQQ=" -> null
+      - content_base64sha512 = "+9qP4Y6XYXhdpm1IObAum3E2O/mkMkmelcFkvMlYanIhB1uTaAKGtWJ22VWbeDJ1xBIuPOYn9TDIi7P+57fRzw==" -> null
+      - content_md5          = "7cef8a734855777c2a9d0caf42666e69" -> null
+      - content_sha1         = "5fc7e38bffe00ca46add89145464a2eaf759d5c2" -> null
+      - content_sha256       = "2348f998744212575d85959674f9607ab26f67708a917157472832386337c904" -> null
+      - content_sha512       = "fbda8fe18e9761785da66d4839b02e9b71363bf9a432499e95c164bcc9586a7221075b93680286b56276d9559b783275c4122e3ce627f530c88bb3fee7b7d1cf" -> null
+      - directory_permission = "0777" -> null
+      - file_permission      = "0777" -> null
+      - filename             = "shops/removed" -> null
+      - id                   = "5fc7e38bffe00ca46add89145464a2eaf759d5c2" -> null
+    }
+
+Plan: 4 to add, 0 to change, 1 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so OpenTofu can't
+guarantee to take exactly these actions if you run "tofu apply" now.

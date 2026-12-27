@@ -1,743 +1,472 @@
 ## LFCS (Linux Foundation Certified System Administrator)
 
-The Linux Foundation Certified System Administrator (LFCS) certification validates your ability to perform core system administration tasks on a live Linux system. Like the RHCSA, it is a performance-based exam: you complete administration tasks rather than multiple-choice questions. Since the May 2023 refresh, its content is distribution agnostic and candidates no longer choose Ubuntu or CentOS at registration.
+Your first task is on a machine with Debian. The second one is on another machine, and `apt` does not exist there. Nobody has told you beforehand. This is the idea behind the LFCS: it does not ask how well you know one distribution, but whether you can find your way around on any Linux.
 
-This guide covers the exam domains, the commands and skills you need to master, and hands-on exercises that prepare you for what you'll face on exam day.
+Like the [RHCSA](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) it is a practical exam. You get tasks and a terminal, and the result is checked. The two have a common half: users, storage, networks, services, logs. This note is about the other half, the things that the Linux Foundation asks for and Red Hat does not. There is a map of the subjects, and then a practice paper of eleven tasks with solutions that were run on two machines.
 
-### Exam Details at a Glance
+### The exam
 
-| Detail | Information |
-|--------|-------------|
-| **Exam Code** | LFCS |
-| **Provider** | Linux Foundation |
-| **Format** | Performance-based (hands-on tasks on a live system) |
-| **Duration** | 2 hours |
-| **Number of Tasks** | Older study estimate: 15–20; do not assume a fixed task count |
-| **Passing Score** | Older guide value: 66%; confirm the current LFCS candidate instructions |
-| **Cost** | $445 USD exam-only list price as checked 2026-10-16; confirm current pricing and taxes before booking |
-| **Prerequisites** | None required |
-| **Validity** | 2 years for certifications earned under the policy effective April 2024 |
-| **Distribution Choice** | No platform selection; distribution-agnostic exam content |
+The facts are from the [page of the exam](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/) and the [instructions for candidates](https://docs.linuxfoundation.org/tc-docs/certification/instructions-lfcs-and-lfce), read on 27 December 2026. It takes two hours and has 17 to 20 tasks, so there are six to seven minutes for each. You need 67 % of the points. You sit at home, in a browser, and somebody watches you through the camera. It cost 445 US dollars, with a second try included if you fail, and two sessions in a simulator. The certificate is valid for two years.
 
-Updated format, price, and validity information is checked against the [LFCS product page](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/), [2023 exam changes](https://training.linuxfoundation.org/blog/updated-linux-foundation-certified-system-administrator-lfcs-exam/), and [certification policy](https://docs.linuxfoundation.org/tc-docs/certification/lf-handbook2/certificates-and-certification). The retained task-count and passing-score entries are older guide values, not verified current booking requirements.
+Some rules are different from what you may expect:
 
-### Exam Domains and Weights
+- Every task names a host on which it has to be solved. You go there with `ssh`, and afterwards you go back. The machine where you start is called `base`, and nothing is solved on it.
+- `sudo -i` gives you root everywhere.
+- You must not restart `base`. This would end your exam.
+- Do not block the ports 8080, 4505 and 4506 for incoming connections. They are used to look at your work. A firewall that you close completely locks out the examiner as well.
+- You may use the manual pages, everything in `/usr/share`, and any package of the distribution. If you miss a tool or its documentation, install it.
 
-The current five-domain weighting is:
+You no longer choose a distribution. That was so until [May 2023](https://training.linuxfoundation.org/blog/updated-linux-foundation-certified-system-administrator-lfcs-exam/), and many texts on the internet still tell you to decide between Ubuntu and CentOS. They also list subjects that have gone, such as a mail server, a DNS zone, or a proxy for HTTP.
 
-| Domain | Weight |
-|--------|-------:|
-| Operations and Deployment | 25% |
-| Networking | 25% |
-| Storage | 20% |
-| Essential Commands | 20% |
-| Users and Groups | 10% |
+| Domain | Weight | Where it is in these notes |
+| --- | ---: | --- |
+| Operations Deployment | 25 % | [Kernel](https://github.com/djeada/Linux-Notes/blob/main/notes/kernel.md) (settings), [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md), [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md), [Cron](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md), [Package Managers](https://github.com/djeada/Linux-Notes/blob/main/notes/package_managers.md), [Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md), [Filesystems](https://github.com/djeada/Linux-Notes/blob/main/notes/file_system.md) (repair), [Virtual Machines](https://github.com/djeada/Linux-Notes/blob/main/notes/virtual_machines.md), [Containers](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md), [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md) |
+| Networking | 25 % | [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md), [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md), [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md); bonds and load balancers below |
+| Storage | 20 % | [LVM](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md), [Filesystems](https://github.com/djeada/Linux-Notes/blob/main/notes/file_system.md), [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md), [NFS](https://github.com/djeada/Linux-Notes/blob/main/notes/nfs.md), [Disk I/O](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_io_analysis.md); network block devices below |
+| Essential Commands | 20 % | [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md), [Performance](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md), [Disk Usage](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_usage.md), [Encryption](https://github.com/djeada/Linux-Notes/blob/main/notes/encryption.md) (certificates); Git below |
+| Users and Groups | 10 % | [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md), [Environment](https://github.com/djeada/Linux-Notes/blob/main/notes/environment_variable.md), [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md) (ACL), [LDAP](https://github.com/djeada/Linux-Notes/blob/main/notes/ldap.md); limits below |
 
-The older six-section outline below is retained as a study checklist, including its historical approximate weights. It is not the current exam blueprint. The present objectives also include containers, virtual machines, SELinux, Git, TLS certificates, and LDAP accounts; compare your preparation with the linked provider objectives.
+The headings mislead a little. "Essential Commands" means Git, certificates and the search for faults, and not `ls` and `cp`.
 
-```
-Historical LFCS Study Outline (older approximate weights)
-├── Essential Commands                           ~25%
-│   ├── Log into local and remote consoles
-│   ├── Search for files
-│   ├── Evaluate and compare file system features
-│   ├── Compare and manipulate file content
-│   ├── Use input/output redirection
-│   ├── Analyze text using basic regular expressions
-│   ├── Archive, backup, compress, unpack, and decompress files
-│   └── Create, delete, copy, and move files and directories
-├── Operation of Running Systems                 ~20%
-│   ├── Boot, reboot, and shut down a system safely
-│   ├── Boot or change system into different operating modes
-│   ├── Install, configure, and troubleshoot bootloaders
-│   ├── Diagnose and manage processes
-│   ├── Locate and analyze system log files
-│   ├── Schedule tasks to run at a set date and time
-│   ├── Verify completion of scheduled jobs
-│   ├── Update software to provide required functionality
-│   └── Verify the integrity of filesystems
-├── User and Group Management                    ~15%
-│   ├── Create, delete, and modify local user accounts
-│   ├── Create, delete, and modify local groups
-│   ├── Manage system-wide environment profiles
-│   ├── Manage template user environment
-│   ├── Configure user resource limits
-│   └── Manage user privileges (sudo)
-├── Networking                                   ~15%
-│   ├── Configure networking and hostname resolution
-│   ├── Configure network services to start at boot
-│   ├── Implement packet filtering (iptables/nftables)
-│   ├── Start, stop, and check the status of network services
-│   ├── Statically route IP traffic
-│   └── Synchronize time using network peers
-├── Service Configuration                        ~10%
-│   ├── Configure a caching DNS server
-│   ├── Maintain a DNS zone
-│   ├── Configure email aliases
-│   ├── Configure SSH servers and clients
-│   ├── Restrict access to HTTP proxy servers
-│   ├── Configure an IMAP and IMAPS service
-│   ├── Query and modify the behavior of system services
-│   ├── Configure an HTTP server
-│   ├── Configure HTTP server log files
-│   └── Restrict access to a web page
-└── Storage Management                           ~15%
-    ├── List, create, delete, and modify storage partitions
-    ├── Manage and configure LVM storage
-    ├── Create and configure encrypted storage
-    ├── Configure systems to mount file systems on demand
-    ├── Create and manage RAID devices
-    ├── Create, manage, and diagnose advanced file system permissions
-    ├── Setup user and group disk quotas
-    └── Create and configure file systems
+### The paper
+
+Two machines with Debian 13 are used, `lab` and `server`. The scripts [lfcs.sh](https://github.com/djeada/Linux-Notes/blob/main/examples/lfcs.sh) and [lfcs.server.sh](https://github.com/djeada/Linux-Notes/blob/main/examples/lfcs.server.sh) prepare two fresh ones; do not run them anywhere else.
+
+![What the paper builds between lab and server: a repository, a load balancer, a forwarded port, a block device and a route](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/lfcs_lab.svg)
+
+Take 75 minutes. Everything must also work after a restart of `lab`.
+
+1. Clone the repository `/srv/git/shop.git` from `server`. Merge the branch `winter` into `main`. Rye costs 3.40 in the end. Push the result, with the tag `v1`.
+2. In `~/certs`, which certificate belongs to `server.key`? Write its name to `~/match`. Which one ends within the next 30 days? Write its name to `~/soon`. Create a request for a new certificate with this key, for the names `shop.example` and `www.shop.example`, in `~/certs/new.csr`.
+3. `oven.service` does not start. Find the reason and repair it. It has to run after a restart too.
+4. In `~/web` there is a `Containerfile`. Build the image `bread` from it. Run it so that `http://lab:8081/` shows the directory `/srv/bread`, which the container must not change. It starts with the system.
+5. `lab` forwards packets between its networks.
+6. The network 10.30.0.0/24 is behind `server`. Set up the route.
+7. Whoever connects to port 8088 of `lab` reaches port 8001 of `server`.
+8. `http://lab/` distributes its visitors over the two copies of the shop on `server`, ports 8001 and 8002. If one of them fails, nobody notices.
+9. Create the bond `bond0` from the cards `d0` and `d1`, with the address 10.40.0.1/24. One works, the other one takes over when it fails.
+10. `server` offers the network block device `block`. Mount the filesystem on it at `/srv/block`.
+11. `cleo` may have at most 50 processes and 200 open files. `ben` can read everything in `/srv/books`, also what comes later, but not change it. For all users who log in, the variable `EDITOR` is `nano`.
+
+Two objectives are missing here because they need more room. Set up a virtual machine with `virsh` and make a machine ask a directory for its users; both are described step by step in [Virtual Machines](https://github.com/djeada/Linux-Notes/blob/main/notes/virtual_machines.md) and [LDAP](https://github.com/djeada/Linux-Notes/blob/main/notes/ldap.md).
+
+### Git (1)
+
+A Git repository is a directory together with its history. Every saved state is a *commit*, with an author, a date, a message, and the commit before it. A *branch* is a name for the newest commit of a line of work. `clone` fetches everything, not only the newest files:
+
+```console
+$ git clone -q server:/srv/git/shop.git
+$ cd shop
+$ git log --oneline --graph --all
+* 617d96d Rye is more expensive
+| * 7435670 Rye bread with nuts
+| * e34b1f0 Stollen for the winter
+|/
+* 1e301c3 Prices of the autumn
 ```
 
-### Essential Commands
+The two lines of work have separated. `main` has changed the price of the rye, and so has `winter`, to another value. Git joins changes by itself if they are in different places. Here it cannot know which price is right, and asks:
 
-These skills support tasks across the exam domains. Practice them for speed and accuracy; Essential Commands is currently weighted at 20%, below the 25% Operations and Deployment and Networking domains.
-
-#### Searching for Files
-
-```bash
-# Find files by name
-find / -name "*.conf" -type f 2>/dev/null
-
-# Find files by ownership
-find /home -user student
-
-# Find files by size
-find / -size +100M -type f 2>/dev/null
-
-# Find files modified in the last 7 days
-find /var -mtime -7 -type f
-
-# Find files by permission
-find / -perm 777 -type f 2>/dev/null
-find / -perm -u=s -type f 2>/dev/null    # find SUID files
-
-# Locate files using the locate database
-updatedb
-locate httpd.conf
+```console
+$ git merge origin/winter
+Auto-merging prices.txt
+CONFLICT (content): Merge conflict in prices.txt
+Automatic merge failed; fix conflicts and then commit the result.
+$ git status --short
+UU prices.txt
+$ cat prices.txt
+<<<<<<< HEAD
+rye 3.30
+=======
+rye 3.40
+>>>>>>> origin/winter
+spelt 3.90
+oat 3.50
+stollen 9.80
 ```
 
-#### Comparing and Manipulating File Content
+`UU` means changed on both sides. Between the marks you see your version and theirs. Edit the file until it looks as it should, without any marks, and then say that it is settled:
 
-```bash
-# Compare two files
-diff file1.txt file2.txt
-diff -u file1.txt file2.txt    # unified format (easier to read)
-
-# Sort file contents
-sort /etc/passwd
-sort -t: -k3 -n /etc/passwd    # sort by UID numerically
-
-# Remove duplicate lines
-sort file.txt | uniq
-sort file.txt | uniq -c         # count occurrences
-
-# Extract columns
-cut -d: -f1,3 /etc/passwd      # username and UID
-
-# Count lines, words, characters
-wc -l /etc/passwd
-wc -w /var/log/syslog
-
-# Display specific parts of files
-head -20 /var/log/syslog
-tail -f /var/log/syslog         # follow in real-time
-sed -n '10,20p' largefile.txt   # lines 10 through 20
+```console
+$ printf 'rye 3.40\nspelt 3.90\noat 3.50\nstollen 9.80\n' > prices.txt
+$ git add prices.txt
+$ git commit -qm "Merge the winter prices"
+$ git tag v1
+$ git push -q origin main v1
+$ git log --oneline --graph
+*   d649a8c Merge the winter prices
+|\
+| * 7435670 Rye bread with nuts
+| * e34b1f0 Stollen for the winter
+* | 617d96d Rye is more expensive
+|/
+* 1e301c3 Prices of the autumn
+$ cd
 ```
 
-#### Text Analysis with Regular Expressions
+`git merge --abort` takes you back to the state before, if you get lost. A tag is not pushed by itself, you have to name it. The other commands that you should know: `git switch -c NAME` starts a branch, `git diff` shows what you have changed and not added yet, `git restore FILE` throws this away, and `git revert COMMIT` makes a new commit that undoes an old one, which is the right way if others have it already.
 
-```bash
-# Basic grep patterns
-grep "error" /var/log/syslog
-grep -i "warning" /var/log/messages
+### Certificates (2)
 
-# Extended regular expressions
-grep -E "^root|^admin" /etc/passwd
-grep -E "[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" /var/log/auth.log
+A certificate contains a public key, and it belongs to the private key that has the same one inside:
 
-# Invert match (show lines that DON'T match)
-grep -v "^#" /etc/ssh/sshd_config | grep -v "^$"
-
-# Count matches
-grep -c "Failed" /var/log/auth.log
+```console
+$ cd certs
+$ openssl pkey -in server.key -pubout | sha256sum | cut -c1-16
+570babd2ab34af13
+$ for cert in ?.crt; do echo "$cert $(openssl x509 -in $cert -noout -pubkey | sha256sum | cut -c1-16)"; done
+a.crt 9529d4c84681174c
+b.crt 9bc01a7a5ce28829
+c.crt 570babd2ab34af13
+$ echo c.crt > ~/match
+$ for cert in ?.crt; do openssl x509 -in $cert -noout -checkend $((30*86400)) > /dev/null || echo $cert; done | tee ~/soon
+b.crt
+$ openssl req -new -key server.key -subj /CN=shop.example -addext 'subjectAltName=DNS:shop.example,DNS:www.shop.example' -out new.csr
+$ openssl req -in new.csr -noout -text | grep -A1 'Alternative Name'
+                X509v3 Subject Alternative Name:
+                    DNS:shop.example, DNS:www.shop.example
+$ cd
 ```
 
-#### Archiving and Compression
+Comparing the names would have misled you, because `a.crt` is for `shop.example` too. In older instructions, `openssl x509 -modulus` is compared. That works only for RSA.
 
-```bash
-# Create a gzipped tar archive
-tar czf backup.tar.gz /etc /home
+### A service that does not start (3)
 
-# Create a bzip2 archive
-tar cjf backup.tar.bz2 /etc /home
-
-# Create an xz archive
-tar cJf backup.tar.xz /etc /home
-
-# Extract archives
-tar xzf backup.tar.gz -C /restore/
-tar xjf backup.tar.bz2
-tar xJf backup.tar.xz
-
-# List archive contents
-tar tzf backup.tar.gz
-
-# Use cpio for archiving
-find /etc -name "*.conf" | cpio -o > configs.cpio
-cpio -id < configs.cpio
+```console
+$ sudo systemctl start oven; sleep 1
+$ systemctl is-active oven
+failed
+$ sudo journalctl -u oven -o cat -n 3
+oven.service: Failed at step EXEC spawning /usr/local/bin/oven: Permission denied
+oven.service: Main process exited, code=exited, status=203/EXEC
+oven.service: Failed with result 'exit-code'.
+$ ls -l /usr/local/bin/oven
+-rw-r--r-- 1 root root 120 Dec 28 09:01 /usr/local/bin/oven
 ```
 
-### Operating Running Systems
+`systemctl start` has said nothing, because for a simple service it does not wait to see what becomes of the program. So always ask afterwards. `203/EXEC` in the journal means that systemd could not even begin to run the file. Either the path is wrong, or, as here, the file is not executable.
 
-#### Boot Targets and System Modes
-
-```bash
-# View current target
-systemctl get-default
-
-# Change default boot target
-systemctl set-default multi-user.target    # no GUI
-systemctl set-default graphical.target     # with GUI
-
-# Switch target immediately
-systemctl isolate rescue.target
-systemctl isolate emergency.target
-
-# View available targets
-systemctl list-units --type=target
+```console
+$ sudo chmod 755 /usr/local/bin/oven
+$ sudo systemctl start oven; sleep 2
+$ systemctl show oven -p Result -p MemoryMax
+Result=oom-kill
+MemoryMax=20971520
 ```
 
-#### Process Management
+One mistake is repaired, and behind it is the next one. This is usual, in the exam as in life, so look again after each step. `oom-kill` says that the kernel has stopped the program because it wanted more memory than it may have. The limit is in the unit:
 
-```bash
-# View processes with details
-ps aux
-ps -ef
-
-# Real-time process monitoring
-top
-htop    # if installed
-
-# Find a specific process
-ps aux | grep nginx
-pgrep -a nginx
-
-# Check process resource usage
-ps -o pid,ppid,cmd,%mem,%cpu --sort=-%mem | head
-
-# Send signals to processes
-kill -15 <PID>      # graceful termination (SIGTERM)
-kill -9 <PID>       # forced termination (SIGKILL)
-
-# Background and foreground jobs
-command &           # run in background
-jobs                # list background jobs
-fg %1               # bring job 1 to foreground
-bg %1               # resume job 1 in background
+```console
+$ sudo systemctl edit --stdin oven <<'EOF'
+> [Service]
+> MemoryMax=200M
+> EOF
+Successfully installed edited file '/etc/systemd/system/oven.service.d/override.conf'.
+$ sudo systemctl enable --now oven; sleep 1
+Created symlink '/etc/systemd/system/multi-user.target.wants/oven.service' → '/etc/systemd/system/oven.service'.
+$ systemctl is-active oven
+active
+$ sudo journalctl -u oven -o cat -n 1
+the oven is hot
 ```
 
-#### Log File Management
+(In older versions of systemd, `systemctl edit` has no `--stdin` and opens an editor.) Limits of this kind are what the objectives call "application and service specific constraints". They can be in the unit, in `limits.conf` (task 11), or in the kernel.
 
-```bash
-# View system logs (systemd journal)
-journalctl
-journalctl -u sshd                # logs for specific service
-journalctl --since "1 hour ago"
-journalctl -p err                  # only error-level messages
-journalctl -f                      # follow new entries
+### A container that starts with the system (4)
 
-# Traditional log files
-tail -f /var/log/syslog            # Debian/Ubuntu
-tail -f /var/log/messages          # CentOS/RHEL
+```console
+$ sudo podman build -q -t bread web
+a38dce74d96e6a921d6a55ce0750e99ad4b5a42b1a01afda2d6c07b2e0108878
+$ cat <<'EOF' | sudo tee /etc/containers/systemd/bread.container
+> [Container]
+> Image=localhost/bread
+> PublishPort=8081:80
+> Volume=/srv/bread:/www:ro
+> 
+> [Install]
+> WantedBy=multi-user.target
+> EOF
+[Container]
+Image=localhost/bread
+PublishPort=8081:80
+Volume=/srv/bread:/www:ro
 
-# Make journal persistent across reboots
-mkdir -p /var/log/journal
-systemctl restart systemd-journald
+[Install]
+WantedBy=multi-user.target
+$ sudo systemctl daemon-reload
+$ sudo systemctl start bread
+$ curl -s http://localhost:8081/
+Bread of the day: rye
+$ sudo podman ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+systemd-bread localhost/bread:latest 0.0.0.0:8081->80/tcp
 ```
 
-#### Software Management
+Podman has no service in the background that could start containers again. systemd does it, and the file above, a *Quadlet*, tells it how: from `bread.container` it makes `bread.service`, with a container called `systemd-bread`. You will still find `podman generate systemd` in many places. It is the older way and no longer developed. You do not `enable` such a service, the section `[Install]` in the file is enough. With Docker you would write `docker run -d --restart unless-stopped ...`, and it is the service of Docker that starts the container.
 
-The commands differ based on your chosen distribution:
+On a system with SELinux, write `/srv/bread:/www:ro,Z`, or the container cannot read the directory. For a container of a normal user, the file goes to `~/.config/containers/systemd`, `systemctl --user` replaces `sudo systemctl`, and `loginctl enable-linger` keeps it running when the user is not logged in.
 
-```bash
-# Debian/Ubuntu (apt)
-apt update
-apt install nginx
-apt remove nginx
-apt search "web server"
-apt list --installed
+### Packets that pass through (5 to 7)
 
-# CentOS/RHEL (dnf/yum)
-dnf update
-dnf install httpd
-dnf remove httpd
-dnf search "web server"
-dnf list installed
+```console
+$ echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/90-forward.conf
+net.ipv4.ip_forward = 1
+$ sudo sysctl -p /etc/sysctl.d/90-forward.conf
+net.ipv4.ip_forward = 1
+$ sudo nmcli con mod lan +ipv4.routes '10.30.0.0/24 192.168.50.20'
+$ sudo nmcli con up lan > /dev/null
+$ ip route get 10.30.0.5
+10.30.0.5 via 192.168.50.20 dev enp0s4 src 192.168.50.10 uid 1000
+    cache
+$ ping -c 1 -W 2 10.30.0.5 | grep received
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
 ```
 
-### User and Group Management
+`sysctl -w` alone would change the setting for now, the file alone for later, `sysctl -p` with the file does both. It is the same with `ip route add` and `nmcli`. (On a system without NetworkManager, a route is written into the files of `netplan` or `systemd-networkd`, see [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md).)
 
-```bash
-# Create a user with specific properties
-useradd -m -s /bin/bash -G developers,sudo jsmith
-passwd jsmith
-
-# Modify existing user
-usermod -aG docker jsmith         # add to group
-usermod -s /bin/zsh jsmith        # change shell
-usermod -L jsmith                 # lock account
-usermod -U jsmith                 # unlock account
-
-# Delete a user and their home directory
-userdel -r jsmith
-
-# Create and manage groups
-groupadd developers
-groupmod -n devs developers       # rename group
-groupdel devs
-
-# Configure password aging
-chage -M 90 -W 14 -I 7 jsmith
-chage -l jsmith                   # view aging info
-
-# Configure sudo access
-visudo
-# Add: jsmith ALL=(ALL) ALL
-# Or:  %developers ALL=(ALL) NOPASSWD: ALL
+```console
+$ cat <<'EOF' | sudo tee -a /etc/nftables.conf > /dev/null
+> table ip shop {
+>     chain prerouting {
+>         type nat hook prerouting priority dstnat;
+>         tcp dport 8088 dnat to 192.168.50.20:8001
+>     }
+>     chain postrouting {
+>         type nat hook postrouting priority srcnat;
+>         ip daddr 192.168.50.20 tcp dport 8001 masquerade
+>     }
+> }
+> EOF
+$ sudo nft -c -f /etc/nftables.conf
+$ sudo systemctl enable --now nftables
+Created symlink '/etc/systemd/system/sysinit.target.wants/nftables.service' → '/usr/lib/systemd/system/nftables.service'.
+server$ curl -s http://192.168.50.10:8088/
+shop 8001, visitor 192.168.50.10
 ```
 
-#### User Resource Limits
+`dnat` gives the packet a new destination. Without the second chain it would arrive, but the answer would go directly to the visitor, who is waiting for one from `lab` and throws this one away. `masquerade` makes the packet come from `lab`, so the answer comes back the same way. The price is visible in the last line: the shop believes that `lab` itself is the visitor. You cannot test the rule on `lab` itself, because packets that a computer sends out on its own do not pass `prerouting`.
 
-```bash
-# View current limits
-ulimit -a
+Now test task 4 once more:
 
-# Set limits in /etc/security/limits.conf
-# <domain>  <type>  <item>  <value>
-# student   soft    nproc   100
-# student   hard    nproc   150
-# @developers soft  nofile  4096
+```console
+$ curl -s -m 3 http://localhost:8081/ || echo "no answer"
+no answer
+$ sudo podman network reload --all > /dev/null
+$ curl -s -m 3 http://localhost:8081/
+Bread of the day: rye
 ```
 
-#### Skeleton Directory
+The first line of `/etc/nftables.conf` is `flush ruleset`. It has thrown away the rules that Podman had written for its container. At the next start the order is right, first `nftables` and then the container, but until then the page would be gone. This is a good reason to look at the older tasks again after each change in the network.
 
-Files in `/etc/skel/` are copied to every new user's home directory:
+### A load balancer (8)
 
-```bash
-# Add a default .bashrc customization for all new users
-echo 'alias ll="ls -la"' >> /etc/skel/.bashrc
+A *reverse proxy* takes the requests of the visitors and passes them on to a server behind it. If there are several servers and it chooses one each time, it is a load balancer. nginx is both:
 
-# Add default directories
-mkdir -p /etc/skel/{Documents,Projects,Scripts}
-
-# New users created after this will get these files automatically
-useradd -m newuser
-ls -la /home/newuser/    # will contain the skeleton files
+```console
+$ cat <<'EOF' | sudo tee /etc/nginx/conf.d/shop.conf > /dev/null
+> upstream shop {
+>     zone shop 64k;
+>     server 192.168.50.20:8001;
+>     server 192.168.50.20:8002;
+> }
+> server {
+>     listen 80;
+>     location / {
+>         proxy_pass http://shop;
+>         proxy_set_header Host $host;
+>         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+>     }
+> }
+> EOF
+$ sudo nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+$ sudo systemctl enable --now nginx
+Synchronizing state of nginx.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable nginx
+Created symlink '/etc/systemd/system/multi-user.target.wants/nginx.service' → '/usr/lib/systemd/system/nginx.service'.
+$ for i in 1 2 3 4; do curl -s http://lab/; done
+shop 8001, visitor 192.168.50.10
+shop 8002, visitor 192.168.50.10
+shop 8001, visitor 192.168.50.10
+shop 8002, visitor 192.168.50.10
 ```
 
-### Networking
+They take turns. (The visitor really is `lab` this time.) The two lines with `proxy_set_header` are easy to forget. Without them, the shop believes that all visitors come from `lab`. Now one copy fails:
 
-#### Network Configuration
-
-```bash
-# View network interfaces and addresses
-ip addr show
-ip link show
-
-# Configure a static IP (using nmcli on CentOS/RHEL)
-nmcli con mod "eth0" ipv4.addresses 192.168.1.100/24
-nmcli con mod "eth0" ipv4.gateway 192.168.1.1
-nmcli con mod "eth0" ipv4.dns "8.8.8.8"
-nmcli con mod "eth0" ipv4.method manual
-nmcli con up "eth0"
-
-# Configure using netplan (Ubuntu)
-# Edit /etc/netplan/01-netcfg.yaml
-# Then apply:
-netplan apply
-
-# Configure hostname
-hostnamectl set-hostname myserver.example.com
-
-# Hostname resolution
-# Edit /etc/hosts
-echo "192.168.1.50 dbserver.example.com dbserver" >> /etc/hosts
-
-# View routing table
-ip route show
-
-# Add a static route
-ip route add 10.0.0.0/8 via 192.168.1.1 dev eth0
-
-# Make static route persistent (CentOS/RHEL)
-nmcli con mod "eth0" +ipv4.routes "10.0.0.0/8 192.168.1.1"
+```console
+server$ sudo systemctl stop shop@8001
+$ for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code} ' http://lab/; done
+200 200 200 200
+server$ sudo systemctl start shop@8001
 ```
 
-#### Packet Filtering
+nginx notices that nobody answers at 8001, asks the other one, and leaves the first one alone for ten seconds. Then it tries again. Here are ten requests per second for 40 seconds, with one copy stopped after 10 and started again after 20:
 
-```bash
-# Using firewalld (CentOS/RHEL)
-firewall-cmd --permanent --add-service=http
-firewall-cmd --permanent --add-port=8443/tcp
-firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/8" service name="ssh" accept'
-firewall-cmd --reload
-firewall-cmd --list-all
+![Requests over time: both copies answer in turns, after the stop only one, and shortly after the return both again. No request fails](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/lfcs_balance.svg)
 
-# Using ufw (Ubuntu)
-ufw enable
-ufw allow ssh
-ufw allow 80/tcp
-ufw allow from 10.0.0.0/8 to any port 22
-ufw status verbose
+400 requests, and not one of them failed. None took longer than 10 milliseconds, not even the one that found the first copy dead, because a computer that refuses a connection does so at once. When the first copy came back, it had to wait for the end of the ten seconds. Here that was soon; at worst it would have been idle for that long.
 
-# Using iptables directly
-iptables -A INPUT -p tcp --dport 80 -j ACCEPT
-iptables -A INPUT -p tcp --dport 443 -j ACCEPT
-iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j ACCEPT
-iptables -L -n -v
+This works for a server that is gone. One that is there and answers with nonsense, or after a minute, is still used. For that, look at `proxy_next_upstream` and `proxy_read_timeout`.
+
+### Two cards that work as one (9)
+
+```console
+$ sudo nmcli con add type bond ifname bond0 con-name bond0 bond.options mode=active-backup,miimon=100 ip4 10.40.0.1/24
+Connection 'bond0' (3c674852-22f6-4bc4-950e-3cc12fecdb69) successfully added.
+$ sudo nmcli con add type dummy ifname d0 con-name d0 master bond0
+Connection 'd0' (66ad72b7-16d6-4196-abef-0b4d1c6e8421) successfully added.
+$ sudo nmcli con add type dummy ifname d1 con-name d1 master bond0
+Connection 'd1' (83daf7a0-638b-4f69-81d8-1783533d77b0) successfully added.
+$ sudo nmcli con up d0 > /dev/null
+$ sudo nmcli con up d1 > /dev/null
+$ sleep 1
+$ ip -4 -br addr show bond0
+bond0            UP             10.40.0.1/24
+$ grep -E 'Mode|Active' /proc/net/bonding/bond0
+Bonding Mode: fault-tolerance (active-backup)
+Currently Active Slave: d0
+$ sudo ip link set d0 down
+$ sleep 1
+$ grep Active /proc/net/bonding/bond0
+Currently Active Slave: d1
 ```
 
-#### Time Synchronization
+(`d0` and `d1` are only simulated cards here. With real ones, the type is `ethernet`.) `miimon=100` looks at the cable every 100 milliseconds; without it, a bond may never notice that a card is dead. The mode `active-backup` works with every switch. `802.3ad` uses both cards at the same time, but the switch has to be set up for it.
 
-```bash
-# Check current time settings
-timedatectl
+A *bridge* is built in the same way, with `type bridge`. It is something different, though. A bond makes one connection out of several cards, a bridge connects several networks like a switch. You need it to put virtual machines into the same network as their host.
 
-# Enable NTP synchronization
-timedatectl set-ntp true
+### A disk from the network (10)
 
-# Configure NTP server (using chronyd)
-# Edit /etc/chrony.conf or /etc/chrony/chrony.conf
-# Add: server ntp.example.com iburst
-systemctl restart chronyd
+NFS shares files. A *network block device* (NBD) shares a disk: `lab` gets the blocks and brings its own filesystem. So only one machine at a time may mount it, or it is destroyed.
 
-# Verify synchronization
-chronyc sources
-chronyc tracking
+```console
+$ echo 'nbd0 server block' | sudo tee -a /etc/nbdtab
+nbd0 server block
+$ echo nbd | sudo tee /etc/modules-load.d/nbd.conf
+nbd
+$ sudo modprobe nbd
+$ sudo systemctl enable -q --now nbd@nbd0
+$ sleep 1
+$ lsblk -f /dev/nbd0
+NAME FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+nbd0 ext4   1.0   BLOCK f4104a50-f788-4c25-9168-67f2ee5b0287
+$ sudo mkdir /srv/block
+$ echo '/dev/nbd0 /srv/block ext4 _netdev,nofail,x-systemd.requires=nbd@nbd0.service 0 0' | sudo tee -a /etc/fstab
+/dev/nbd0 /srv/block ext4 _netdev,nofail,x-systemd.requires=nbd@nbd0.service 0 0
+$ sudo systemctl daemon-reload
+$ sudo mount /srv/block
+$ findmnt /srv/block
+TARGET     SOURCE    FSTYPE OPTIONS
+/srv/block /dev/nbd0 ext4   rw,relatime
 ```
 
-### Storage Management
+The line in `/etc/fstab` says three things that a local disk does not need: wait for the network, start anyway if it is missing, and connect the device first. *iSCSI* does the same job in large companies; there, look at `iscsiadm`.
 
-#### Partition Management
+### Limits, rights, environment (11)
 
-```bash
-# List block devices and partitions
-lsblk
-fdisk -l
-
-# Create a partition (MBR)
-fdisk /dev/sdb
-# Commands: n (new), p (primary), enter defaults, w (write)
-
-# Create a partition (GPT)
-gdisk /dev/sdb
-# Or use parted:
-parted /dev/sdb mklabel gpt
-parted /dev/sdb mkpart primary xfs 1MiB 500MiB
-
-# Create a filesystem
-mkfs.xfs /dev/sdb1
-mkfs.ext4 /dev/sdb2
+```console
+$ printf 'cleo hard nproc 50\ncleo hard nofile 200\n' | sudo tee /etc/security/limits.d/cleo.conf
+cleo hard nproc 50
+cleo hard nofile 200
+$ sudo su - cleo -c 'ulimit -u; ulimit -n'
+50
+200
+$ sudo setfacl -R -m u:ben:rX,d:u:ben:rX /srv/books
+$ echo "Income: 640" | sudo tee /srv/books/january.txt > /dev/null
+$ sudo -u ben cat /srv/books/january.txt
+Income: 640
+$ echo 'export EDITOR=nano' | sudo tee /etc/profile.d/editor.sh
+export EDITOR=nano
+$ sudo su - ben -c 'echo $EDITOR'
+nano
 ```
 
-#### LVM Management
+The limits are set at the login, by PAM, so they hold for new sessions and not for the one that is open. They do *not* hold for services, which have never logged in. For those the unit has `LimitNPROC=` and `LimitNOFILE=`. The entry with `d:` in the ACL is for files that come later.
 
-```bash
-# Create physical volumes
-pvcreate /dev/sdb1 /dev/sdc1
+### The restart
 
-# Create a volume group
-vgcreate datavg /dev/sdb1 /dev/sdc1
-
-# Create logical volumes
-lvcreate -L 1G -n datalv datavg
-lvcreate -l 100%FREE -n loglv datavg    # use all remaining space
-
-# Create filesystem and mount
-mkfs.xfs /dev/datavg/datalv
-mkdir /mnt/data
-mount /dev/datavg/datalv /mnt/data
-
-# Add to /etc/fstab for persistence
-echo "/dev/datavg/datalv /mnt/data xfs defaults 0 0" >> /etc/fstab
-mount -a    # test the fstab entry
-
-# Extend a logical volume
-lvextend -L +500M /dev/datavg/datalv
-xfs_growfs /mnt/data               # for xfs
-# resize2fs /dev/datavg/datalv     # for ext4
-
-# Display LVM information
-pvdisplay
-vgdisplay
-lvdisplay
+```console
+$ cat > check <<'EOF'
+> t() { if eval "$2" > /dev/null 2>&1; then echo "ok    $1"; else echo "NO    $1"; fi; }
+> t "1  git"         'git -C shop fetch && git ls-remote --tags server:/srv/git/shop.git | grep v1 && git ls-remote server:/srv/git/shop.git main | grep "$(git -C shop rev-parse HEAD)" && grep "rye 3.40" shop/prices.txt'
+> t "2  certs"       'grep -x c.crt match && grep -x b.crt soon && openssl req -in certs/new.csr -noout -text | grep www.shop.example'
+> t "3  service"     'systemctl is-active oven'
+> t "4  container"   'curl -sf http://localhost:8081/ | grep rye'
+> t "5  forwarding"  '[ "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 ]'
+> t "6  route"       'ping -c 1 -W 2 10.30.0.5'
+> t "7  port"        'ssh server curl -sf -m 3 http://192.168.50.10:8088/ | grep 8001'
+> t "8  balancer"    '[ "$(for i in 1 2 3 4; do curl -s http://lab/; done | cut -c1-9 | sort -u | wc -l)" = 2 ]'
+> t "9  bond"        'ip addr show bond0 | grep 10.40.0.1 && grep "Slave Interface: d1" /proc/net/bonding/bond0'
+> t "10 disk"        'findmnt /srv/block'
+> t "11 limits"      '[ "$(sudo su - cleo -c "ulimit -n")" = 200 ] && ! sudo -u ben tee -a /srv/books/january.txt < /dev/null && sudo su - ben -c "env" | grep EDITOR=nano'
+> EOF
+$ sudo reboot
+$ systemctl is-system-running --wait
+running
+$ bash check
+ok    1  git
+ok    2  certs
+ok    3  service
+ok    4  container
+ok    5  forwarding
+ok    6  route
+ok    7  port
+ok    8  balancer
+ok    9  bond
+ok    10 disk
+ok    11 limits
 ```
 
-#### Encrypted Storage with LUKS
+Eleven times "ok". Every one of them could have been a "NO" after one small omission: a route that was added with `ip route add` only, a container without the section `[Install]`, a service that was started and not enabled. And the page of the container is back without any `network reload`.
 
-```bash
-# Create an encrypted partition
-cryptsetup luksFormat /dev/sdb1
-# You'll be prompted for a passphrase
+If this was easy, take the [RHCSA paper](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) next, and do it on Debian instead of AlmaLinux. Most tasks can stay as they are, and the names are different: `apt` for `dnf`, `apache2` for `httpd`, `cron` for `crond`, `update-grub` for `grub2-mkconfig`, AppArmor instead of SELinux. That is the best preparation for an exam that does not tell you where you will land.
 
-# Open the encrypted device
-cryptsetup open /dev/sdb1 secret_data
+| | Debian, Ubuntu | RHEL, AlmaLinux, Fedora |
+| --- | --- | --- |
+| install, search | `apt install`, `apt search` | `dnf install`, `dnf search` |
+| which package has this file? | `dpkg -S`, `apt-file search` | `rpm -qf`, `dnf provides` |
+| web server Apache | `apache2`, `/etc/apache2` | `httpd`, `/etc/httpd` |
+| firewall program | `ufw` or `nft` | `firewall-cmd` |
+| network settings | `netplan` (Ubuntu), `/etc/network/interfaces`, NetworkManager | NetworkManager, `nmcli` |
+| usual filesystem | ext4 | XFS |
+| additional access control | AppArmor | SELinux |
+| administrators are in the group | `sudo` | `wheel` |
+| log files | the journal, `/var/log/syslog` with `rsyslog` | the journal, `/var/log/messages` |
 
-# Create a filesystem on the encrypted device
-mkfs.ext4 /dev/mapper/secret_data
+### Exercises
 
-# Mount it
-mkdir /mnt/secure
-mount /dev/mapper/secret_data /mnt/secure
-
-# Close when done
-umount /mnt/secure
-cryptsetup close secret_data
-```
-
-#### RAID Management
-
-```bash
-# Create a RAID 1 array (mirror)
-mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb1 /dev/sdc1
-
-# Check RAID status
-cat /proc/mdstat
-mdadm --detail /dev/md0
-
-# Create filesystem on RAID device
-mkfs.xfs /dev/md0
-
-# Save RAID configuration
-mdadm --detail --scan >> /etc/mdadm/mdadm.conf    # Debian/Ubuntu
-mdadm --detail --scan >> /etc/mdadm.conf           # CentOS/RHEL
-```
-
-#### Disk Quotas
-
-```bash
-# Enable quotas on a filesystem
-# Add usrquota,grpquota to mount options in /etc/fstab
-# Example: /dev/sdb1 /data ext4 defaults,usrquota,grpquota 0 0
-
-# Remount and initialize quotas
-mount -o remount /data
-quotacheck -cugm /data
-quotaon /data
-
-# Set quota for a user (soft/hard limits)
-edquota -u jsmith
-# Or set directly:
-setquota -u jsmith 100M 120M 0 0 /data
-
-# View quota usage
-quota -u jsmith
-repquota -a
-```
-
-### Service Configuration
-
-#### SSH Server Configuration
-
-```bash
-# Edit SSH configuration
-vi /etc/ssh/sshd_config
-
-# Common security settings:
-# PermitRootLogin no
-# PasswordAuthentication yes
-# PubkeyAuthentication yes
-# Port 2222
-
-# Restart to apply changes
-systemctl restart sshd
-
-# Set up key-based authentication
-ssh-keygen -t ed25519
-ssh-copy-id user@remote_server
-```
-
-#### HTTP Server Configuration
-
-```bash
-# Install and start Apache
-# Ubuntu/Debian:
-apt install apache2
-systemctl enable --now apache2
-
-# CentOS/RHEL:
-dnf install httpd
-systemctl enable --now httpd
-
-# Create a virtual host (Apache on CentOS)
-cat > /etc/httpd/conf.d/mysite.conf << 'EOF'
-<VirtualHost *:80>
-    ServerName mysite.example.com
-    DocumentRoot /var/www/mysite
-    <Directory /var/www/mysite>
-        AllowOverride None
-        Require all granted
-    </Directory>
-    ErrorLog /var/log/httpd/mysite-error.log
-    CustomLog /var/log/httpd/mysite-access.log combined
-</VirtualHost>
-EOF
-
-mkdir -p /var/www/mysite
-echo "<h1>Welcome</h1>" > /var/www/mysite/index.html
-systemctl restart httpd
-
-# Open firewall
-firewall-cmd --permanent --add-service=http
-firewall-cmd --reload
-```
-
-### Ubuntu vs CentOS: Key Differences
-
-These differences are useful when moving between practice environments. The current exam is distribution agnostic and no longer offers a distribution choice at registration:
-
-| Task | Ubuntu/Debian | CentOS/RHEL |
-|------|---------------|-------------|
-| Package install | `apt install` | `dnf install` |
-| Package search | `apt search` | `dnf search` |
-| Service management | `systemctl` (same) | `systemctl` (same) |
-| Firewall tool | `ufw` | `firewall-cmd` |
-| Web server package | `apache2` | `httpd` |
-| Network config | `netplan` / `nmcli` | `nmcli` |
-| SELinux/AppArmor | AppArmor (default) | SELinux (default) |
-| Default filesystem | ext4 | xfs |
-| Config location | `/etc/apache2/` | `/etc/httpd/` |
-| Log location | `/var/log/syslog` | `/var/log/messages` |
-
-### Practice Makes Perfect
-
-#### Start Here (Beginner)
-
-I. **Set up your lab:**
-
-- Install your chosen distribution in a virtual machine (for CentOS/RHEL, use Rocky Linux or AlmaLinux since traditional CentOS has reached end-of-life; for Ubuntu, use the latest LTS release)
-- Add a second virtual disk for storage practice
-- Allocate at least 2GB RAM and 2 CPUs
-
-II. **Master essential commands:**
-
-- Practice `find`, `grep`, `sort`, `cut`, `wc`, and `diff` until they're second nature
-- Work through file archiving with `tar` (create, extract, list) using all compression types
-- Practice input/output redirection in realistic scenarios
-
-#### Next Level (Intermediate)
-
-III. **System administration tasks:**
-
-- Create users with specific properties (UID, shell, groups, home directory)
-- Configure password aging policies
-- Set up cron jobs and verify they execute correctly
-- Practice log analysis using `journalctl` with various filters
-
-IV. **Networking and services:**
-
-- Configure static IP addresses using the tools for your chosen distribution
-- Set up SSH key-based authentication
-- Install and configure Apache with custom virtual hosts
-- Configure firewall rules to allow and deny specific traffic
-
-#### Advanced Challenges
-
-V. **Storage challenges:**
-
-- Create a complete LVM setup from scratch (PV → VG → LV → filesystem → mount → fstab)
-- Set up LUKS-encrypted storage
-- Configure disk quotas for users
-- Build a RAID 1 array and verify it works correctly
-
-VI. **Timed practice exam:**
-
-- Set a 2-hour timer
-- Work through a mix of tasks from all exam domains
-- Use only man pages and built-in help (no internet)
-- Reboot your VM to verify all changes are persistent
+**1.** After a merge you find a line `<<<<<<< HEAD` in a file on the web server. What has happened, and how do you repair it without rewriting the history?
 
 <details>
-<summary>Click for hints and tips</summary>
+<summary>Answer</summary>
 
-**Choosing Ubuntu vs an RPM-based distribution for your practice lab:**
-
-There is no distribution choice at exam registration. Use this comparison to broaden your practical skills, not to select an exam platform.
-
-- Pick whichever you use most often in your daily work
-- Ubuntu is more common in cloud environments and development
-- CentOS/RHEL is more common in enterprise data centers
-- If you have no preference, CentOS aligns well with RHCSA prep if you plan to pursue that later
-
-**Exam strategy:**
-
-- The LFCS allows 2 hours; pace yourself using the tasks presented and their weights rather than assuming a fixed task count
-- Read each task fully before starting to work on it
-- Handle quick tasks first, then tackle complex ones
-- Use `man` pages aggressively — they contain answers to most questions
-- Verify persistence by checking `/etc/fstab`, enabled services, and reboot behavior
-
-**Common mistakes:**
-
-- Forgetting to make changes persistent (fstab, firewall, service enable)
-- Mixing up Ubuntu and CentOS commands under pressure
-- Not reading task requirements carefully (e.g., specific mount options or user properties)
-- Skipping filesystem verification with `mount -a` or `fstab` syntax checks
-- Forgetting to restart services after configuration changes
-
-**Useful exam shortcuts:**
-
-- `man -k keyword` to find relevant commands
-- `systemctl list-unit-files | grep enabled` to check enabled services
-- `lsblk` for a quick overview of disk layout
-- `ss -tlnp` to see listening ports and associated processes
+Somebody has added and committed the file without removing the marks. Git does not check this. Correct the file and make a new commit. `git diff --cached --check` finds forgotten marks before the commit. Make it a habit, or put it into a hook.
 
 </details>
 
-### What's Next?
+**2.** Change task 8 so that `8002` gets a visitor only if `8001` does not answer.
 
-After earning the LFCS, consider advancing your career with:
+<details>
+<summary>Answer</summary>
 
-- [LFCE retirement notice](https://training.linuxfoundation.org/lfcecert-inactive/) — LFCE covered advanced engineering but was retired on May 1, 2022; it is not a current next exam
-- [Linux Certification Overview](https://github.com/djeada/Linux-Notes/blob/main/notes/linux_certification_overview.md) — Compare all certification options
-- [RHCSA Certification Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) — Add a Red Hat certification to your credentials
+Write `server 192.168.50.20:8002 backup;`. This is right if the second machine is weaker, or if both write to the same database and only one may do so. Then `sudo nginx -t` and `sudo systemctl reload nginx`, which changes the settings without losing a connection.
 
-### Helpful Resources
+</details>
 
-#### Official Linux Foundation Resources
+**3.** You are on a machine of the exam, and the first command `apt install acl` says "command not found". What do you do next?
 
-- [LFCS Certification Page](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/) — Official exam information and registration
-- [LFCS Exam Domains](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/#domains) — Current exam objectives
-- [Linux Foundation Training](https://training.linuxfoundation.org/) — Official preparation courses
+<details>
+<summary>Answer</summary>
 
-#### Related Notes in This Repository
+Look where you are: `cat /etc/os-release`. The line `ID_LIKE` names the family. With `rhel` or `fedora` it is `dnf`, with `suse` it is `zypper`. Then ask it for the command and not for the name of the package, which may be different: `dnf provides '*/setfacl'`.
 
-- [Commands](https://github.com/djeada/Linux-Notes/blob/main/notes/commands.md) — Essential Linux commands reference
-- [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md) — File permissions and ownership
-- [Logical Volume Management](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md) — Complete LVM guide
-- [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md) — Network configuration fundamentals
-- [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md) — Firewall configuration
-- [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md) — User and group administration
-- [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md) — Process management
-- [Cron Jobs](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md) — Task scheduling
-- [Grep](https://github.com/djeada/Linux-Notes/blob/main/notes/grep.md) — Text searching with regular expressions
-- [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md) — Secure remote access
+</details>
 
-**Ready to start studying?** Set up your practice lab with your chosen distribution, then work through each exam domain systematically. The [Linux Certification Overview](https://github.com/djeada/Linux-Notes/blob/main/notes/linux_certification_overview.md) can help you confirm that LFCS is the right choice for your goals.
+**4.** The service `oven` opens many files and complains "Too many open files". You write `* hard nofile 65536` into `/etc/security/limits.conf` and restart the service. Nothing changes. Why?
 
-### Challenges
+<details>
+<summary>Answer</summary>
 
-1. Set up a practice lab environment by installing a Linux distribution (such as Ubuntu or CentOS) in a virtual machine. Configure the system with a non-root user account, set up sudo access, and verify that you can perform administrative tasks. Document the steps you followed and explain why using a dedicated lab is important for exam preparation.
-2. Practice essential command-line operations by creating a directory structure, copying and moving files between directories, and using tools like `find`, `grep`, and `tar` to search for and archive files. Time yourself to simulate exam conditions and identify areas where you need more practice.
-3. Configure a local filesystem by creating a new partition, formatting it with a filesystem (such as ext4 or xfs), and mounting it at a specific mount point. Make the mount persistent across reboots by editing `/etc/fstab` and verify the configuration after a reboot.
-4. Set up and manage Logical Volume Manager (LVM) by creating physical volumes, a volume group, and logical volumes. Practice extending and reducing logical volumes, and explain how LVM provides flexibility compared to traditional partitioning.
-5. Configure network settings on your practice system by assigning a static IP address, setting up DNS resolution, and verifying connectivity using `ping`, `ip`, and `ss`. Troubleshoot a simulated network issue (such as an incorrect gateway) and document the resolution steps.
-6. Create and manage user accounts and groups. Set up password policies, configure account expiration, and assign users to specific groups with appropriate file permissions. Verify that file access behaves as expected for users in different groups.
-7. Schedule automated tasks using cron and systemd timers. Create a cron job that backs up a directory at regular intervals and a systemd timer that runs a cleanup script. Compare the two approaches and explain when each is most appropriate.
-8. Configure a basic firewall using either `iptables` or `firewalld`. Set up rules to allow SSH and HTTP traffic while blocking all other incoming connections. Test the configuration by attempting to connect on allowed and blocked ports, and make the rules persistent across reboots.
-9. Practice managing system services with `systemctl`. Enable, start, stop, and check the status of services. Create a custom systemd service unit that runs a simple script, and configure it to start automatically at boot.
-10. Simulate an exam scenario by completing a multi-step task under a time limit, such as setting up a web server, configuring firewall rules, creating user accounts with specific permissions, and scheduling a backup job. Review your work against the LFCS exam objectives and identify areas for improvement.
+This file is read by PAM when a user logs in, and a service of systemd does not log in. The unit needs `LimitNOFILE=65536`, and after `systemctl daemon-reload` and a restart, `cat /proc/PID/limits` shows whether it has arrived. More in [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md).
+
+</details>

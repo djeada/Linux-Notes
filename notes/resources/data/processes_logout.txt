@@ -1,0 +1,15 @@
+job,no,lost,ended
+job &,no,exit,running
+job &,no,lost,ended
+nohup job &,no,exit,running
+nohup job &,no,lost,running
+job & disown,no,exit,running
+job & disown,no,lost,running
+setsid job,no,exit,running
+setsid job,no,lost,running
+screen -dm job,no,exit,running
+screen -dm job,no,lost,running
+systemd-run --user job,no,exit,ended
+systemd-run --user job,no,lost,ended
+systemd-run --user job,yes,exit,running
+systemd-run --user job,yes,lost,running

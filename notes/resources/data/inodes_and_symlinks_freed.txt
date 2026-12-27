@@ -1,0 +1,6 @@
+create big.log,100
+ln big.log copy.log,100
+rm big.log,100
+a program opens copy.log,100
+rm copy.log,100
+the program ends,0
