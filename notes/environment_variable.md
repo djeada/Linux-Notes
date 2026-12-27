@@ -1,3982 +1,456 @@
-## Variable Types
+## Environment Variables
 
-In Unix-style shells, variables let you store and reuse pieces of information, such as your preferred editor:
+Ada writes a small script that sets a variable. She runs it, and her shell still has the old value:
 
-```bash
-EDITOR=vim
+```console
+$ cat > setup.sh <<'END'
+> #!/bin/bash
+> export COLOR=red
+> echo "in the script: $COLOR"
+> END
+$ chmod +x setup.sh
+$ export COLOR=blue
+$ ./setup.sh
+in the script: red
+$ echo "in the shell: $COLOR"
+in the shell: blue
 ```
 
-the directories where executables are searched:
+A week later the opposite happens. A script that works in her terminal fails at night, when cron runs it, because a command is not found.
 
-```bash
-PATH=/usr/local/bin:$PATH
+Both puzzles have one answer. Every program is given a list of texts of the form `NAME=value` at the moment it starts. This list is its *environment*. It is a copy of the list of the program that started it, and copies only travel in this direction. The script got a copy, changed it, and took it along when it ended. Cron started the other script with a list of its own, in which much of Ada's was missing.
+
+### A copy that only goes down
+
+![The shell gives a copy of its environment to the script, which gives a copy to its own child, and no change comes back](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/env_copies.svg)
+
+When the shell runs a program, it first makes a copy of itself, and the copy then replaces itself by the program and hands over the list. (The two system calls, `fork` and `execve`, are described in [Running Executables](https://github.com/djeada/Linux-Notes/blob/main/notes/running_executables.md).) The kernel remembers what every process was given. `$$` is the shell itself:
+
+```console
+$ tr '\0' '\n' < /proc/$$/environ | grep -E '^(HOME|LANG|SHELL|USER)='
+SHELL=/bin/bash
+HOME=/home/ada
+LANG=C.UTF-8
+USER=ada
+$ tr '\0' '\n' < /proc/$$/environ | grep ^COLOR
+$ bash -c 'tr "\0" "\n" < /proc/$$/environ | grep ^COLOR'
+COLOR=blue
 ```
 
-or temporary data inside a script:
+The second command finds nothing, although `COLOR` is set. The file shows the list at the start of the shell, and `COLOR` came later. The new Bash in the third command was started afterwards and has it. So a program that is already running never notices that you change a variable somewhere. Restart the service, and open a new terminal. For the same reason two terminal windows do not see each other's variables. Neither has started the other.
 
-```bash
-count=0
+If a file is meant to change *your* shell, do not run it but *source* it. Then no process is started, and the shell reads the lines as if you had typed them:
+
+```console
+$ source setup.sh
+in the script: red
+$ echo "in the shell: $COLOR"
+in the shell: red
 ```
 
-You will mainly encounter two related but different concepts:
+A dot does the same: `. setup.sh`. This is also why `cd` and `export` have to be part of the shell. As programs they would change their own directory or their own list, and end.
 
-1. **Shell variables**
-2. **Environment variables**
+Sometimes the shell makes a copy of itself without being asked for a program. Commands in round brackets run in such a *subshell*, while braces only group them. And each part of a pipeline is a subshell too:
 
-The most important distinction is this:
-
-> A shell variable belongs only to the current shell.
-> An environment variable is exported so that child processes can inherit it.
-
-### Shell Variables
-
-A **shell variable** exists only inside the current shell process.
-
-Example:
-
-```bash
-count=5
-echo "$count"
+```console
+$ ( COLOR=green ); echo "$COLOR"
+red
+$ { COLOR=green; }; echo "$COLOR"
+green
+$ echo "yellow" | read COLOR; echo "$COLOR"
+green
+$ read COLOR < <(echo "yellow"); echo "$COLOR"
+yellow
 ```
 
-Example output:
+The third line is a classic trap. `read` did set `COLOR` to yellow, in a shell that no longer exists. In the last line `read` runs in the main shell, and only the `echo` is outside.
 
-```bash
+### Shell variables and exported ones
+
+Not every variable is on the list. A plain assignment belongs to the shell alone. `export` puts it on the list for everything the shell starts from now on:
+
+```console
+$ count=5
+$ echo "$count"
 5
-```
-
-This variable is available to the current shell, but it is **not automatically available to programs started from the shell**.
-
-For example:
-
-```bash
-count=5
-python3 -c 'import os; print(os.environ.get("count"))'
-```
-
-Example output:
-
-```bash
-None
-```
-
-Why?
-
-Because `count` is only a shell variable. It has not been exported into the environment.
-
-To make it visible to child processes, you must use `export`:
-
-```bash
-export count=5
-python3 -c 'import os; print(os.environ.get("count"))'
-```
-
-Example output:
-
-```bash
+$ printenv count
+$ export count
+$ printenv count
 5
+$ LEVEL=debug printenv LEVEL
+debug
+$ echo "[$LEVEL]"
+[]
 ```
 
-So:
+`echo "$count"` always works, because the shell puts in the value before `echo` starts. So `echo` is no test of whether a program will see a variable. `printenv` is a program of its own, and it is.
 
-```bash
-VAR=value
-```
-
-creates a shell variable.
-
-```bash
-export VAR=value
-```
-
-creates or updates a shell variable **and marks it for inheritance by child processes**.
-
-### Environment Variables
-
-Environment variables are key-value pairs that a process passes to its child processes. They are commonly used for configuration, such as executable search paths, language settings, home directories, credentials, and feature flags.
-
-Examples include:
-
-```bash
-PATH=/usr/local/bin:/usr/bin:/bin
-HOME=/home/ahmad
-LANG=en_US.UTF-8
-EDITOR=vim
-DATABASE_URL=postgres://user:pass@localhost/db
-```
-
-A process has its own environment. When it starts another process, the child receives a **copy** of that environment.
-
-That copy is extremely important:
-
-> Environment variables flow downward from parent to child.
-> They do not flow upward from child to parent.
-
-#### Listing Environment Variables
-
-Use `printenv` to list environment variables visible to the current process:
-
-```bash
-printenv
-```
-
-Example output:
-
-```bash
-PATH=/usr/local/bin:/usr/bin:/bin:/home/ahmad/bin
-HOME=/home/ahmad
-LANG=en_US.UTF-8
-```
-
-Each line has this form:
-
-```bash
-VARIABLE=value
-```
-
-You can also print one variable:
-
-```bash
-printenv HOME
-```
-
-Example output:
-
-```bash
-/home/ahmad
-```
-
-Or use shell expansion:
-
-```bash
-echo "$HOME"
-```
-
-Example output:
-
-```bash
-/home/ahmad
-```
-
-#### Shell Variable vs Environment Variable
-
-Consider this example:
-
-```bash
-name=Ahmad
-echo "$name"
-```
-
-Example output:
-
-```bash
-Ahmad
-```
-
-The shell can see the variable.
-
-But a child process cannot:
-
-```bash
-name=Ahmad
-python3 -c 'import os; print(os.environ.get("name"))'
-```
-
-Example output:
-
-```bash
-None
-```
-
-Now export it:
-
-```bash
-export name=Ahmad
-python3 -c 'import os; print(os.environ.get("name"))'
-```
-
-Example output:
-
-```bash
-Ahmad
-```
-
-So the rule is:
-
-| Assignment          | Visible in current shell? | Visible to child processes? |
-| ------------------- | ------------------------: | --------------------------: |
-| `VAR=value`         |                       Yes |                          No |
-| `export VAR=value`  |                       Yes |                         Yes |
-| `VAR=value command` |     Only for that command |  Yes, for that command only |
-
-Example of a temporary environment variable for one command:
-
-```bash
-DATABASE_URL='postgres://localhost/test' python3 -c 'import os; print(os.environ["DATABASE_URL"])'
-```
-
-Example output:
-
-```bash
-postgres://localhost/test
-```
-
-After the command finishes:
-
-```bash
-echo "$DATABASE_URL"
-```
-
-Example output:
-
-```bash
-```
-
-It is empty because `DATABASE_URL=value command` only applies to that one command invocation.
-
-#### How Long Do Environment Variables Persist?
-
-Environment variables do **not** automatically persist forever. Their lifetime depends on where they were defined.
-
-##### 1. Current Terminal Session
-
-If you run:
-
-```bash
-export API_KEY=abc123
-```
-
-then `API_KEY` exists in the current shell process and is inherited by child processes started from that shell.
-
-Example:
-
-```bash
-export API_KEY=abc123
-python3 -c 'import os; print(os.environ.get("API_KEY"))'
-```
-
-Example output:
-
-```bash
-abc123
-```
-
-But when you close the terminal, that shell process exits, and the variable disappears.
-
-##### 2. Between Different Terminals
-
-Environment variables do **not** automatically propagate between separate terminal windows.
-
-Terminal 1:
-
-```bash
-export PROJECT=backend
-echo "$PROJECT"
-```
-
-Example output:
-
-```bash
-backend
-```
-
-Terminal 2:
-
-```bash
-echo "$PROJECT"
-```
-
-Example output:
-
-```bash
-```
-
-The second terminal does not see it because each terminal starts its own shell process. They are usually siblings or independent descendants of some terminal emulator process, not parent and child of each other.
-
-So:
-
-> Terminal 1 variables do not magically appear in Terminal 2.
-
-If you want variables available in every new terminal, put them in a shell startup file such as:
-
-```bash
-~/.bashrc
-~/.zshrc
-~/.profile
-~/.bash_profile
-```
-
-For example:
-
-```bash
-echo 'export EDITOR=vim' >> ~/.bashrc
-source ~/.bashrc
-```
-
-Now future interactive Bash sessions that read `~/.bashrc` will set `EDITOR`.
-
-##### 3. Permanent Variables via Startup Files
-
-To persist a variable across new shell sessions, add it to a shell startup file.
-
-For Bash interactive shells:
-
-```bash
-echo 'export EDITOR=vim' >> ~/.bashrc
-source ~/.bashrc
-```
-
-Then:
-
-```bash
-echo "$EDITOR"
-```
-
-Example output:
-
-```bash
-vim
-```
-
-For Zsh:
-
-```bash
-echo 'export EDITOR=vim' >> ~/.zshrc
-source ~/.zshrc
-```
-
-For login shells, especially on macOS or server logins, variables may belong in:
-
-```bash
-~/.profile
-~/.bash_profile
-~/.zprofile
-```
-
-The exact file depends on shell and login mode.
-
-### Parent and Child Processes
-
-Every running program is a process.
-
-Your shell is a process. When you run a command from the shell, that command usually runs as a **child process** of the shell.
-
-Example:
-
-```bash
-python3 script.py
-```
-
-Usually means:
-
-```text
-shell process
-└── python3 process
-```
-
-The shell is the parent. `python3` is the child.
-
-The child receives a **copy** of the parent’s environment.
-
-#### Concrete Example: Parent Gives Environment to Child
-
-Run this in the shell:
-
-```bash
-export COLOR=blue
-python3 -c 'import os; print("Child sees COLOR =", os.environ.get("COLOR"))'
-```
-
-Example output:
-
-```bash
-Child sees COLOR = blue
-```
-
-The Python process inherited `COLOR` from the shell.
-
-#### Concrete Example: Child Changes Its Own Environment
-
-Now try this:
-
-```bash
-export COLOR=blue
-
-python3 -c 'import os; os.environ["COLOR"] = "red"; print("Child changed COLOR to", os.environ["COLOR"])'
-
-echo "Parent still has COLOR=$COLOR"
-```
-
-Example output:
-
-```bash
-Child changed COLOR to red
-Parent still has COLOR=blue
-```
-
-The child changed its own copy. The parent shell did not change.
-
-This is one of the most important rules:
-
-> A child process cannot modify the environment of its parent process.
-
-The environment is copied downward, not shared upward.
-
-#### Fork and Exec
-
-When a Unix-style shell runs an external command, it usually uses two important operations:
-
-1. `fork()`
-2. `exec()`
-
-They do different things.
-
-##### `fork()`
-
-`fork()` creates a new child process.
-
-Conceptually, the child starts as a copy of the parent.
-
-That includes:
+| | this shell | programs it starts |
+| --- | --- | --- |
+| `count=5` | yes | no |
+| `export count=5` | yes | yes, from now on |
+| `count=5 command` | no | only this command |
 
-* variables in memory
-* open file descriptors
-* current working directory
-* environment variables
+The last form is the best one for a single run: `TZ=Asia/Tokyo date`, `DEBUG=1 ./app`. It leaves nothing behind.
 
-Modern systems optimize this with copy-on-write, but conceptually it is a copy.
+`printenv` or `env` without arguments prints the list. `set` prints all variables of the shell, exported or not, and the functions as well. `declare -p` shows one of them with its properties, where `-x` stands for exported. `unset` removes a variable, and `readonly` protects it for the life of the shell:
 
-After `fork()`:
-
-```text
-parent shell
-├── environment: COLOR=blue
-└── child process
-    └── environment: COLOR=blue
-```
-
-The child has its own copy. If the child changes `COLOR`, the parent is not affected.
-
-##### `exec()`
-
-`exec()` does **not** create a new process.
-
-Instead, it replaces the current process image with another program.
-
-That means the same process ID continues, but the program code changes.
-
-Important:
-
-> `exec()` keeps the environment of the current process unless a different environment is explicitly supplied.
-
-So if a child process has:
-
-```bash
-COLOR=blue
-```
-
-and then calls `exec()` to become `python3`, the new Python program still sees:
-
-```bash
-COLOR=blue
-```
-
-But that does not mean the parent shell is affected.
-
-#### Normal Shell Command: `fork()` + `exec()`
-
-When you run:
-
-```bash
-ls
-```
-
-the shell usually does this:
-
-```text
-1. shell calls fork()
-2. child process is created
-3. child calls exec("ls")
-4. child becomes ls
-5. ls runs
-6. ls exits
-7. parent shell continues
-```
-
-Process tree:
-
-```text
-shell
-└── ls
-```
-
-The important point:
-
-> The shell itself did not become `ls`.
-> A child process became `ls`.
-
-That is why changes made by `ls`, Python, Node, Ruby, or any other child process do not affect the parent shell environment.
-
-#### Why “exec Keeps the Same Environment” Can Be Confusing
-
-This sentence is true:
-
-> `exec()` keeps the same environment.
-
-But it means:
-
-> The process that calls `exec()` keeps its own environment while becoming a new program.
-
-It does **not** mean:
-
-> The child can change the parent’s environment.
-
-Example:
-
-```bash
-export MODE=dev
-python3 -c 'import os; print(os.environ["MODE"])'
-```
-
-The shell forks a child. The child execs Python. Python sees `MODE=dev`.
-
-But:
-
-```bash
-export MODE=dev
-python3 -c 'import os; os.environ["MODE"]="prod"; print(os.environ["MODE"])'
-echo "$MODE"
-```
-
-Example output:
-
-```bash
-prod
-dev
-```
-
-Python changed its own environment, not the shell’s environment.
-
-#### Running `exec` Directly in the Shell
-
-There is a special case.
-
-If you run:
-
-```bash
-exec python3
-```
-
-then the shell itself is replaced by Python.
-
-There is no new child shell continuing afterward.
-
-Example:
-
-```bash
-export MODE=dev
-exec python3 -c 'import os; print(os.environ["MODE"])'
-```
-
-Example output:
-
-```bash
-dev
-```
-
-After Python exits, your shell is gone. The terminal may close or return to the parent terminal program.
-
-So:
-
-```bash
-python3
-```
-
-usually means:
-
-```text
-shell forks child
-child execs python3
-parent shell remains
-```
-
-But:
-
-```bash
-exec python3
-```
-
-means:
-
-```text
-shell execs python3
-shell is replaced
-no original shell remains
-```
-
-#### Fork vs Exec Summary
-
-| Operation      | Creates new process? | Keeps same process ID? | Environment behavior                                          |
-| -------------- | -------------------: | ---------------------: | ------------------------------------------------------------- |
-| `fork()`       |                  Yes | No, child gets new PID | Child receives copy of parent environment                     |
-| `exec()`       |                   No |                    Yes | New program keeps current process environment unless replaced |
-| normal command |         Yes, usually |     Child gets new PID | Shell forks; child execs command with copied environment      |
-| `exec command` |                   No |                    Yes | Current shell is replaced by command                          |
-
-#### Can a Child Process Change the Parent’s Environment?
-
-No.
-
-This does not work:
-
-```bash
-export TOKEN=old
-
-python3 -c 'import os; os.environ["TOKEN"]="new"'
-
-echo "$TOKEN"
-```
-
-Example output:
-
-```bash
-old
+```console
+$ declare -p count
+declare -x count="5"
+$ unset count
+$ readonly MAX=3
+$ MAX=4
+bash: MAX: readonly variable
+$ unset MAX
+bash: unset: MAX: cannot unset: readonly variable
 ```
 
-The Python process changed only itself.
+With `env -i` a program starts with an empty list. It is a quick way to find out whether a script secretly depends on your settings, before cron does it for you. (Bash itself then sets only a few, such as `PWD` and `SHLVL`.)
 
-Another example with a shell script:
-
-Create `change_token.sh`:
-
-```bash
-#!/usr/bin/env bash
-export TOKEN=new
-echo "Inside child script: TOKEN=$TOKEN"
-```
-
-Run it:
-
-```bash
-chmod +x change_token.sh
-
-export TOKEN=old
-./change_token.sh
-echo "Back in parent shell: TOKEN=$TOKEN"
-```
-
-Example output:
-
-```bash
-Inside child script: TOKEN=new
-Back in parent shell: TOKEN=old
-```
-
-Why?
-
-Because running `./change_token.sh` starts a child process.
-
-The child process can change its own environment, but not the parent shell’s environment.
-
-#### When Can a Script Change the Current Shell?
-
-A script can change your current shell only if you **source** it.
-
-Sourcing means the file is executed inside the current shell process instead of in a child process.
-
-Create `change_token.sh`:
-
-```bash
-export TOKEN=new
-echo "Inside sourced script: TOKEN=$TOKEN"
-```
-
-Run it with `source`:
-
-```bash
-export TOKEN=old
-source ./change_token.sh
-echo "Back in same shell: TOKEN=$TOKEN"
-```
-
-Example output:
-
-```bash
-Inside sourced script: TOKEN=new
-Back in same shell: TOKEN=new
-```
-
-The shorthand for `source` is `.`:
-
-```bash
-. ./change_token.sh
-```
-
-So:
-
-| Command            | Runs in child process? | Can modify current shell variables? |
-| ------------------ | ---------------------: | ----------------------------------: |
-| `./script.sh`      |                    Yes |                                  No |
-| `bash script.sh`   |                    Yes |                                  No |
-| `source script.sh` |                     No |                                 Yes |
-| `. script.sh`      |                     No |                                 Yes |
-
-This is why tools that modify your shell environment often tell you to use `source`.
-
-For example:
-
-```bash
-source venv/bin/activate
-```
-
-A Python virtual environment activation script must modify your current shell’s `PATH`, so it has to be sourced.
-
-If you ran it as a separate script:
-
-```bash
-bash venv/bin/activate
-```
-
-it would modify only a child process and then exit, leaving your shell unchanged. Running `./venv/bin/activate` directly fails with `Permission denied`, because `venv` does not make `activate` executable.
-
-### Subshells
-
-A subshell is a child shell process.
-
-Parentheses create a subshell:
-
-```bash
-COLOR=blue
-
-(
-  COLOR=red
-  echo "Inside subshell: COLOR=$COLOR"
-)
-
-echo "Outside subshell: COLOR=$COLOR"
-```
-
-Example output:
-
-```bash
-Inside subshell: COLOR=red
-Outside subshell: COLOR=blue
-```
-
-The assignment inside the subshell does not affect the parent shell.
-
-By contrast, braces run in the current shell:
-
-```bash
-COLOR=blue
-
-{
-  COLOR=red
-  echo "Inside block: COLOR=$COLOR"
-}
-
-echo "Outside block: COLOR=$COLOR"
-```
-
-Example output:
-
-```bash
-Inside block: COLOR=red
-Outside block: COLOR=red
-```
-
-So:
-
-| Syntax          | Process behavior      | Parent affected? |
-| --------------- | --------------------- | ---------------: |
-| `( commands )`  | runs in subshell      |               No |
-| `{ commands; }` | runs in current shell |              Yes |
-
-Remember the required spacing and semicolon with braces:
-
-```bash
-{ commands; }
+```console
+$ cat > job.sh <<'END'
+> echo "saving to $BACKUP_DIR/today"
+> END
+$ export BACKUP_DIR=/srv/backup
+$ bash job.sh
+saving to /srv/backup/today
+$ env -i bash job.sh
+saving to /today
 ```
 
-not:
+The list is for short texts. One entry may have 128 kB, and if you exceed that, the error message points in a strange direction. Somebody puts a large file into a variable, and suddenly nothing works any more:
 
-```bash
-{commands}
+```console
+$ export REPORT=$(head -c 200000 /dev/zero | tr '\0' 'x')
+$ date
+bash: /usr/bin/date: Argument list too long
+$ unset REPORT
 ```
 
-### Builtins vs External Commands
+"Argument list" means arguments and environment together. The kernel copies both for the new program and refuses if they are too long. For everything together the limit is usually 2 MB (`getconf ARG_MAX`).
 
-Some commands are shell builtins. They run inside the shell process itself.
+### How PATH finds a program
 
-Examples:
+`PATH` is a list of directories, separated by colons. If you type a name without a slash, the shell goes through them from left to right and takes the first file with this name that is executable. Ada has two versions of a program `greet`:
 
-```bash
-cd
-export
-unset
-readonly
-alias
-set
-source
+```console
+$ PATH="$HOME/tools:$PATH"
+$ greet
+version 1
+$ PATH="$HOME/bin:$PATH"
+$ greet
+version 2
+$ type -a greet
+greet is /home/ada/bin/greet
+greet is /home/ada/tools/greet
 ```
 
-These can change the current shell.
+![The name greet is looked up as alias, function and builtin, then in the directories of PATH from left to right](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/env_path.svg)
 
-For example:
+We did not have to write `export`, because `PATH` is on the list already and a variable keeps this property. `type -a` shows all matches in their order. `which` knows only files, not aliases or builtins, so `type` or `command -v` gives the better answer. Whether you put a directory in front or at the end is a decision. In front, your `ls` replaces that of the system, for you and for everything you start. At the end, a program of yours is found only if there is no other with this name.
 
-```bash
-cd /tmp
-```
-
-changes the current shell’s working directory.
+To save time, Bash remembers where it found a program. That can go wrong when the file disappears:
 
-If `cd` were an external child process, it would be useless, because the child would change its directory and then exit, leaving the parent shell unchanged.
-
-External commands, such as:
-
-```bash
-ls
-python3
-grep
-awk
-node
-ruby
+```console
+$ rm ~/bin/greet
+$ greet
+bash: /home/ada/bin/greet: No such file or directory
+$ hash -r
+$ greet
+version 1
 ```
-
-usually run in child processes.
 
-They inherit environment variables, but cannot modify the parent shell.
+There is another `greet`, but Bash went straight to the old place. `hash -r` makes it forget everything. It also forgets when `PATH` is changed.
 
-### Common Environment Variables
+The present directory is not searched, which is why you have to write `./setup.sh`. This protects you: in a directory where others can write, somebody could leave a program called `ls`. An empty entry counts as the present directory, so a colon too many at the beginning or the end, as in `PATH=/usr/bin:`, opens this door without a sign. It typically happens with `PATH="$PATH:$EXTRA"` when `EXTRA` is empty.
 
-#### `HISTSIZE`
+And `PATH=~/tools` without the old value throws away all the rest. Then even `ls` is not found. Nothing is damaged: `/usr/bin/ls` still works, and a new shell has its `PATH` again.
 
-The number of commands your shell remembers is controlled by `HISTSIZE`.
-
-```bash
-echo "$HISTSIZE"
-```
-
-Example output:
-
-```bash
-1000
-```
+### Variables that programs look at
 
-Here, the shell keeps the last 1,000 commands in memory.
+The kernel gives no meaning to any of these names. They work because programs agree to look at them.
 
-You can increase it:
+`HOME` is where programs look for your settings, and what `~` stands for. `PWD` and `OLDPWD` are the present and the previous directory, and `cd -` goes back to the latter. If you came through a symbolic link, `PWD` keeps the way you took, and `pwd -P` shows the real place. `EDITOR` and `VISUAL` choose the editor for `git commit` or `crontab -e`. `TZ` sets the time zone for one program. `HOSTNAME` is a surprise. You can use it in every Bash, but on Debian it is not exported:
 
-```bash
-export HISTSIZE=2000
+```console
+$ echo "$HOSTNAME"
+lab
+$ printenv HOSTNAME
+$ TZ=Asia/Tokyo date; date
+Mon Dec 28 18:00:09 JST 2026
+Mon Dec 28 09:00:09 UTC 2026
 ```
 
-If you set it to `0`, command history may be disabled for the current session:
+`LANG` sets the language, the encoding, and the order of letters. `LC_ALL` overrides it for everything. This changes the result of commands, not only their messages:
 
-```bash
-export HISTSIZE=0
+```console
+$ unset LC_ALL
+$ printf '%s\n' b A a B > letters
+$ LANG=en_US.UTF-8 sort letters | tr '\n' ' '
+a A b B
+$ LANG=C.UTF-8 sort letters | tr '\n' ' '
+A B a b
 ```
 
-A related variable is `HISTFILESIZE`, which controls how many lines are saved to the history file.
+A script that compares sorted files should therefore set `LC_ALL=C` itself. A language works only if it is installed (`locale -a` lists them). If not, programs complain or fall back to plain English. `C.UTF-8` is the safe choice for servers and containers, because it is always there in current distributions.
 
-Example:
+### Where to set a variable
 
-```bash
-echo "$HISTFILESIZE"
-```
-
-Example output:
+An `export` at the prompt lasts as long as the shell. To make it permanent, you have to put it where the program that needs it gets its list from. There are several such places, and none reaches everybody. We set a different variable in each and asked in six situations which ones had arrived:
 
-```bash
-2000
-```
+![Table of six places to set a variable against six kinds of programs, measured on Debian 13](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/env_places.svg)
 
-#### `HOME`
+(AlmaLinux 10 differs in a few points. There a command over ssh reads `~/.bashrc` and `/etc/profile.d` as well, and `sudo` passes on what is in `/etc/environment`. Its `~/.profile` is not read, because new users get a `~/.bash_profile`.)
 
-`HOME` stores your home directory.
-
-```bash
-echo "$HOME"
-```
+For yourself, `~/.profile` is the usual place. Which startup file is read when is the subject of [Shells and Bash Configuration](https://github.com/djeada/Linux-Notes/blob/main/notes/shells_and_bash_configuration.md). The files of the shell reach nobody who does not start from a login shell, and this is what broke Ada's script at night. Cron has a `PATH` of only `/usr/bin:/bin`. Set the variables in the crontab, above the jobs, or write full paths (see [Cron Jobs](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md)).
 
-Example output:
+`/etc/environment` reaches the most, because the login system PAM reads it for every new session. It looks like a shell file and is none:
 
-```bash
-/home/ahmad
+```console
+$ echo 'TOOLS=$HOME/tools' | sudo tee -a /etc/environment
+TOOLS=$HOME/tools
+$ sudo su - ada -c 'echo "$TOOLS"'
+$HOME/tools
+$ sudo sed -i '/TOOLS/d' /etc/environment
 ```
 
-Many commands use this to find user-specific files.
+Nothing is replaced in it. Write whole values and no `export`. The files in `~/.config/environment.d/` are for the services that systemd runs for you as a user.
 
-For example:
+Services of the system see none of these files. They get their variables from their unit: `Environment=` for single ones, `EnvironmentFile=` for a file with such lines. `systemctl show -p Environment name` tells what is set. See [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md).
 
-```bash
-cp config.json "$HOME/.config/myapp/"
-```
+`sudo` throws away most of your list on purpose, since a `PATH` or a library path of yours should not decide what root runs. Name what you want to pass on:
 
-The tilde shortcut also usually expands using the home directory:
-
-```bash
-cd ~
+```console
+$ sudo printenv COLOR
+$ sudo COLOR=blue printenv COLOR
+blue
+$ sudo printenv PATH
+/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ```
-
-If `HOME` points to a nonexistent path, you may see errors in containers, minimal environments, or incorrectly configured users.
 
-#### `PWD`
+The `PATH` comes from `secure_path` in the settings of `sudo`. A program in your own `bin` is therefore not found after `sudo`, unless you write its full path.
 
-`PWD` stores the current working directory.
+### Using values safely
 
-```bash
-echo "$PWD"
-```
+The shell puts in the value of a variable first and then looks at the line again. Without quotes it splits the value at spaces. This turns one file into two:
 
-Example output:
-
-```bash
-/home/ahmad/projects/env_test
+```console
+$ name="my list.txt"
+$ touch "$name"
+$ rm $name
+rm: cannot remove 'my': No such file or directory
+rm: cannot remove 'list.txt': No such file or directory
+$ rm "$name"
 ```
-
-The shell updates `PWD` when you use `cd`.
 
-Example:
+So write `"$name"`, with double quotes, unless you know why not. Single quotes keep everything as it is, including the dollar sign. The characters at which Bash splits are in the variable `IFS`: space, tab and newline. Set it for one command only, which is useful to take a line apart:
 
-```bash
-cd /tmp
-echo "$PWD"
+```console
+$ IFS=, read -r first second rest <<< "red,green,blue,yellow"
+$ echo "$second / $rest"
+green / blue,yellow
 ```
 
-Example output:
+An unset variable is an empty text, without a warning. Think of `rm -r "$DIR/cache"`. These forms help:
 
-```bash
+```console
+$ unset DIR
+$ echo "${DIR:-/tmp}"
 /tmp
+$ bash -c 'echo "${DIR:?please set DIR}"; echo "not reached"'
+bash: line 1: DIR: please set DIR
+$ bash -uc 'echo "$DIR"'
+bash: line 1: DIR: unbound variable
 ```
 
-If your directory path involves symbolic links, `PWD` usually shows the logical path.
+`:-` gives a default for this one place, and `:=` also stores it. `:?` ends a script with a message. For values that a script cannot do without, put `: "${API_KEY:?API_KEY is required}"` at its top. The first colon is the command that does nothing, and the shell still has to look at its argument. `set -u` at the top of a script, or here the option `-u`, treats every unset variable as an error.
 
-Example:
+A variable is a poor memory. It ends with the process, and changes of a child never return. What must survive, a counter for example, belongs in a file.
 
-```bash
-pwd
-```
+### A virtual environment is a changed PATH
 
-may show:
+Python's virtual environments look like magic and are a good test of what we know. Every project gets its own directory with its own packages:
 
-```bash
-/home/ahmad/link_to_project
-```
-
-while:
-
-```bash
-pwd -P
-```
-
-may show the physical path:
-
-```bash
-/mnt/data/projects/real_project
-```
-
-#### `OLDPWD`
-
-`OLDPWD` stores the previous working directory.
-
-Example:
-
-```bash
-pwd
-cd /tmp
-echo "$OLDPWD"
-```
-
-Example output:
-
-```bash
-/home/ahmad/projects/env_test
-```
-
-You can jump back using:
-
-```bash
-cd -
-```
-
-Example output:
-
-```bash
-/home/ahmad/projects/env_test
-```
-
-#### `HOSTNAME`
-
-`HOSTNAME` identifies the current machine.
-
-```bash
-echo "$HOSTNAME"
-```
-
-Example output:
-
-```bash
-ahmad-laptop
-```
-
-This is useful in logs and backups:
-
-```bash
-tar -czf "$(date +%F)-$HOSTNAME-backup.tar.gz" "$HOME/projects"
-```
-
-Example filename:
-
-```bash
-2026-05-03-ahmad-laptop-backup.tar.gz
-```
-
-In containers or cloud machines, the hostname may be a generated ID.
-
-#### `PATH`
-
-`PATH` is one of the most important environment variables.
-
-It is a colon-separated list of directories where the shell searches for executable commands.
-
-```bash
-echo "$PATH"
-```
-
-Example output:
-
-```bash
-/usr/local/bin:/usr/bin:/bin:/home/ahmad/bin
-```
-
-When you type:
-
-```bash
+```console
+$ python3 -m venv .venv
+$ ls .venv/bin
+Activate.ps1
+activate
+activate.csh
+activate.fish
+pip
+pip3
+pip3.13
+python
 python3
-```
-
-the shell searches each directory in `PATH` from left to right.
-
-You can see which executable is found:
-
-```bash
-which python3
-```
-
-Example output:
-
-```bash
-/usr/bin/python3
-```
-
-or:
-
-```bash
-command -v python3
-```
-
-Example output:
-
-```bash
-/usr/bin/python3
-```
-
-To append a directory:
-
-```bash
-export PATH="$PATH:/opt/tools/bin"
-```
-
-To make your custom scripts override system binaries, prepend the directory:
-
-```bash
-export PATH="$HOME/custom/bin:$PATH"
-```
-
-Prepending is powerful but risky. If `$HOME/custom/bin` contains a script named `ls`, then typing `ls` may run your custom script instead of `/bin/ls`.
-
-You can inspect command resolution with:
-
-```bash
-type ls
-```
-
-Example output:
-
-```bash
-ls is /usr/bin/ls
-```
-
-#### `LANG`
-
-`LANG` controls locale settings such as language, character encoding, sorting behavior, and formatting.
-
-```bash
-echo "$LANG"
-```
-
-Example output:
-
-```bash
-en_US.UTF-8
-```
-
-A common safe value is:
-
-```bash
-export LANG=en_US.UTF-8
-```
-
-If locale variables are misconfigured, programs may warn about unsupported locales or handle Unicode incorrectly.
-
-#### `EDITOR`
-
-`EDITOR` tells command-line tools which editor to open.
-
-```bash
-export EDITOR=vim
-```
-
-Programs such as `git commit`, `crontab -e`, and some CLI tools may use it.
-
-Example:
-
-```bash
-git config --global core.editor "$EDITOR"
-```
-
-### Changing Variables
-
-#### Current Shell Only
-
-To set a variable in the current shell:
-
-```bash
-DATABASE_URL='postgres://user:pass@localhost/db'
-echo "$DATABASE_URL"
-```
-
-Example output:
-
-```bash
-postgres://user:pass@localhost/db
-```
-
-This is a shell variable. Child processes will not inherit it unless you export it.
-
-```bash
-python3 -c 'import os; print(os.environ.get("DATABASE_URL"))'
-```
-
-Example output:
-
-```bash
-None
-```
-
-Now export it:
-
-```bash
-export DATABASE_URL
-python3 -c 'import os; print(os.environ.get("DATABASE_URL"))'
-```
-
-Example output:
-
-```bash
-postgres://user:pass@localhost/db
-```
-
-You can also set and export in one line:
-
-```bash
-export DATABASE_URL='postgres://user:pass@localhost/db'
-```
-
-#### One Command Only
-
-You can set an environment variable for only one command:
-
-```bash
-DEBUG=1 python3 -c 'import os; print(os.environ.get("DEBUG"))'
-```
-
-Example output:
-
-```bash
-1
-```
-
-Afterward:
-
-```bash
-echo "$DEBUG"
-```
-
-Example output:
-
-```bash
-```
-
-This is useful for temporary configuration:
-
-```bash
-NODE_ENV=production npm start
-```
-
-or:
-
-```bash
-AWS_PROFILE=dev terraform plan
-```
-
-#### Permanent Updates
-
-For permanent updates, add the export statement to a startup file.
-
-Bash:
-
-```bash
-echo 'export EDITOR=vim' >> ~/.bashrc
-source ~/.bashrc
-```
-
-Zsh:
-
-```bash
-echo 'export EDITOR=vim' >> ~/.zshrc
-source ~/.zshrc
-```
-
-Then verify:
-
-```bash
-echo "$EDITOR"
-```
-
-Example output:
-
-```bash
-vim
-```
-
-### Operations on Variables
-
-#### Removing Variables
-
-Use `unset` to remove a shell or environment variable from the current shell.
-
-```bash
-export API_KEY=abc123
-echo "$API_KEY"
-```
-
-Example output:
-
-```bash
-abc123
-```
-
-Now unset it:
-
-```bash
-unset API_KEY
-echo "$API_KEY"
-```
-
-Example output:
-
-```bash
-```
-
-If the variable was exported, `unset` also removes it from the environment of future child processes.
-
-#### Making Variables Read-Only
-
-Once you have set a variable that should not change, mark it as read-only:
-
-```bash
-readonly max_retries=5
-```
-
-Now reassignment fails:
-
-```bash
-max_retries=3
-```
-
-Example output:
-
-```bash
-bash: max_retries: readonly variable
-```
-
-Unsetting also fails:
-
-```bash
-unset max_retries
-```
-
-Example output:
-
-```bash
-bash: unset: max_retries: cannot unset: readonly variable
-```
-
-This is useful for constants in scripts:
-
-```bash
-readonly CONFIG_DIR="$HOME/.config/myapp"
-readonly MAX_RETRIES=5
-```
-
-#### Enforcing Defined Variables
-
-Referencing an unset variable normally expands to an empty string.
-
-Example:
-
-```bash
-echo "Hello $username"
-```
-
-If `username` is unset, output is:
-
-```bash
-Hello 
-```
-
-That can hide bugs.
-
-Use:
-
-```bash
-set -u
-```
-
-or:
-
-```bash
-set -o nounset
-```
-
-Now referencing an unset variable causes an error.
-
-Example script:
-
-```bash
-#!/usr/bin/env bash
-set -u
-
-echo "Count is $count"
-```
-
-If `count` is not set, Bash exits with an error like:
-
-```bash
-bash: count: unbound variable
-```
-
-You can also require a variable explicitly:
-
-```bash
-: "${API_KEY:?API_KEY is required}"
-```
-
-If `API_KEY` is unset or empty, the script stops with an error.
-
-Example:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-: "${API_KEY:?API_KEY is required}"
-
-echo "Using API key..."
-```
-
-#### Customizing Your Prompt with `PS1`
-
-Your shell prompt is controlled by the `PS1` variable.
-
-Example:
-
-```bash
-PS1="\u@\h:\w\$ "
-```
-
-Your prompt may look like:
-
-```bash
-ahmad@machine:/home/ahmad$
-```
-
-Common escape sequences:
-
-| Escape sequence | Meaning                                 |
-| --------------- | --------------------------------------- |
-| `\u`            | Current username                        |
-| `\h`            | Hostname up to the first dot            |
-| `\H`            | Full hostname                           |
-| `\w`            | Current working directory               |
-| `\W`            | Basename of current working directory   |
-| `\$`            | `#` if root, otherwise `$`              |
-| `\n`            | Newline                                 |
-| `\t`            | Current time in 24-hour HH:MM:SS format |
-
-Example with a newline:
-
-```bash
-PS1="\u@\h:\w\n\$ "
-```
-
-Prompt:
-
-```bash
-ahmad@machine:/home/ahmad/projects
-$ 
-```
-
-`PS1` is usually a shell variable used by the interactive shell itself. It does not usually need to be exported.
-
-#### Word Splitting and `IFS`
-
-`IFS` stands for **Internal Field Separator**.
-
-It controls how Bash splits unquoted variable expansions into words.
-
-By default, `IFS` contains:
-
-* space
-* tab
-* newline
-
-Example:
-
-```bash
-list="alpha beta gamma"
-
-for item in $list; do
-  echo "$item"
-done
-```
-
-Example output:
-
-```bash
-alpha
-beta
-gamma
-```
-
-The shell split `$list` on spaces because `$list` was unquoted.
-
-If you quote it:
-
-```bash
-list="alpha beta gamma"
-
-for item in "$list"; do
-  echo "$item"
-done
-```
-
-Example output:
-
-```bash
-alpha beta gamma
-```
-
-Quoted expansions are not split.
-
-#### Splitting on Commas
-
-You can temporarily set `IFS` to split comma-separated data.
-
-```bash
-data="red,green,blue"
-
-IFS=',' read -r first second third <<< "$data"
-
-echo "$first"
-echo "$second"
-echo "$third"
-```
-
-Example output:
-
-```bash
-red
-green
-blue
-```
-
-Another example:
-
-```bash
-data="red,green,blue"
-old_ifs=$IFS
-IFS=','
-
-for color in $data; do
-  echo "$color"
-done
-
-IFS=$old_ifs
-```
-
-Example output:
-
-```bash
-red
-green
-blue
-```
-
-Be careful changing global `IFS`. It can break scripts in surprising ways.
-
-Prefer local or one-command usage where possible:
-
-```bash
-IFS=',' read -r a b c <<< "$data"
-```
-
-#### Empty `IFS`
-
-Setting `IFS` to an empty value disables word splitting for unquoted expansions.
-
-```bash
-list="a b c"
-IFS=
-
-for item in $list; do
-  echo "$item"
-done
-```
-
-Example output:
-
-```bash
-a b c
-```
-
-This can be useful in rare cases, but it can also break loops that expect normal splitting.
-
-#### Listing Shell Definitions
-
-Use `set` to inspect shell variables, functions, and shell state:
-
-```bash
-set
-```
-
-Example output:
-
-```bash
-BASH=/usr/bin/bash
-BASHOPTS=checkwinsize:cmdhist:complete_fullquote:expand_aliases:extglob:extquote
-HOME=/home/ahmad
-HOSTNAME=ahmad-laptop
-IFS=$' \t\n'
-PATH=/usr/local/bin:/usr/bin:/bin
-...
-```
-
-`set` shows more than `printenv`.
-
-| Command      | Shows                                                            |
-| ------------ | ---------------------------------------------------------------- |
-| `printenv`   | Environment variables                                            |
-| `env`        | Environment variables, or runs command with modified environment |
-| `set`        | Shell variables, environment variables, functions, shell options |
-| `declare -p` | Shell variables in reusable Bash syntax                          |
-| `export -p`  | Exported variables                                               |
-
-Example:
-
-```bash
-declare -p HOME
-```
-
-Example output:
-
-```bash
-declare -x HOME="/home/ahmad"
-```
-
-The `-x` means exported.
-
-## `env`: Running Commands with Modified Environments
-
-The `env` command can run a program with a modified environment.
-
-Example:
-
-```bash
-env MODE=test python3 -c 'import os; print(os.environ["MODE"])'
-```
-
-Example output:
-
-```bash
-test
-```
-
-You can also start with an empty environment using `env -i`:
-
-```bash
-env -i python3 -c 'import os; print(os.environ)'
-```
-
-Example output (Python 3.7+ adds `LC_CTYPE` itself when it coerces the C locale to UTF-8):
-
-```bash
-environ({'LC_CTYPE': 'C.UTF-8'})
-```
-
-A more realistic example:
-
-```bash
-env -i PATH=/usr/bin:/bin HOME="$HOME" python3 -c 'import os; print(os.environ)'
-```
-
-This runs Python with only the variables you explicitly provide.
-
-This is useful for debugging scripts that accidentally depend on your personal shell environment.
-
-#### Safe Script Defaults
-
-When writing shell scripts intended to run reliably, it is common to start with:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-```
-
-Meaning:
-
-| Option        | Meaning                                                  |
-| ------------- | -------------------------------------------------------- |
-| `-e`          | Exit immediately if a command fails                      |
-| `-u`          | Treat unset variables as errors                          |
-| `-o pipefail` | Make pipelines fail if any command in the pipeline fails |
-
-Example:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-: "${INPUT_FILE:?INPUT_FILE is required}"
-
-grep "ERROR" "$INPUT_FILE" | sort | uniq
-```
-
-Without `pipefail`, this pipeline:
-
-```bash
-grep "ERROR" missing.txt | sort
-```
-
-might appear successful because `sort` succeeded, even though `grep` failed.
-
-With `pipefail`, the whole pipeline fails.
-
-### Practical Debugging Examples
-
-#### Check Whether a Variable Is Exported
-
-```bash
-MY_VAR=hello
-export EXPORTED_VAR=world
-
-printenv MY_VAR
-printenv EXPORTED_VAR
-```
-
-Example output:
-
-```bash
-world
-```
-
-`MY_VAR` does not appear because it is not exported.
-
-You can also check with Python:
-
-```bash
-MY_VAR=hello
-export EXPORTED_VAR=world
-
-python3 -c 'import os; print("MY_VAR =", os.environ.get("MY_VAR")); print("EXPORTED_VAR =", os.environ.get("EXPORTED_VAR"))'
-```
-
-Example output:
-
-```bash
-MY_VAR = None
-EXPORTED_VAR = world
-```
-
-#### Prove That a Child Cannot Change the Parent
-
-```bash
-export LEVEL=parent
-
-python3 -c '
-import os
-print("Before change in child:", os.environ.get("LEVEL"))
-os.environ["LEVEL"] = "child"
-print("After change in child:", os.environ.get("LEVEL"))
-'
-
-echo "Back in parent: LEVEL=$LEVEL"
-```
-
-Example output:
-
-```bash
-Before change in child: parent
-After change in child: child
-Back in parent: LEVEL=parent
-```
-
-### Prove That Sourcing Changes the Current Shell
-
-Create `set_level.sh`:
-
-```bash
-LEVEL=sourced
-export LEVEL
-```
-
-Run normally:
-
-```bash
-export LEVEL=parent
-bash set_level.sh
-echo "$LEVEL"
-```
-
-Example output:
-
-```bash
-parent
-```
-
-Now source it:
-
-```bash
-source set_level.sh
-echo "$LEVEL"
-```
-
-Example output:
-
-```bash
-sourced
-```
-
-#### Prove That Different Terminals Do Not Share Environment Changes
-
-Terminal 1:
-
-```bash
-export DEMO=terminal_one
-echo "$DEMO"
-```
-
-Example output:
-
-```bash
-terminal_one
-```
-
-Terminal 2:
-
-```bash
-echo "$DEMO"
-```
-
-Example output:
-
-```bash
-```
-
-They are separate shell processes.
-
-### Environment Variables and Python Virtual Environments
-
-Python virtual environments are often described as “isolated Python environments,” but it is important to understand what they really do.
-
-A Python virtual environment does **not** create a new operating-system-level container. It does not fully isolate your machine, your filesystem, your users, or your processes.
-
-Instead, a virtual environment mainly changes which Python interpreter and Python packages your shell uses.
-
-The most important mechanism is environment-variable and shell-variable modification.
-
-### What a Python Virtual Environment Contains
-
-When you create a virtual environment:
-
-```bash
-python3 -m venv .venv
-```
-
-Python creates a directory like this:
-
-```text
-.venv/
-├── bin/
-│   ├── activate
-│   ├── python
-│   ├── python3
-│   └── pip
-├── lib/
-│   └── python3.x/
-│       └── site-packages/
-└── pyvenv.cfg
-```
-
-On Windows, the layout is slightly different:
-
-```text
-.venv/
-├── Scripts/
-│   ├── activate
-│   ├── python.exe
-│   └── pip.exe
-├── Lib/
-│   └── site-packages/
-└── pyvenv.cfg
-```
-
-The parts are:
-
-| Part                                | Meaning                                                |
-| ----------------------------------- | ------------------------------------------------------ |
-| `.venv/bin/python`                  | Python interpreter used inside the virtual environment |
-| `.venv/bin/pip`                     | Pip associated with that environment                   |
-| `.venv/lib/python3.x/site-packages` | Packages installed into that environment               |
-| `.venv/bin/activate`                | Shell script that modifies your current shell          |
-| `pyvenv.cfg`                        | Metadata telling Python where the venv came from       |
-
-#### Creating a Virtual Environment Does Not Activate It
-
-This command:
-
-```bash
-python3 -m venv .venv
-```
-
-only creates the `.venv` directory.
-
-It does **not** change your current shell.
-
-After creating it, this may still point to the system Python:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/usr/bin/python
-```
-
-or:
-
-```bash
-which python3
-```
-
-Example output:
-
-```bash
-/usr/bin/python3
-```
-
-To use the virtual environment conveniently, you usually activate it.
-
-#### Activating a Virtual Environment
-
-On Linux/macOS with Bash or Zsh:
-
-```bash
-source .venv/bin/activate
-```
-
-or equivalently:
-
-```bash
-. .venv/bin/activate
-```
-
-After activation:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/home/ahmad/project/.venv/bin/python
-```
-
-And:
-
-```bash
-which pip
-```
-
-Example output:
-
-```bash
-/home/ahmad/project/.venv/bin/pip
-```
-
-Your prompt may also change:
-
-```text
-(.venv) ahmad@machine:~/project$
-```
-
-That prompt change is only cosmetic, but it helps you see that the venv is active.
-
-#### Why Activation Must Be Sourced
-
-This is the most important part.
-
-The activation script changes your **current shell environment**.
-
-That is why you run:
-
-```bash
-source .venv/bin/activate
-```
-
-not:
-
-```bash
-./.venv/bin/activate
-```
-
-If you run it as a separate script:
-
-```bash
-bash .venv/bin/activate
-```
-
-it runs in a child process. (Running `./.venv/bin/activate` directly fails with `Permission denied`, because the file is not executable.)
-
-That child process may modify its own environment, but then it exits. Your parent shell stays unchanged.
-
-This is the same rule as before:
-
-> A child process cannot modify the environment of its parent process.
-
-So activation must be sourced because sourcing executes the file inside the current shell process.
-
-### What `activate` Actually Changes
-
-Activation mostly does four things:
-
-1. Sets `VIRTUAL_ENV`
-2. Modifies `PATH`
-3. Stores the old `PATH`
-4. Changes the shell prompt
-
-A simplified activation script looks like this:
-
-```bash
-VIRTUAL_ENV="/home/ahmad/project/.venv"
-export VIRTUAL_ENV
-
-_OLD_VIRTUAL_PATH="$PATH"
-PATH="$VIRTUAL_ENV/bin:$PATH"
-export PATH
-
-_OLD_VIRTUAL_PS1="$PS1"
-PS1="(.venv) $PS1"
-```
-
-After activation:
-
-```bash
-echo "$VIRTUAL_ENV"
-```
-
-Example output:
-
-```bash
-/home/ahmad/project/.venv
-```
-
-And:
-
-```bash
-echo "$PATH"
-```
-
-Example output:
-
-```bash
-/home/ahmad/project/.venv/bin:/usr/local/bin:/usr/bin:/bin
-```
-
-The important change is that the venv’s `bin` directory is placed at the **front** of `PATH`.
-
-Before activation:
-
-```bash
-PATH=/usr/local/bin:/usr/bin:/bin
-```
-
-After activation:
-
-```bash
-PATH=/home/ahmad/project/.venv/bin:/usr/local/bin:/usr/bin:/bin
-```
-
-So when you type:
-
-```bash
-python
-```
-
-the shell searches:
-
-```text
-/home/ahmad/project/.venv/bin
-/usr/local/bin
-/usr/bin
-/bin
-```
-
-It finds:
-
-```text
-/home/ahmad/project/.venv/bin/python
-```
-
-before the system Python. That is the main trick.
-
-#### Activation Does Not Magically Change Python Globally
-
-Activation does not replace `/usr/bin/python`. It does not uninstall system packages. It does not rewrite your operating system.It only changes your current shell so that commands like:
-
-```bash
-python
-pip
-pytest
-django-admin
-black
-ruff
-mypy
-```
-
-resolve first to executables inside:
-
-```bash
-.venv/bin/
-```
-
-You can verify this:
-
-```bash
-which python
-which pip
-```
-
-Example output:
-
-```bash
-/home/ahmad/project/.venv/bin/python
-/home/ahmad/project/.venv/bin/pip
-```
-
-But the system Python still exists:
-
-```bash
-/usr/bin/python3 --version
-```
-
-Example output:
-
-```bash
-Python 3.11.6
-```
-
-### `pip install` Inside a Virtual Environment
-
-After activation:
-
-```bash
-source .venv/bin/activate
-pip install requests
-```
-
-`pip` resolves to:
-
-```bash
-.venv/bin/pip
-```
-
-So packages are installed into:
-
-```text
-.venv/lib/python3.x/site-packages/
-```
-
-You can check:
-
-```bash
-python -c 'import requests; print(requests.__file__)'
-```
-
-Example output:
-
-```text
-/home/ahmad/project/.venv/lib/python3.11/site-packages/requests/__init__.py
-```
-
-That means the package is installed in the virtual environment, not globally.
-
-#### Concrete Example
-
-Suppose your project directory is:
-
-```bash
-/home/ahmad/demo
-```
-
-Create a venv:
-
-```bash
-cd /home/ahmad/demo
-python3 -m venv .venv
-```
-
-Before activation:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/usr/bin/python
-```
-
-Activate:
-
-```bash
-source .venv/bin/activate
-```
-
-Now:
-
-```bash
-echo "$VIRTUAL_ENV"
-```
-
-Example output:
-
-```bash
-/home/ahmad/demo/.venv
-```
-
-And:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/home/ahmad/demo/.venv/bin/python
-```
-
-Install a package:
-
-```bash
-pip install requests
-```
-
-Check where it went:
-
-```bash
-python -c 'import requests; print(requests.__file__)'
-```
-
-Example output:
-
-```bash
-/home/ahmad/demo/.venv/lib/python3.11/site-packages/requests/__init__.py
-```
-
-Deactivate:
-
-```bash
-deactivate
-```
-
-Now:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/usr/bin/python
-```
-
-So activation temporarily changes command lookup. Deactivation restores the old shell state.
-
-#### What `deactivate` Does
-
-When you activate a venv, the activation script usually saves old values:
-
-```bash
-_OLD_VIRTUAL_PATH="$PATH"
-_OLD_VIRTUAL_PS1="$PS1"
-```
-
-When you run:
-
-```bash
-deactivate
-```
-
-it restores them.
-
-Conceptually:
-
-```bash
-PATH="$_OLD_VIRTUAL_PATH"
-PS1="$_OLD_VIRTUAL_PS1"
-unset VIRTUAL_ENV
-unset _OLD_VIRTUAL_PATH
-unset _OLD_VIRTUAL_PS1
-```
-
-After deactivation:
-
-```bash
-echo "$VIRTUAL_ENV"
-```
-
-Example output:
-
-```bash
-```
-
-And:
-
-```bash
-which python
-```
-
-Example output:
-
-```bash
-/usr/bin/python
-```
-
-`deactivate` works because activation defines a shell function named `deactivate` in your current shell.
-
-That function would not exist if you ran the activation script as a normal child process.
-
-### Why `python -m pip` Is Often Safer Than `pip`
-
-Inside a venv, this usually works:
-
-```bash
-pip install flask
-```
-
-But this is often safer:
-
-```bash
-python -m pip install flask
-```
-
-Why?
-
-Because it guarantees that `pip` belongs to the exact `python` interpreter you are using.
-
-Example:
-
-```bash
-which python
-```
-
-Output:
-
-```bash
-/home/ahmad/demo/.venv/bin/python
-```
-
-Then:
-
-```bash
-python -m pip install flask
-```
-
-installs Flask into the environment used by:
-
-```bash
-/home/ahmad/demo/.venv/bin/python
-```
-
-This avoids mistakes where `pip` and `python` accidentally point to different installations.
-
-#### You Can Use a Venv Without Activating It
-
-Activation is convenient, but not required.
-
-You can directly call the venv’s Python:
-
-```bash
-./.venv/bin/python script.py
-```
-
-or:
-
-```bash
-./.venv/bin/python -m pip install requests
-```
-
-This works even if the venv is not activated.
-
-Why?
-
-Because you explicitly chose the interpreter:
-
-```bash
-./.venv/bin/python
-```
-
-So the shell does not need to find `python` through `PATH`.
-
-This is useful in scripts, cron jobs, systemd services, and CI pipelines.
-
-Example:
-
-```bash
-/home/ahmad/demo/.venv/bin/python /home/ahmad/demo/app.py
-```
-
-That is often more reliable than relying on activation.
-
-#### What a Venv Does Not Isolate
-
-A Python virtual environment does **not** isolate everything.
-
-It does not isolate:
-
-| Thing                                                                     |                                        Is it isolated by venv? |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------: |
-| Python packages                                                           |                                                     Mostly yes |
-| Python interpreter command lookup                                         |                                            Yes, through `PATH` |
-| System libraries                                                          |                                                             No |
-| Filesystem                                                                |                                                             No |
-| Network access                                                            |                                                             No |
-| Users and permissions                                                     |                                                             No |
-| Environment variables like `HOME`, `USER`, `PATH` except modified entries |                                                             No |
-| Running processes                                                         |                                                             No |
-| OS packages installed by apt/dnf/brew                                     |                                                             No |
-| Non-Python tools                                                          | No, unless installed into `.venv/bin` and found through `PATH` |
-
-For real OS-level isolation, use tools like containers, virtual machines, or sandboxing mechanisms.
-
-A venv is mainly for Python dependency isolation.
-
-#### Venv Activation as Environment Manipulation
-
-So when people say:
-
-```bash
-source .venv/bin/activate
-```
-
-they are really saying:
-
-> Modify my current shell so that this project’s Python and Python-installed command-line tools come first.
-
-The activation script does not enter a magical Python mode.
-
-It mainly changes:
-
-```bash
-PATH
-VIRTUAL_ENV
-PS1
-```
-
-and defines:
-
-```bash
-deactivate
-```
-
-This is why these commands work after activation:
-
-```bash
-python
-pip
-pytest
-black
-ruff
-mypy
-```
-
-They are found inside:
-
-```bash
-.venv/bin/
-```
-
-because that directory is now first in `PATH`.
-
-### Container Build, Credentials, and Environment Variables
-
-Containers use environment variables heavily, but you need to separate three different moments:
-
-1. **Image build time**
-2. **Container runtime**
-3. **Application process runtime**
-
-These are related, but they are not the same.
-
-A common mistake is to think:
-
-> “If I set an environment variable during `docker build`, my running container will automatically and safely have it.”
-
-Sometimes it will. Sometimes it will not. And sometimes it will leak secrets into the image.
-
-### Build Time vs Runtime
-
-#### Build Time
-
-Build time happens when you run:
-
-```bash
-docker build -t myapp .
-```
-
-During build time, Docker executes instructions in your `Dockerfile`.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim
-
-WORKDIR /app
-
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-
-COPY . .
-
-CMD ["python", "app.py"]
-```
-
-The `RUN` commands execute while the image is being built.
-
-For example:
-
-```dockerfile
-RUN echo "Installing dependencies"
-```
-
-runs during:
-
-```bash
-docker build -t myapp .
-```
-
-not when the container starts.
-
-#### Runtime
-
-Runtime happens when you start a container from an image:
-
-```bash
-docker run myapp
-```
-
-At runtime, Docker creates a container process and starts the command from `CMD` or `ENTRYPOINT`.
-
-Example:
-
-```dockerfile
-CMD ["python", "app.py"]
-```
-
-means that when you run:
-
-```bash
-docker run myapp
-```
-
-Docker starts roughly:
-
-```bash
-python app.py
-```
-
-inside the container.
-
-#### Environment Variables at Runtime
-
-The most common way to pass configuration into a container is with `docker run -e`.
-
-Example:
-
-```bash
-docker run -e APP_ENV=production myapp
-```
-
-Inside the container, the application can read:
-
-```python
-import os
-
-print(os.environ.get("APP_ENV"))
-```
-
-Example output:
-
-```text
-production
-```
-
-You can pass multiple variables:
-
-```bash
-docker run \
-  -e APP_ENV=production \
-  -e LOG_LEVEL=info \
-  -e DATABASE_URL='postgres://user:pass@db:5432/app' \
-  myapp
-```
-
-Inside Python:
-
-```python
-import os
-
-app_env = os.environ.get("APP_ENV")
-log_level = os.environ.get("LOG_LEVEL")
-database_url = os.environ.get("DATABASE_URL")
-
-print(app_env)
-print(log_level)
-print(database_url)
-```
-
-Example output:
-
-```text
-production
-info
-postgres://user:pass@db:5432/app
-```
-
-These variables are part of the environment of the main process inside the container.
-
-If that process starts child processes, those children inherit the environment too.
-
-#### Runtime Environment Variables Flow to Child Processes
-
-Suppose your image runs this Python app:
-
-```python
-# app.py
-import os
-import subprocess
-
-print("Parent APP_ENV:", os.environ.get("APP_ENV"))
-
-subprocess.run([
-    "python",
-    "-c",
-    "import os; print('Child APP_ENV:', os.environ.get('APP_ENV'))"
-])
-```
-
-Run the container:
-
-```bash
-docker run -e APP_ENV=production myapp
-```
-
-Example output:
-
-```text
-Parent APP_ENV: production
-Child APP_ENV: production
-```
-
-The child Python process inherited the environment from the parent Python process.
-
-But if the child changes the environment, the parent does not change.
-
-Example:
-
-```python
-# app.py
-import os
-import subprocess
-
-os.environ["APP_ENV"] = "parent"
-
-subprocess.run([
-    "python",
-    "-c",
-    "import os; os.environ['APP_ENV']='child'; print('Child APP_ENV:', os.environ['APP_ENV'])"
-])
-
-print("Parent APP_ENV:", os.environ["APP_ENV"])
-```
-
-Example output:
-
-```text
-Child APP_ENV: child
-Parent APP_ENV: parent
-```
-
-Same rule as normal Unix processes:
-
-> Environment variables are inherited downward.
-> They do not propagate upward from child to parent.
-
-#### `ENV` in a Dockerfile
-
-Dockerfile `ENV` sets an environment variable in the image.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim
-
-ENV APP_ENV=production
-ENV LOG_LEVEL=info
-
-WORKDIR /app
-COPY app.py .
-
-CMD ["python", "app.py"]
-```
-
-Then in `app.py`:
-
-```python
-import os
-
-print(os.environ.get("APP_ENV"))
-print(os.environ.get("LOG_LEVEL"))
-```
-
-Build and run:
-
-```bash
-docker build -t myapp .
-docker run myapp
-```
-
-Example output:
-
-```text
-production
-info
-```
-
-`ENV` values become default environment variables for containers created from the image.
-
-You can override them at runtime:
-
-```bash
-docker run -e APP_ENV=development myapp
-```
-
-Then `APP_ENV` is:
-
-```text
-development
-```
-
-So:
-
-```dockerfile
-ENV APP_ENV=production
-```
-
-means:
-
-> If the user does not provide another value at runtime, use `APP_ENV=production`.
-
-#### `ARG` in a Dockerfile
-
-Dockerfile `ARG` is for build-time variables.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG APP_VERSION
-RUN echo "Building version: $APP_VERSION"
-
-CMD ["python", "--version"]
-```
-
-Build with:
-
-```bash
-docker build --build-arg APP_VERSION=1.2.3 -t myapp .
-```
-
-During the build, Docker can use:
-
-```bash
-$APP_VERSION
-```
-
-inside Dockerfile instructions after the `ARG` declaration.
-
-But `ARG` is not automatically available at runtime.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG APP_VERSION
-
-CMD ["python", "-c", "import os; print(os.environ.get('APP_VERSION'))"]
-```
-
-Build:
-
-```bash
-docker build --build-arg APP_VERSION=1.2.3 -t myapp .
-```
-
-Run:
-
-```bash
-docker run myapp
-```
-
-Example output:
-
-```text
-None
-```
-
-Why?
-
-Because `ARG` is build-time only unless you explicitly copy it into `ENV`.
-
-### Copying `ARG` into `ENV`
-
-You can convert a build-time argument into a runtime environment variable:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG APP_VERSION
-ENV APP_VERSION=$APP_VERSION
-
-CMD ["python", "-c", "import os; print(os.environ.get('APP_VERSION'))"]
-```
-
-Build:
-
-```bash
-docker build --build-arg APP_VERSION=1.2.3 -t myapp .
-```
-
-Run:
-
-```bash
-docker run myapp
-```
-
-Example output:
-
-```text
-1.2.3
-```
-
-But be careful:
-
-> Anything put into `ENV` becomes part of the image configuration and can be inspected later.
-
-This is usually fine for non-secret values like versions:
-
-```dockerfile
-ARG APP_VERSION
-ENV APP_VERSION=$APP_VERSION
-```
-
-But it is dangerous for secrets.
-
-#### Do Not Put Secrets in `ENV` During Build
-
-Bad example:
-
-```dockerfile
-FROM python:3.12-slim
-
-ENV AWS_ACCESS_KEY_ID=AKIA...
-ENV AWS_SECRET_ACCESS_KEY=supersecret
-
-RUN python build_script.py
-```
-
-This bakes secrets into the image metadata/layers.
-
-Anyone with access to the image may be able to inspect them.
-
-For example:
-
-```bash
-docker inspect myapp
-```
-
-may reveal environment variables stored in the image config.
-
-You should also avoid:
-
-```dockerfile
-ARG AWS_SECRET_ACCESS_KEY
-RUN echo "$AWS_SECRET_ACCESS_KEY"
-```
-
-and:
-
-```bash
-docker build --build-arg AWS_SECRET_ACCESS_KEY=supersecret -t myapp .
-```
-
-Even though `ARG` is build-time, it can still leak through:
-
-* build logs
-* image history
-* cached layers
-* package manager config files
-* files created during build
-* shell history or CI logs
-
-So the rule is:
-
-> Do not use Dockerfile `ARG` or `ENV` for secrets unless you fully understand where they may be recorded.
-
-#### Build Secrets: Safer Build-Time Credentials
-
-Sometimes you need credentials during build.
-
-For example:
-
-* installing private Python packages
-* downloading private source files
-* authenticating to a private package registry
-* cloning a private repository
-
-Do not do this:
-
-```dockerfile
-ARG PIP_TOKEN
-RUN pip install private-package --extra-index-url "https://token:$PIP_TOKEN@example.com/simple"
-```
-
-The token may leak into build history or logs.
-
-A safer BuildKit-style pattern is to use a build secret.
-
-Example Dockerfile:
-
-```dockerfile
-# syntax=docker/dockerfile:1.7
-
-FROM python:3.12-slim
-
-WORKDIR /app
-
-RUN --mount=type=secret,id=pip_token \
-    PIP_TOKEN="$(cat /run/secrets/pip_token)" && \
-    pip install private-package \
-      --extra-index-url "https://token:${PIP_TOKEN}@example.com/simple"
-```
-
-Build:
-
-```bash
-DOCKER_BUILDKIT=1 docker build \
-  --secret id=pip_token,env=PIP_TOKEN \
-  -t myapp .
-```
-
-With:
-
-```bash
-export PIP_TOKEN=supersecret
-```
-
-The secret is mounted temporarily during that `RUN` instruction at:
-
-```text
-/run/secrets/pip_token
-```
-
-It is not meant to be persisted in the final image.
-
-Still be careful not to echo it, write it into files, or include it in generated configuration.
-
-Bad:
-
-```dockerfile
-RUN --mount=type=secret,id=pip_token \
-    cat /run/secrets/pip_token > /app/token.txt
-```
-
-That copies the secret into the image.
-
-Good:
-
-```dockerfile
-RUN --mount=type=secret,id=pip_token \
-    PIP_TOKEN="$(cat /run/secrets/pip_token)" && \
-    use-token-temporarily
-```
-
-#### Runtime Secrets
-
-For runtime secrets, pass them at container start time instead of baking them into the image.
-
-Example:
-
-```bash
-docker run \
-  -e DATABASE_URL='postgres://user:pass@db:5432/app' \
-  -e API_KEY='secret-value' \
-  myapp
-```
-
-Inside Python:
-
-```python
-import os
-
-database_url = os.environ["DATABASE_URL"]
-api_key = os.environ["API_KEY"]
-```
-
-This is common and convenient.
-
-However, environment variables are not perfect secret storage.
-
-They can sometimes be exposed through:
-
-* process inspection
-* container inspection
-* crash dumps
-* application logs
-* debug pages
-* accidental `printenv`
-* shell history
-* orchestrator metadata
-
-For stronger secret management, use the secret mechanism provided by your platform.
-
-Examples:
-
-* Docker secrets
-* Kubernetes Secrets
-* cloud secret managers
-* mounted secret files
-* CI/CD secret stores
-
-#### `--env-file`
-
-Instead of passing many `-e` options, you can use an env file.
-
-Create `.env`:
-
-```env
-APP_ENV=production
-LOG_LEVEL=info
-DATABASE_URL=postgres://user:pass@db:5432/app
-```
-
-Run:
-
-```bash
-docker run --env-file .env myapp
-```
-
-Inside Python:
-
-```python
-import os
-
-print(os.environ.get("APP_ENV"))
-print(os.environ.get("LOG_LEVEL"))
-print(os.environ.get("DATABASE_URL"))
-```
-
-Example output:
-
-```text
-production
-info
-postgres://user:pass@db:5432/app
-```
-
-Important:
-
-> An env file is not automatically secret-safe.
-
-If `.env` contains credentials, protect it:
-
-```bash
-chmod 600 .env
-```
-
-and do not commit it:
-
-```bash
-echo ".env" >> .gitignore
-```
-
-#### Docker Compose Environment Variables
-
-With Compose, you can pass runtime environment variables like this:
-
-```yaml
+python3.13
+$ env | sort > before
+$ source .venv/bin/activate
+$ env | sort | diff before -
+11c11,12
+< PATH=/home/ada/bin:/home/ada/tools:/usr/local/bin:/usr/bin:/bin
+---
+> PATH=/home/ada/work/.venv/bin:/home/ada/bin:/home/ada/tools:/usr/local/bin:/usr/bin:/bin
+> PS1=(.venv)
+19a21,22
+> VIRTUAL_ENV=/home/ada/work/.venv
+> VIRTUAL_ENV_PROMPT=.venv
+```
+
+That is all that `activate` does to the environment. It puts one directory in front of `PATH`, so that `python`, `pip` and every tool you install are found there first, and it notes the name for the prompt. It also defines a function `deactivate`, which puts everything back. Now it is clear why you have to source this file. Run as a script it would change a copy.
+
+```console
+$ type python3
+python3 is /home/ada/work/.venv/bin/python3
+$ deactivate
+$ type python3
+python3 is /usr/bin/python3
+$ .venv/bin/python -c 'import sys; print(sys.prefix)'
+/home/ada/work/.venv
+```
+
+The last command shows that you do not need `activate` at all. The interpreter in `.venv/bin` finds its packages by its own location. In cron jobs and services simply write its full path. If `pip` and `python` seem to belong to different installations, use `python -m pip install ...`, which always takes the `pip` of this very interpreter. A virtual environment separates Python packages and nothing else. System libraries, files and the network are shared as before.
+
+### Containers: the same list, at two moments
+
+A container is a process too, and it gets its list when it starts. What confuses people is that there is an earlier moment, when the image is built. `ARG` is a variable for the time of building. `ENV` is stored in the image and becomes the start of the list later. `-e` adds to it or replaces it. We use Podman here, and Docker understands the same commands. `tiny` is a small image with nothing but BusyBox:
+
+```console
+$ cat > Dockerfile <<'END'
+> FROM tiny
+> ARG VERSION
+> ARG TOKEN
+> ENV MODE=production
+> RUN echo "version $VERSION, fetched with $TOKEN" > /built
+> CMD ["env"]
+> END
+$ podman build -q --build-arg VERSION=1.2 --build-arg TOKEN=hunter2 -t shop . > /dev/null
+$ podman run --rm shop | grep -E 'MODE|VERSION'
+MODE=production
+$ podman run --rm -e MODE=test shop | grep -E 'MODE|VERSION'
+MODE=test
+```
+
+`VERSION` is gone, and `MODE` has a default that can be changed. This is a good pattern: build the image once, and configure it when you start it. If the program should know its version, copy it with `ENV VERSION=$VERSION`.
+
+But the token is not gone. Whoever has the image can read it:
+
+```console
+$ podman history --no-trunc --format '{{.CreatedBy}}' shop | grep hunter2
+|2 TOKEN=hunter2 VERSION=1.2 /bin/sh -c echo "version $VERSION, fetched with $TOKEN" > /built
+```
+
+A later `ENV TOKEN=` or `RUN rm` does not help, because the earlier layers stay in the image. For a password that is needed while building, there are secrets. They appear as a file during one `RUN` and leave no trace in the image:
+
+```console
+$ cat > Dockerfile <<'END'
+> FROM tiny
+> RUN --mount=type=secret,id=token wc -c /run/secrets/token
+> END
+$ export TOKEN=hunter2
+$ podman build --secret id=token,env=TOKEN -t shop2 . | grep /run
+STEP 2/2: RUN --mount=type=secret,id=token wc -c /run/secrets/token
+7 /run/secrets/token
+$ podman history --no-trunc shop2 | grep -c hunter2
+0
+```
+
+Another confusion comes from Compose, which uses the name `.env` in two ways. The file `.env` next to `compose.yaml` fills in the `${...}` of that file. It does not reach the containers, unless you ask for it with `env_file`:
+
+```console
+$ printf 'TAG=1.2\nPASSWORD=hunter2\n' > .env
+$ cat > compose.yaml <<'END'
+> services:
+>   web:
+>     image: shop:${TAG}
+>   worker:
+>     image: shop:${TAG}
+>     env_file: .env
+> END
+$ docker-compose config | grep -vE 'network|default'
+name: work
 services:
-  app:
-    image: myapp
+  web:
+    image: shop:1.2
+  worker:
     environment:
-      APP_ENV: production
-      LOG_LEVEL: info
-      DATABASE_URL: postgres://user:pass@db:5432/app
+      PASSWORD: hunter2
+      TAG: "1.2"
+    image: shop:1.2
 ```
 
-Or:
+`web` knows nothing of the password, `worker` does. Such a file belongs neither in Git nor in the image, so list it in `.gitignore` and `.dockerignore`. More about images is in [Containers and Docker](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md).
 
-```yaml
-services:
-  app:
-    image: myapp
-    env_file:
-      - .env
+### Passwords in variables
+
+Many programs take their passwords from the environment, and it is better than writing them into the code. Know its limits. Everything the program starts gets a copy too. Whoever may look at the process can read it, that is you and root:
+
+```console
+$ DB_PASSWORD=hunter2 sleep 60 & sleep 1
+$ tr '\0' '\n' < /proc/$!/environ | grep DB_
+DB_PASSWORD=hunter2
+$ sudo -u nobody cat /proc/$!/environ
+cat: /proc/1528/environ: Permission denied
 ```
 
-Then:
+Other users cannot. The usual leaks are different ones: a log that prints all variables after a crash, `podman inspect`, a line in the history of the shell. A file that only the service may read is safer. The secrets of Docker and Kubernetes can be mounted as files, and systemd has `LoadCredential=` for it. For pipelines, see [CI/CD](https://github.com/djeada/Linux-Notes/blob/main/notes/ci_cd.md).
+
+### Exercises
+
+**1.** What does this print, and which processes hold which value?
 
 ```bash
-docker compose up
+export MODE=dev
+bash -c 'MODE=prod; exec sh -c "echo child: \$MODE"'
+echo "parent: $MODE"
 ```
 
-The variables are injected into the container at runtime.
+<details>
+<summary>Answer</summary>
 
-Inside the app:
+`child: prod` and `parent: dev`. The inner Bash has its own copy and changes it. No `export` is needed, because `MODE` came in as an exported variable and stays one. `exec` replaces the program but not the process, so `sh` takes over this copy. The first shell never learns about it.
 
-```python
-import os
+</details>
 
-print(os.environ.get("APP_ENV"))
-```
+**2.** `PATH=/usr/local/bin:/usr/bin ls` works, but `PATH=/nowhere ls` prints "command not found". Yet `FILE=letters cat $FILE` hangs instead of showing the file. Explain both.
 
-Example output:
+<details>
+<summary>Answer</summary>
 
-```text
-production
-```
+Bash uses the `PATH` in front of a command already for finding that command, so with `/nowhere` there is nothing to find. `$FILE` is different. The shell puts in all values before it makes the assignment, and at that time `FILE` is unset. `cat` gets no argument and waits for the keyboard. `cat` would see `FILE` in its environment, but it does not look for it.
 
-#### Compose `.env` vs Container `env_file`
+</details>
 
-This is a frequent source of confusion.
+**3.** You run `sudo echo "$HOME"` and `sudo sh -c 'echo "$HOME"'`. Why do they differ?
 
-Compose has two different concepts:
+<details>
+<summary>Answer</summary>
 
-1. `.env` file used by Compose for variable substitution
-2. `env_file:` used to pass variables into the container
+In the first line your own shell puts in the value before `sudo` starts, so it prints your home. The single quotes in the second line leave the text alone. The `sh` that runs as root replaces it, and `sudo` has set `HOME` to `/root` for it.
 
-They are not the same thing.
+</details>
 
-#### Compose `.env` for Substitution
+**4.** A program was started an hour ago. You need to know which value `LANG` had for it, and you want to change it to `C.UTF-8` without a restart. Which of the two is possible?
 
-Suppose you have a `.env` file:
+<details>
+<summary>Answer</summary>
 
-```env
-APP_IMAGE=myapp:latest
-HOST_PORT=8080
-```
+Only the first: `tr '\0' '\n' < /proc/PID/environ | grep LANG`, as the same user or as root. The list was copied when the program started, and nobody but the program itself can change it afterwards. You have to start it again.
 
-And `compose.yaml`:
+</details>
 
-```yaml
-services:
-  app:
-    image: ${APP_IMAGE}
-    ports:
-      - "${HOST_PORT}:8000"
-```
+**5.** Write a script that counts how often it was run. Why does `RUNS=$((RUNS + 1)); export RUNS` always print 1?
 
-Compose uses `.env` to substitute values before creating containers.
+<details>
+<summary>Answer</summary>
 
-This affects the Compose file.
-
-It does not automatically mean every variable in `.env` is injected into the container environment.
-
-#### `env_file:` for Container Environment
-
-To inject variables into the container, use:
-
-```yaml
-services:
-  app:
-    image: myapp
-    env_file:
-      - .env
-```
-
-Now variables from `.env` become environment variables inside the container.
-
-So:
-
-```yaml
-services:
-  app:
-    image: ${APP_IMAGE}
-```
-
-uses `.env` for Compose substitution.
-
-But:
-
-```yaml
-services:
-  app:
-    env_file:
-      - .env
-```
-
-passes variables into the container.
-
-#### Build Args in Compose
-
-Compose can also pass build arguments.
-
-```yaml
-services:
-  app:
-    build:
-      context: .
-      args:
-        APP_VERSION: "1.2.3"
-```
-
-Dockerfile:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG APP_VERSION
-RUN echo "Building version $APP_VERSION"
-```
-
-This makes `APP_VERSION` available during image build.
-
-But it does not automatically exist at runtime.
-
-To preserve it at runtime:
-
-```dockerfile
-ARG APP_VERSION
-ENV APP_VERSION=$APP_VERSION
-```
-
-Again, this is okay for non-secrets like versions, commit SHAs, or build metadata.
-
-Do not use this pattern for credentials.
-
-#### Multi-Stage Builds and Secrets
-
-Multi-stage builds can reduce accidental secret leakage, but they are not magic.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim AS builder
-
-WORKDIR /app
-
-RUN --mount=type=secret,id=pip_token \
-    PIP_TOKEN="$(cat /run/secrets/pip_token)" && \
-    pip wheel private-package \
-      --extra-index-url "https://token:${PIP_TOKEN}@example.com/simple" \
-      -w /wheels
-
-FROM python:3.12-slim
-
-COPY --from=builder /wheels /wheels
-RUN pip install /wheels/*
-
-CMD ["python", "--version"]
-```
-
-The final image does not include the whole builder filesystem, only what you copy.
-
-But if you copy secret-containing files from the builder stage, they still leak.
-
-Bad:
-
-```dockerfile
-COPY --from=builder /root/.config/pip/pip.conf /root/.config/pip/pip.conf
-```
-
-Good:
-
-```dockerfile
-COPY --from=builder /wheels /wheels
-```
-
-Also avoid writing secrets to files in the first place.
-
-### Runtime Environment Variables Override Dockerfile `ENV`
-
-Dockerfile:
-
-```dockerfile
-FROM python:3.12-slim
-
-ENV APP_ENV=production
-
-CMD ["python", "-c", "import os; print(os.environ['APP_ENV'])"]
-```
-
-Build:
+Each run is a new process that gets the list of your shell, where `RUNS` is not set. The increased value disappears with it. Keep the number in a file:
 
 ```bash
-docker build -t myapp .
+file=~/.runs
+runs=$(( $(cat "$file" 2>/dev/null || echo 0) + 1 ))
+echo "$runs" | tee "$file"
 ```
 
-Run normally:
-
-```bash
-docker run myapp
-```
-
-Example output:
-
-```text
-production
-```
-
-Override at runtime:
-
-```bash
-docker run -e APP_ENV=development myapp
-```
-
-Example output:
-
-```text
-development
-```
-
-So precedence is roughly:
-
-```text
-runtime -e / env_file / orchestrator env
-overrides
-Dockerfile ENV default
-```
-
-#### Environment Variables and Image Layers
-
-Docker images are built in layers.
-
-Each Dockerfile instruction may create metadata or filesystem changes.
-
-Example:
-
-```dockerfile
-FROM python:3.12-slim
-
-ENV API_KEY=supersecret
-```
-
-Even if you later do:
-
-```dockerfile
-ENV API_KEY=
-```
-
-the secret may still exist in image history or earlier metadata.
-
-Similarly:
-
-```dockerfile
-RUN echo "supersecret" > /tmp/secret.txt
-RUN rm /tmp/secret.txt
-```
-
-can still be dangerous because the earlier layer may contain the file.
-
-Do not rely on deleting secrets later in the Dockerfile.
-
-The safer rule:
-
-> Never put secrets into image layers in the first place.
-
-#### Example: Bad Container Secret Pattern
-
-Bad Dockerfile:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG GITHUB_TOKEN
-
-RUN git clone https://$GITHUB_TOKEN@github.com/example/private-repo.git /app
-
-WORKDIR /app
-
-CMD ["python", "app.py"]
-```
-
-Build:
-
-```bash
-docker build \
-  --build-arg GITHUB_TOKEN=ghp_secret \
-  -t myapp .
-```
-
-Problems:
-
-* token may appear in build logs
-* token may appear in shell history
-* token may appear in image metadata/history
-* token may be cached in layers
-* private repository metadata may remain in the image
-
-Better:
-
-```dockerfile
-# syntax=docker/dockerfile:1.7
-
-FROM python:3.12-slim
-
-WORKDIR /app
-
-RUN --mount=type=secret,id=github_token \
-    GITHUB_TOKEN="$(cat /run/secrets/github_token)" && \
-    git clone https://x-access-token:${GITHUB_TOKEN}@github.com/example/private-repo.git .
-```
-
-Build:
-
-```bash
-export GITHUB_TOKEN=ghp_secret
-
-DOCKER_BUILDKIT=1 docker build \
-  --secret id=github_token,env=GITHUB_TOKEN \
-  -t myapp .
-```
-
-Even better, for many workflows:
-
-* clone source code outside the Docker build using CI credentials
-* pass the source directory as build context
-* do not make Docker responsible for fetching private source
-
-#### Example: Python App Reading Runtime Configuration
-
-`app.py`:
-
-```python
-import os
-import sys
-
-required = ["DATABASE_URL", "SECRET_KEY"]
-
-missing = [name for name in required if not os.environ.get(name)]
-
-if missing:
-    print(f"Missing required environment variables: {', '.join(missing)}", file=sys.stderr)
-    sys.exit(1)
-
-database_url = os.environ["DATABASE_URL"]
-secret_key = os.environ["SECRET_KEY"]
-
-print("App configured successfully")
-print("DATABASE_URL exists:", bool(database_url))
-print("SECRET_KEY exists:", bool(secret_key))
-```
-
-Dockerfile:
-
-```dockerfile
-FROM python:3.12-slim
-
-WORKDIR /app
-
-COPY app.py .
-
-CMD ["python", "app.py"]
-```
-
-Build:
-
-```bash
-docker build -t env-demo .
-```
-
-Run without env vars:
-
-```bash
-docker run env-demo
-```
-
-Example output:
-
-```text
-Missing required environment variables: DATABASE_URL, SECRET_KEY
-```
-
-Run with env vars:
-
-```bash
-docker run \
-  -e DATABASE_URL='postgres://user:pass@db:5432/app' \
-  -e SECRET_KEY='supersecret' \
-  env-demo
-```
-
-Example output:
-
-```text
-App configured successfully
-DATABASE_URL exists: True
-SECRET_KEY exists: True
-```
-
-This is the standard pattern:
-
-> Build the image once.
-> Configure it differently at runtime using environment variables.
-
-#### Example: Build-Time Version, Runtime Secrets
-
-A good split:
-
-* Build-time: app version, commit SHA, build date
-* Runtime: database password, API tokens, secret keys
-
-Dockerfile:
-
-```dockerfile
-FROM python:3.12-slim
-
-ARG APP_VERSION
-ENV APP_VERSION=$APP_VERSION
-
-WORKDIR /app
-COPY app.py .
-
-CMD ["python", "app.py"]
-```
-
-`app.py`:
-
-```python
-import os
-
-print("App version:", os.environ.get("APP_VERSION"))
-print("Runtime environment:", os.environ.get("APP_ENV"))
-print("Has database URL:", bool(os.environ.get("DATABASE_URL")))
-```
-
-Build:
-
-```bash
-docker build \
-  --build-arg APP_VERSION=1.2.3 \
-  -t myapp:1.2.3 .
-```
-
-Run:
-
-```bash
-docker run \
-  -e APP_ENV=production \
-  -e DATABASE_URL='postgres://user:pass@db:5432/app' \
-  myapp:1.2.3
-```
-
-Example output:
-
-```text
-App version: 1.2.3
-Runtime environment: production
-Has database URL: True
-```
-
-This is a healthy pattern because `APP_VERSION` is not secret, while `DATABASE_URL` is provided at runtime.
-
-#### Containers and `.env` Files in Python Apps
-
-Many Python apps use `python-dotenv` to load a `.env` file:
-
-```python
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
-
-print(os.environ.get("DATABASE_URL"))
-```
-
-This is common in local development.
-
-But inside containers, there are two different approaches:
-
-##### Approach 1: Docker injects environment variables
-
-```bash
-docker run --env-file .env myapp
-```
-
-Then Python reads from `os.environ`.
-
-No need for `python-dotenv` inside the container.
-
-##### Approach 2: App reads `.env` from the filesystem
-
-Dockerfile:
-
-```dockerfile
-COPY .env /app/.env
-```
-
-Python:
-
-```python
-from dotenv import load_dotenv
-load_dotenv()
-```
-
-This is usually worse for secrets because the `.env` file becomes part of the image if copied during build.
-
-Avoid:
-
-```dockerfile
-COPY .env .
-```
-
-Better:
-
-```dockerfile
-COPY . .
-```
-
-with `.dockerignore` containing:
-
-```text
-.env
-.git
-__pycache__
-.venv
-```
-
-Then pass variables at runtime:
-
-```bash
-docker run --env-file .env myapp
-```
-
-#### `.dockerignore` and Secret Protection
-
-Your build context is everything Docker can see during build.
-
-If your project contains:
-
-```text
-.env
-.aws/
-.ssh/
-.venv/
-.git/
-```
-
-and you run:
-
-```bash
-docker build -t myapp .
-```
-
-Docker may send those files to the Docker daemon as part of the build context unless excluded.
-
-Use `.dockerignore`.
-
-Example `.dockerignore`:
-
-```text
-.env
-.env.*
-!.env.example
-
-.git
-.venv
-__pycache__
-*.pyc
-
-.aws
-.ssh
-id_rsa
-id_ed25519
-```
-
-This helps prevent accidental secret exposure.
-
-Important:
-
-> `.dockerignore` does not protect secrets already copied into the image by Dockerfile instructions.
-> It only keeps files out of the build context.
-
-#### Inspecting Container Environment
-
-To see environment variables in a running container:
-
-```bash
-docker exec container_name printenv
-```
-
-Example:
-
-```bash
-docker exec myapp-container printenv APP_ENV
-```
-
-To inspect image default environment variables:
-
-```bash
-docker image inspect myapp
-```
-
-or:
-
-```bash
-docker inspect myapp
-```
-
-You may see Dockerfile `ENV` values in the image configuration.
-
-For a running container:
-
-```bash
-docker inspect container_name
-```
-
-This can also reveal runtime environment variables.
-
-That is another reason not to treat environment variables as perfect secret storage.
-
-#### Kubernetes Environment Variables
-
-In Kubernetes, containers also receive environment variables at runtime.
-
-Example:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: myapp
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: myapp
-  template:
-    metadata:
-      labels:
-        app: myapp
-    spec:
-      containers:
-        - name: app
-          image: myapp:1.2.3
-          env:
-            - name: APP_ENV
-              value: "production"
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: myapp-secrets
-                  key: database-url
-```
-
-Inside Python:
-
-```python
-import os
-
-print(os.environ.get("APP_ENV"))
-print(bool(os.environ.get("DATABASE_URL")))
-```
-
-The values are injected into the process environment when the container starts.
-
-A Kubernetes Secret is better than hardcoding secrets in the image, but environment-variable secrets can still be exposed to processes with sufficient permissions.
-
-Many production systems prefer mounting secrets as files.
-
-Example:
-
-```yaml
-volumeMounts:
-  - name: secret-volume
-    mountPath: "/run/secrets"
-    readOnly: true
-volumes:
-  - name: secret-volume
-    secret:
-      secretName: myapp-secrets
-```
-
-Then your app reads:
-
-```python
-from pathlib import Path
-
-database_url = Path("/run/secrets/database-url").read_text().strip()
-```
-
-#### CI/CD Credentials and Docker Builds
-
-CI systems often provide secrets as environment variables.
-
-Example:
-
-```bash
-GITHUB_TOKEN
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-PIP_INDEX_URL
-NPM_TOKEN
-```
-
-Be careful when using them in Docker builds.
-
-Bad:
-
-```bash
-docker build \
-  --build-arg AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
-  -t myapp .
-```
-
-Better for build-time secret needs:
-
-```bash
-DOCKER_BUILDKIT=1 docker build \
-  --secret id=aws_secret_access_key,env=AWS_SECRET_ACCESS_KEY \
-  -t myapp .
-```
-
-Dockerfile:
-
-```dockerfile
-# syntax=docker/dockerfile:1.7
-
-FROM python:3.12-slim
-
-RUN --mount=type=secret,id=aws_secret_access_key \
-    AWS_SECRET_ACCESS_KEY="$(cat /run/secrets/aws_secret_access_key)" && \
-    some-build-command
-```
-
-Even with BuildKit secrets:
-
-* do not print the secret
-* do not write it into files copied into final image
-* do not include it in generated config
-* do not put it into `ENV`
-* do not copy secret-containing cache directories
-
-#### Common Bad Patterns
-
-#### Bad: Secrets in Dockerfile
-
-```dockerfile
-ENV SECRET_KEY=supersecret
-```
-
-Problem: baked into image metadata.
-
-#### Bad: Secrets as Build Args
-
-```dockerfile
-ARG SECRET_KEY
-RUN echo "$SECRET_KEY"
-```
-
-Problem: may leak through history, logs, cache, or generated files.
-
-##### Bad: Copying `.env` into Image
-
-```dockerfile
-COPY .env /app/.env
-```
-
-Problem: secret file becomes part of image.
-
-##### Bad: Printing Environment
-
-```dockerfile
-RUN printenv
-```
-
-or:
-
-```python
-print(os.environ)
-```
-
-Problem: secrets may appear in logs.
-
-##### Bad: Installing Private Packages with Token in URL
-
-```dockerfile
-RUN pip install \
-  --extra-index-url "https://user:token@example.com/simple" \
-  private-package
-```
-
-Problem: token may appear in logs or build metadata.
-
-#### Safer Patterns
-
-##### Good: Runtime Environment Variables for Configuration
-
-```bash
-docker run \
-  -e APP_ENV=production \
-  -e DATABASE_URL="$DATABASE_URL" \
-  myapp
-```
-##### Good: Build Args for Non-Secrets
-
-```bash
-docker build \
-  --build-arg APP_VERSION=1.2.3 \
-  -t myapp:1.2.3 .
-```
-
-Dockerfile:
-
-```dockerfile
-ARG APP_VERSION
-ENV APP_VERSION=$APP_VERSION
-```
-
-##### Good: BuildKit Secrets for Build-Time Credentials
-
-```bash
-DOCKER_BUILDKIT=1 docker build \
-  --secret id=pip_token,env=PIP_TOKEN \
-  -t myapp .
-```
-
-Dockerfile:
-
-```dockerfile
-RUN --mount=type=secret,id=pip_token \
-    PIP_TOKEN="$(cat /run/secrets/pip_token)" && \
-    pip install private-package
-```
-
-##### Good: `.dockerignore`
-
-```text
-.env
-.env.*
-!.env.example
-.git
-.venv
-.aws
-.ssh
-```
-
-##### Good: Runtime Secret Files
-
-```bash
-docker run \
-  --mount type=bind,src="$PWD/secrets",dst=/run/secrets,readonly \
-  myapp
-```
-
-Python:
-
-```python
-from pathlib import Path
-
-secret_key = Path("/run/secrets/secret_key").read_text().strip()
-```
-
-#### Practical Decision Table
-
-| Need                                        | Best mechanism                                 |
-| ------------------------------------------- | ---------------------------------------------- |
-| App mode like `production` or `development` | Runtime env var                                |
-| Log level                                   | Runtime env var                                |
-| Public app version                          | Build arg copied to `ENV`                      |
-| Git commit SHA                              | Build arg copied to `ENV`                      |
-| Database password                           | Runtime secret, env var, or mounted secret     |
-| API token needed while app runs             | Runtime secret                                 |
-| Token needed only during build              | BuildKit secret                                |
-| Private package install during build        | BuildKit secret                                |
-| Local development config                    | `.env` file, not committed                     |
-| Compose variable substitution               | Compose `.env`                                 |
-| Container environment from file             | Compose `env_file:` or `docker run --env-file` |
-| Prevent accidental build context leaks      | `.dockerignore`                                |
-
-### Challenges
-
-1. Create a shell variable and then try to read it from a Python child process. Export the variable and try again. Explain the difference between a shell variable and an environment variable.
-2. Export an environment variable in one terminal, then open another terminal and try to read it there. Explain why environment variables do not automatically persist between separate terminals.
-3. Write a script that changes an environment variable. Run it normally, then run it with `source`. Explain why only the sourced version changes the current shell.
-4. Use Python or another child process to modify an inherited environment variable. After the child exits, check the value in the parent shell. Explain why the parent was not affected.
-5. Compare `( VAR=value; echo "$VAR" )` with `{ VAR=value; echo "$VAR"; }`. Explain the difference between a subshell and a current-shell block.
-6. Use `printenv`, `env`, `set`, `declare -p`, and `export -p` to inspect variables. Compare which commands show only environment variables and which show shell variables too.
-7. Modify `PATH` to include a custom directory containing a small executable script. Run the script from another directory and explain how command lookup uses `PATH`.
-8. Create and activate a Python virtual environment. Check `which python`, `which pip`, `echo "$PATH"`, and `echo "$VIRTUAL_ENV"` before and after activation. Explain what activation actually changes.
-9. Try running a virtual environment’s `activate` script normally instead of sourcing it. Explain why the current shell is not affected.
-10. Run a command with a temporary environment variable, such as `DEBUG=1 python3 app.py`, then check whether `DEBUG` still exists afterward. Explain command-scoped environment variables.
-11. Use `env -i` to start a command with an almost empty environment. Add back only selected variables like `PATH` and `HOME`. Explain why many programs depend on environment variables.
-12. Write a small Dockerfile using both `ARG` and `ENV`. Build the image with `--build-arg`, run a container, and explain which values are available at build time versus runtime.
-13. Run a container with `docker run -e APP_ENV=production ...` and read the value inside the application. Explain how runtime environment variables are injected into the container process.
-14. Override a Dockerfile `ENV` value using `docker run -e`. Explain the precedence between image defaults and runtime environment variables.
-15. Create a `.env` file and use it with `docker run --env-file` or Docker Compose `env_file`. Explain the difference between using `.env` for Compose substitution and passing variables into the container.
-16. Demonstrate why secrets should not be baked into a Docker image using `ENV` or `ARG`. Explain safer alternatives such as runtime secrets, mounted secret files, or BuildKit secrets.
-17. Add `.env`, `.venv`, `.git`, `.ssh`, and `.aws` to `.dockerignore`. Explain how `.dockerignore` helps prevent accidental secret or dependency leakage during image builds.
-18. Use a Python script inside a container to start a child process. Show that the child inherits runtime environment variables from the parent process.
-19. Store a script counter in a file rather than relying only on an environment variable. Explain why environment variables are not a good mechanism for persistent state.
-20. Set a variable as read-only with `readonly`, then try to change and unset it. Explain when read-only variables are useful in scripts.
+</details>

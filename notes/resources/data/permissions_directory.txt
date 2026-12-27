@@ -1,0 +1,48 @@
+0,list the names,no
+0,see size and date,no
+0,go in with cd,no
+0,read a file in it,no
+0,create a file,no
+0,delete a file,no
+1,list the names,no
+1,see size and date,no
+1,go in with cd,yes
+1,read a file in it,yes
+1,create a file,no
+1,delete a file,no
+2,list the names,no
+2,see size and date,no
+2,go in with cd,no
+2,read a file in it,no
+2,create a file,no
+2,delete a file,no
+3,list the names,no
+3,see size and date,no
+3,go in with cd,yes
+3,read a file in it,yes
+3,create a file,yes
+3,delete a file,yes
+4,list the names,yes
+4,see size and date,no
+4,go in with cd,no
+4,read a file in it,no
+4,create a file,no
+4,delete a file,no
+5,list the names,yes
+5,see size and date,yes
+5,go in with cd,yes
+5,read a file in it,yes
+5,create a file,no
+5,delete a file,no
+6,list the names,yes
+6,see size and date,no
+6,go in with cd,no
+6,read a file in it,no
+6,create a file,no
+6,delete a file,no
+7,list the names,yes
+7,see size and date,yes
+7,go in with cd,yes
+7,read a file in it,yes
+7,create a file,yes
+7,delete a file,yes

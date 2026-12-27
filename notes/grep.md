@@ -1,915 +1,379 @@
-## Grep
+## Grep and Regular Expressions
 
-The `grep` command is one of the most powerful and versatile tools in the Unix and Unix-like operating systems, including Linux and macOS. Its name stands for **global regular expression print**, and it is primarily used for searching plain-text data sets for lines that match a regular expression or a fixed string. `grep` is an essential utility for system administrators, developers, and anyone who works with text processing on the command line.
+A customer calls the bakery. She ordered this morning, order 1079, and never got a confirmation. Somewhere in the 1264 lines of today's log is the reason. Nobody reads 1264 lines:
 
-`grep` was originally developed in the early 1970s by Ken Thompson, one of the creators of Unix. It was inspired by the `ed` editor's search command, which used regular expressions to search for patterns in text files. The name "grep" comes from the `ed` command `g/re/p`, which stands for "global search for regular expression and print matching lines."
-
-`grep` is invaluable for a variety of tasks, including:
-
-- Filtering log files to find relevant entries.
-- Searching configuration files for specific settings.
-- Extracting specific information from large datasets.
-- Integrating with scripts to automate system administration tasks.
-- Identifying patterns or errors in code and output.
-
-### Syntax
-
-At its core, `grep` searches input files for lines that match a given pattern and outputs the matching lines. The basic syntax is:
-
-```bash
-grep [OPTIONS] PATTERN [FILE...]
-```
-
-- **OPTIONS** are optional flags that adjust the behavior of `grep`, allowing customization such as case insensitivity or recursive searching.
-- The **PATTERN** is the string or regular expression that `grep` searches for within the input, defining what text to match.
-- The **FILE** refers to one or more files where `grep` will perform the search; if no file is specified, `grep` reads from standard input, allowing for flexible input sources.
-
-### How It Works Internally
-
-```
-User
- |
- | Provides 'grep' with a pattern and file(s)
- v
-+-------------------------------+
-| grep Command                  |
-|  - Reads input file(s)        |
-|  - Scans each line            |
-|  - Compares lines to pattern  |
-|  - Collects matching lines    |
-+-------------------------------+
- |
- | Outputs matching lines
- v
-Terminal/Shell
-```
-
-`grep` reads the specified file(s) line by line, applies the search pattern to each line, and outputs lines that match the pattern.
-
-### Example: Searching for a Word in a File
-
-To search for the word "key" in a file named `file_name.txt`, use:
-
-```bash
-grep -n 'key' file_name.txt
-```
-
-**Example Output:**
-
-```
-10: This is a sample line with the word key.
-35: Another line that contains the key term.
-57: Yet another example where key appears.
-```
-
-In the output above, each line contains two main elements: the line number and the content where the term "key" is found.
-
-The line numbers come from `-n`; plain `grep 'key' file_name.txt` prints only the matching lines. This pattern also matches substrings such as `keyboard`. Use `grep -nw 'key' file_name.txt` when you want grep's whole-word matching rule.
-
-### Common Options
-
-`grep` offers a plethora of options to refine and control the search behavior. Understanding these options can greatly enhance the effectiveness of your searches.
-
-Frequently Used Flags:
-
-| Flag      | Description                                                                                                                                 |
-|-----------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| `-c`      | **Count**: Prints only a count of matching lines per input file.                                                                            |
-| `-i`      | **Ignore Case**: Makes the search case-insensitive.                                                                                         |
-| `-r`      | **Recursive**: Recursively searches through directories and subdirectories.                                                                  |
-| `-v`      | **Invert Match**: Inverts the search, displaying lines that do *not* match the pattern.                                                     |
-| `-n`      | **Line Number**: Displays the line numbers of matching lines.                                                                               |
-| `-e`      | **Pattern**: Allows the specification of multiple patterns to search for.                                                                   |
-| `-E`      | **Extended Regex**: Enables extended regular expressions, allowing the use of advanced regex operators without escaping them.               |
-| `-l`      | **Files with Matches**: Lists the names of files that contain at least one matching line.                                                   |
-| `--color` | **Highlight**: Highlights the matching strings within the output for better visibility.                                                     |
-| `-w`      | **Word Match**: Matches whole words only, not substrings.                                                                                   |
-| `-x`      | **Line Match**: Matches only those lines that exactly match the entire pattern.                                                             |
-| `-A NUM`  | **After Context**: Prints NUM lines of trailing context after matching lines.                                                               |
-| `-B NUM`  | **Before Context**: Prints NUM lines of leading context before matching lines.                                                              |
-| `-C NUM`  | **Context**: Prints NUM lines of output context, both before and after matching lines.                                                      |
-| `--exclude` | **Exclude Files**: Skips files whose base name matches the given GLOB pattern.                                                           |
-| `--include` | **Include Files**: Searches only files whose base name matches the given GLOB pattern.                                                    |
-
-#### Using the `-e` Flag for Multiple Patterns
-
-The `-e` option allows you to specify multiple patterns in a single `grep` command.
-
-```bash
-grep -e 'abc' -e 'def' file_name.txt
-```
-
-Suppose `file_name.txt` contains:
-
-```
-This is a line containing abc.
-This is another line with def.
-This line does not contain either pattern.
-This line contains both abc and def.
-```
-
-**Example Output:**
-
-```
-This is a line containing abc.
-This is another line with def.
-This line contains both abc and def.
-```
-
-- The command searches for lines containing either 'abc' or 'def'.
-- Lines that contain either pattern are displayed.
-- The last line contains both patterns and is also displayed.
-
-#### Using Extended Regular Expressions with `-E`
-
-The `-E` flag enables extended regular expressions, which provide more powerful pattern matching capabilities.
-
-To find lines containing either 'abc' or 'def':
-
-```bash
-grep -E 'abc|def' file_name.txt
-```
-
-**Sample Input (`file_name.txt`):**
-
-```
-This is a line containing abc.
-This is another line with def.
-This line contains both abc and def.
-Nothing relevant here.
-```
-
-**Example Output:**
-
-```
-This is a line containing abc.
-This is another line with def.
-This line contains both abc and def.
-```
-
-- The `|` operator functions as a logical OR between 'abc' and 'def', matching lines with either term.
-- You can group patterns using parentheses, e.g., `grep -E '(abc|def)' file_name.txt`.
-
-#### Recursive Search with `-r`
-
-The `-r` option allows you to search through all files in a directory and its subdirectories.
-
-Find where does the following ip address `192.45.92.0` appear:
-
-```bash
-grep -r '192.45.92.0' /var/log/
-```
-
-**Sample Directory Structure:**
-
-```
-/var/log/syslog
-/var/log/auth.log
-```
-
-**Sample Content (`/var/log/syslog`):**
-
-```
-Connecting to server at 192.45.92.0
-Service started successfully.
-```
-
-**Example Output:**
-
-```
-/var/log/syslog:Connecting to server at 192.45.92.0
-/var/log/auth.log:Failed login attempt from 192.45.92.0
-```
-
-- Starts searching from the `/var/log/` directory, traversing through all subdirectories.
-- Outputs matching lines along with the file paths where they’re found.
-
-#### Using the `-l` Flag to List Filenames
-
-The `-l` option lists only the names of files containing matches, not the matching lines themselves.
-
-Find all files containing the word 'nginx' in the `/var/log/` directory:
-
-```bash
-grep -rl 'nginx' /var/log/
-```
-
-**Example Output:**
-
-```
-/var/log/nginx/error.log
-/var/log/nginx/access.log
-```
-
-- Only the filenames are displayed, not the matched lines.
-- Useful when you need to identify which files contain a certain term.
-
-#### Excluding Patterns with the `-v` Flag
-
-The `-v` option inverts the match, displaying lines that do **not** match the specified pattern.
-
-Exclude comment and empty lines from the SSH configuration file:
-
-```bash
-grep -v '^#' /etc/ssh/sshd_config | grep -v '^$'
-```
-
-**Sample Input (`/etc/ssh/sshd_config`):**
-
-```
-# This is a comment
-Port 22
-
-# Another comment
-PermitRootLogin no
-```
-
-**Example Output:**
-
-```
-Port 22
-PermitRootLogin no
-```
-
-- `^#` matches lines starting with `#` (comments).
-- `^$` matches empty lines.
-- The command filters out both comments and empty lines to display active configuration settings only.
-
-#### Combining Exclusions with Extended Regex
-
-You can achieve the same result as above more efficiently using extended regular expressions:
-
-```bash
-grep -Ev '^(#|$)' /etc/ssh/sshd_config
-```
-
-- `-E` enables extended regex, and `-v` inverts the match.
-- `^(#|$)` matches lines that either start with `#` or are empty, excluding them from the output.
-
-#### Case-Insensitive Recursive Search with Error Suppression
-
-To perform a case-insensitive search and suppress error messages:
-
-```bash
-grep -ri '10.0.0.1' /var/log/ 2>/dev/null
-```
-
-- `-r` searches recursively, while `-i` makes it case-insensitive.
-- `2>/dev/null` discards error messages (like permission errors), making the output cleaner.
-
-#### Searching for Patterns in System Files
-
-To find group names in `/etc/group` containing 'rw.': 
-
-```bash
-grep 'rw.' /etc/group
-```
-
-**Sample Input (`/etc/group`):**
-
-```
-rwuser:x:1001:
-rwgroup:x:1002:
-reader:x:1003:
-```
-
-**Example Output:**
-
-```
-rwuser:x:1001:
-rwgroup:x:1002:
-```
-
-- Searches for 'rw' followed by any character.
-- Useful for identifying group names with specific permissions.
-
-#### Highlighting Matches with `--color`
-
-To highlight matching patterns in the output:
-
-```bash
-grep --color ':[0-9]*:' /etc/group
-```
-
-**Sample Input (`/etc/group`):**
-
-```
-user:x:1001:1002:user
-admin:x:1000:
-```
-
-**Example Output:**
-
-```
-user:x:1001:1002:user
-admin:x:1000:
-```
-
-In this example, `:[0-9]*:` matches a colon, followed by zero or more digits, followed by another colon. The `--color` flag highlights the matching part in color.
-
-## Understanding Regular Expressions (RegEx)
-
-Regular expressions are patterns used to match character combinations in strings. In `grep`, regular expressions allow for complex pattern matching, providing flexibility and precision.
-
-### Basic RegEx Symbols
-
-| Symbol | Description                                                                                      |
-|--------|--------------------------------------------------------------------------------------------------|
-| `.`    | Matches any single character except a newline.                                                   |
-| `^`    | Matches the start of a line.                                                                     |
-| `$`    | Matches the end of a line.                                                                       |
-| `*`    | Matches zero or more occurrences of the preceding element.                                       |
-| `+`    | Matches one or more occurrences of the preceding element (when using `-E` for extended regex).   |
-| `?`    | Matches zero or one occurrence of the preceding element.                                         |
-| `[]`   | Denotes a character class. Matches any one character within the brackets.                        |
-| `[^]`  | Negated character class. Matches any character *not* in the brackets.                            |
-| `()`   | Groups multiple tokens together and remembers the matched text (capturing group).                |
-| `|`    | Logical OR operator. Matches patterns on either side of the `|`.                                 |
-| `\`    | Escapes the following character, removing its special meaning.                                   |
-
-### Practical Examples of RegEx Symbols
-
-#### Using `^` to Match Start of Line
-
-Find all lines that begin with `#` (commonly used for comments):
-
-```bash
-grep '^#' /opt/test.txt
-```
-
-**Sample Input (`/opt/test.txt`):**
-
-```
-# This is a comment
-echo "Hello, World!"
-# Another comment line
-echo "Goodbye!"
-```
-
-**Example Output:**
-
-```
-# This is a comment
-# Another comment line
-```
-
-In this example, the `^#` expression matches any line where `#` is the first character. This is useful for extracting comments or lines with specific starting characters.
-
-#### Using `$` to Match End of Line
-
-Search for lines that end with `;` (commonly used in code):
-
-```bash
-grep ';$' script.sh
-```
-
-**Sample Input (`script.sh`):**
-
-```
-echo "Hello, World!";
-echo "This line has no semicolon"
-echo "Goodbye!";
+```console
+$ grep 'order 1079' shop.log
+2026-12-27 07:42:39 INFO  order 1079 received, 6 items, 17.50 EUR
+2026-12-27 07:42:44 WARN  payment for order 1079: no answer from 10.0.0.12, trying again
+2026-12-27 07:43:14 ERROR payment for order 1079 failed: timeout after 30 s, server 10.0.0.12
+2026-12-27 07:43:14 INFO  order 1079 put on hold, no confirmation sent
 ```
 
-**Example Output:**
-
-```
-echo "Hello, World!";
-echo "Goodbye!";
-```
-
-Here, `;$` matches lines that end with a semicolon, which helps identify complete statements in code files.
-
-#### Using `.` to Match Any Character
-
-Find lines containing "a" followed by any character and then "c":
-
-```bash
-grep 'a.c' /opt/test.txt
-```
-
-**Sample Input (`/opt/test.txt`):**
-
-```
-abc
-a-c
-a3c
-ac
-```
+That is what `grep` does. It reads text line by line and prints the lines that contain what you describe. The description is called a *pattern*, and it can be a plain piece of text, as here, or a *regular expression*, a small language for saying things like "a time between 8:15 and 8:20". This note first shows how to search, then the language, and then where both have their limits. All examples use this log.
 
-**Example Output:**
+The strange name comes from the editor `ed`, where `g/re/p` means "globally find the regular expression and print". Ken Thompson turned the command into a program of its own in the early 1970s, and the original still works:
 
+```console
+$ printf 'g/1079 failed/p\n' | ed -s shop.log
+2026-12-27 07:43:14 ERROR payment for order 1079 failed: timeout after 30 s, server 10.0.0.12
 ```
-abc
-a-c
-a3c
-```
-
-The `.` matches any single character except a newline, so it finds sequences like "abc", "a-c", or "a3c" but skips "ac."
-
-#### Using `\` to Escape Special Characters
 
-To search for a literal period `.`:
+### Too much and too little
 
-```bash
-grep '\.' /opt/test.txt
-```
+How many errors were there today?
 
-**Sample Input (`/opt/test.txt`):**
-
-```
-example.com
-another_example
-this.line
+```console
+$ grep -c ERROR shop.log
+17
+$ grep -c error shop.log
+68
+$ grep -ci error shop.log
+85
 ```
 
-**Example Output:**
+Three answers to one question. `-c` prints the number of matching lines. Capital and small letters are different, unless you add `-i` (ignore case). To see why the numbers differ so much, let `grep` print only the part that matched (`-o`) and count the variants:
 
+```console
+$ grep -io 'error[a-z]*' shop.log | sort | uniq -c
+     17 ERROR
+     25 Error
+     25 error
+     43 errors
 ```
-example.com
-this.line
-```
-
-Here, `\.` treats the dot as a regular character, matching lines containing a period.
-
-#### Using `()` for Grouping
 
-Search for lines containing repeated sequences:
+Only 17 lines are real failures. The others are harmless lines that mention errors, such as `0 errors`, and warnings of an oven. Note that `-c` counts lines, not matches. The sensor warnings contain the word twice, but count once. For the number of matches, use `grep -o ... | wc -l`.
 
-```bash
-grep -E '(abc){2}' /opt/test.txt
-```
+A pattern matches anywhere, also inside a longer word. `-w` accepts only whole words and `-x` only whole lines. This matters most with numbers. One of the three payment servers is 10.0.0.1:
 
-**Sample Input (`/opt/test.txt`):**
-
-```
-abcabc
-abc
-xyzabcabcxyz
+```console
+$ grep -c '10.0.0.1' shop.log
+530
+$ grep -cw '10.0.0.1' shop.log
+168
 ```
 
-**Example Output:**
+The first count includes 10.0.0.12 and 10.0.0.17. The dots are a second trap. In a pattern, a dot means "any character". Somebody asks for the orders of 13.50 EUR:
 
+```console
+$ grep '13.50' shop.log | tail -3
+2026-12-27 13:50:08 DEBUG cache: 643 entries, 1 errors
+2026-12-27 13:58:59 INFO  order 1384 received, 6 items, 13.50 EUR
+2026-12-27 15:22:49 INFO  order 1457 received, 1 items, 13.50 EUR
+$ grep -F '13.50' shop.log | tail -3
+2026-12-27 13:44:10 INFO  order 1373 received, 4 items, 13.50 EUR
+2026-12-27 13:58:59 INFO  order 1384 received, 6 items, 13.50 EUR
+2026-12-27 15:22:49 INFO  order 1457 received, 1 items, 13.50 EUR
 ```
-abcabc
-xyzabcabcxyz
-```
 
-The `(abc){2}` pattern matches two consecutive occurrences of "abc." This requires the `-E` flag for extended regex.
+The first search has also found what the shop did at 13:50 o'clock. `-F` switches the language off and searches for the text exactly as it is. Use it whenever you look for a fixed text with special characters, such as an address, a price or a piece of code.
 
-#### Using `?` for Optional Elements
+Sometimes it is easier to say what you do *not* want. `-v` prints the lines that do not match:
 
-Find lines containing "color" or "colour":
-
-```bash
-grep -Ew 'colou?r' /opt/test.txt
+```console
+$ grep -v INFO shop.log | grep -vc DEBUG
+52
+$ grep -e ERROR -e WARN shop.log | grep -c 'order'
+27
 ```
 
-**Sample Input (`/opt/test.txt`):**
+`-e` introduces a pattern and can be repeated. A line is printed if any of them matches. For "both of them", in any order, send one `grep` into another. A long list of patterns can be kept in a file, one on each line, and given with `-f`.
 
-```
-color
-colour
-colored
-colourful
-```
+### What happened around it?
 
-**Example Output:**
+The line with the error is often not the interesting one. `-B` (before), `-A` (after) and `-C` (context, both) print neighbouring lines too, and `-n` adds line numbers:
 
+```console
+$ grep -n -B 2 -A 1 '1079 failed' shop.log
+198-2026-12-27 07:42:39 INFO  order 1079 received, 6 items, 17.50 EUR
+199-2026-12-27 07:42:44 WARN  payment for order 1079: no answer from 10.0.0.12, trying again
+200:2026-12-27 07:43:14 ERROR payment for order 1079 failed: timeout after 30 s, server 10.0.0.12
+201-2026-12-27 07:43:14 INFO  order 1079 put on hold, no confirmation sent
 ```
-color
-colour
-```
-
-The `u?` makes the character `u` optional, so it matches both "color" and "colour." In basic regex (no `-E`) a plain `?` is literal, and without `-w` the pattern would also match "colored" and "colourful".
 
-#### Using Character Classes `[]`
+A colon after the number marks the line that matched, a minus sign the lines around it. Now the story is complete. The payment server 10.0.0.12 did not answer, and the order was put on hold without telling the customer. If there are several matches, groups that do not touch are separated by a line `--`.
 
-Search for lines containing "grey" or "gray":
+With `-m 1`, `grep` stops after the first match, and with `--color=auto` it highlights what matched. Many distributions set an alias for the colour, so you may see it without asking.
 
-```bash
-grep 'gr[ae]y' colors.txt
-```
+### Regular expressions
 
-**Sample Input (`colors.txt`):**
+We want all timeouts between 7:40 and 7:49. The times are different, but they have a form in common, and a regular expression describes the form:
 
+```console
+$ grep -E '^2026-12-27 07:4[0-9].* ERROR .*timeout' shop.log
+2026-12-27 07:43:14 ERROR payment for order 1079 failed: timeout after 30 s, server 10.0.0.12
 ```
-grey
-gray
-grEy
-grAy
-```
-
-**Example Output:**
 
-```
-grey
-gray
-```
+Read it piece by piece. Most characters stand for themselves. `^` is the start of the line, `[0-9]` is one digit, and `.*` is any number of any characters, that is, "something".
 
-The `[ae]` matches either `a` or `e`, allowing the command to find both "grey" and "gray."
+![Each piece of the pattern and the part of the log line that it matches](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/grep_anatomy.svg)
 
-#### Negated Character Classes `[^]`
+There are only three kinds of things to learn: what a single character may be, how often it may come, and where it must be.
 
-Find lines that contain any character except digits:
+| | matches | |
+| --- | --- | --- |
+| `.` | any one character | what |
+| `[aeiou]`, `[0-9a-f]` | one character from the set or range | |
+| `[^0-9]` | one character that is *not* in the set | |
+| `\w`, `\s` | a letter, digit or underscore; white space | |
+| `[[:alpha:]]`, `[[:digit:]]`, `[[:upper:]]` | a letter, a digit, a capital | |
+| `*` | the thing before it, any number of times, also not at all | how often |
+| `+`, `?` | at least once; once or not at all | |
+| `{3}`, `{2,}`, `{,5}`, `{3,6}` | exactly 3, at least 2, at most 5, from 3 to 6 times | |
+| `^`, `$` | start and end of the line | where |
+| `\b`, `\<`, `\>` | edge of a word, its start, its end | |
+| `(...)` | makes one thing of several | grouping |
+| `a\|b` | either side | |
+| `\` | takes the special meaning from the next character | |
 
-```bash
-grep '[^0-9]' file.txt
-```
+The most frequent misunderstanding is the star. In file names, `*` means "anything". In a pattern it means "the thing before it, repeated". So `hello*` matches hell, hello and hellooo, and what the shell calls `*` is `.*` here.
 
-**Sample Input (`file.txt`):**
+The second is that a pattern has no opinion about the rest of the line. It says what must be there, not that nothing else may be there:
 
-```
-12345
+```console
+$ printf '%s\n' 12345 hello123 no_digits > words.txt
+$ grep '[^0-9]' words.txt
 hello123
-no_digits_here
+no_digits
+$ grep '^[^0-9]*$' words.txt
+no_digits
 ```
 
-**Example Output:**
-```
-hello123
-no_digits_here
-```
+The first pattern asks for one character that is not a digit, anywhere, and `hello123` has five of them. To say "no digit at all", describe the whole line from `^` to `$`. In the same way, `[a-z]{4}` finds four letters inside a longer word, and only `\b[a-z]{4}\b` finds words of four letters:
 
-The `[^0-9]` matches any character that is not a digit, filtering out purely numerical lines.
-
-### Advanced RegEx Quantifiers
-
-Quantifiers specify the number of times an element must occur for a match.
-
-Common Quantifiers:
-
-| Quantifier | Description                                                 |
-|------------|-------------------------------------------------------------|
-| `*`        | Matches zero or more occurrences of the preceding element.  |
-| `+`        | Matches one or more occurrences of the preceding element.   |
-| `?`        | Matches zero or one occurrence of the preceding element.    |
-| `{n}`      | Matches exactly `n` occurrences of the preceding element.   |
-| `{n,}`     | Matches `n` or more occurrences of the preceding element.   |
-| `{,m}`     | Matches zero to `m` occurrences of the preceding element.   |
-| `{n,m}`    | Matches between `n` and `m` occurrences of the preceding element. |
-
-#### Using `*` (Zero or More)
-
-Find lines with zero or more `o` characters following `hell`:
-
-```bash
-grep -E 'hello*' greetings.txt
+```console
+$ echo 'one tray of rolls, four loaves of dark bread' | grep -oE '\b[a-z]{4}\b'
+tray
+four
+dark
+$ echo 'one tray of rolls, four loaves of dark bread' | grep -oE '\b[a-z]{,3}\b'
+one
+of
+of
 ```
 
-**Sample Input (`greetings.txt`):**
+A pattern takes as much as it can get. This is called *greedy*, and it explains many surprises with `-o`:
 
-```
-hell
-hello
-hellooooo
-hi there
-```
-
-**Example Output:**
-
-```
-hell
-hello
-hellooooo
+```console
+$ echo '<b>rye</b> and <b>wheat</b>' | grep -o '<b>.*</b>'
+<b>rye</b> and <b>wheat</b>
+$ echo '<b>rye</b> and <b>wheat</b>' | grep -o '<b>[^<]*</b>'
+<b>rye</b>
+<b>wheat</b>
 ```
 
-The `o*` pattern matches zero or more occurrences of the letter `o` after `hell`, so it will match "hell", "hello", and any variant with additional `o`s.
+`.*` ran to the last `</b>` in the line. The cure is to say more exactly what may be in between, here anything but `<`.
 
-#### Using `+` (One or More)
+Parentheses group. `(abc){2}` is abcabc, and `colou?r|gr[ae]y` finds both spellings of two words. A group also remembers what it matched, and `\1` stands for the same text again. This finds words that were typed twice:
 
-Search for lines containing one or more digits:
-
-```bash
-grep -E '[0-9]+' data.txt
+```console
+$ echo 'the oven is is hot' | grep -oE '\b(\w+) \1\b'
+is is
 ```
 
-**Sample Input (`data.txt`):**
+### Two dialects
 
-```
-User ID: 123
-Order number: 4567
-Reference code: AB12
-No numbers here.
-```
+`grep` without options uses the older dialect, *basic* regular expressions. There, `+`, `?`, `|`, `()` and `{}` are ordinary characters, and the special meaning needs a backslash. In *extended* expressions, `grep -E`, it is the other way round:
 
-**Example Output:**
-
-```
-User ID: 123
-Order number: 4567
+```console
+$ grep -c 'ERROR|WARN' shop.log
+0
+$ grep -c 'ERROR\|WARN' shop.log
+52
+$ grep -cE 'ERROR|WARN' shop.log
+52
 ```
 
-The `[0-9]+` pattern matches sequences of one or more digits, finding "123" and "4567".
+The first one looks for a line with a real bar in it. No message tells you that this is not what you meant. Use `-E` as soon as the pattern has any of these characters. (The commands `egrep` and `fgrep` are old names for `grep -E` and `grep -F`. Some systems, such as AlmaLinux, print a warning when you use them.)
 
-#### Using `{n}` (Exactly n Occurrences)
+`grep -P` switches to the dialect of Perl, which most programming languages have adopted. It adds shortcuts such as `\d` for a digit, *lazy* repetition `.*?`, which takes as little as possible, and conditions on the surroundings. `\K` means "match everything up to here, but do not print it", which is handy with `-o`:
 
-Find lines with exactly four-letter words:
-
-```bash
-grep -E '\b\w{4}\b' words.txt
+```console
+$ grep -oP 'timeout after .*server \K[0-9.]+' shop.log | sort | uniq -c
+      1 10.0.0.1
+      4 10.0.0.12
+      5 10.0.0.17
 ```
 
-**Sample Input (`words.txt`):**
+### Quotes
 
-```
-This is a test.
-Several elephants appeared.
-Time flies.
-```
+Put patterns in single quotes. The shell reads the line first, and it has its own ideas about `*`, `$`, `|` and spaces:
 
-**Example Output:**
-
-```
-This is a test.
-Time flies.
-```
-
-The `\w{4}` pattern matches words of exactly four characters. `\b` denotes word boundaries, ensuring only whole four-letter words are matched.
-
-#### Using `{n,}` (At Least n Occurrences)
-
-Search for lines with words containing at least 8 characters:
-
-```bash
-grep -E '\b\w{8,}\b' large_words.txt
+```console
+$ touch errors-monday.txt
+$ grep -c err[a-z]* shop.log
+0
+$ grep -c 'err[a-z]*' shop.log
+68
+$ rm errors-monday.txt
+$ echo 'use -v for more' | grep -- -v
+use -v for more
 ```
 
-**Sample Input (`large_words.txt`):**
+There was a file whose name fits `err[a-z]*`, so the shell put that name in the place of the pattern, and `grep` searched for the text "errors-monday.txt". Yesterday, without that file, the same command worked. The last line shows another special case. A pattern that begins with a minus sign looks like an option, and `--` says that no more options follow (`-e` works too).
 
-```
-supercalifragilisticexpialidocious
-complexity
-simple
-```
+### Searching a whole tree
 
-**Example Output:**
+Which file sets the timeout of 30 seconds? `-r` goes through a directory with everything in it:
 
-```
-supercalifragilisticexpialidocious
-complexity
-```
-
-The `\w{8,}` pattern matches words with at least eight characters.
-
-#### Using `{,m}` (Up to m Occurrences)
-
-Print each word of up to 5 characters (`-o` prints only the matched parts):
-
-```bash
-grep -oE '\b\w{,5}\b' words.txt
+```console
+$ grep -rn 'timeout' shop --include='*.conf' --include='*.py' | sort
+shop/config/mail.conf:1:#timeout = 10
+shop/config/oven.conf:2:timeout = 5
+shop/config/payment.conf:6:timeout = 30
+shop/orders.py:1:def pay(order, timeout=30):
+$ grep -rl 'timeout' shop | sort
+shop/config/mail.conf
+shop/config/oven.conf
+shop/config/payment.conf
+shop/logs/2026-12-27.log
+shop/orders.py
+$ grep -rL 'server' shop/config | sort
+shop/config/mail.conf
+shop/config/oven.conf
 ```
 
-**Sample Input (`words.txt`):**
+`--include` and `--exclude` choose files by name, and `--exclude-dir=.git` leaves out a directory. The quotes are for the shell again. (`grep` takes the files in the order in which the directory lists them, hence the `sort`.) `-l` prints only the names of files with a match, and `-L` those without any. The file name in front of each line can be switched off with `-h`, and forced with `-H` if there is just one file.
 
-```
-tiny big vast enormous small huge
-```
+`-r` does not follow symbolic links that it meets on the way, `-R` does. In directories such as `/var/log` or `/proc`, add `2> /dev/null` to hide the files you may not read, or better, use `sudo`. For conditions other than the name, let `find` choose the files. This searches only logs smaller than 1 MB:
 
-**Example Output:**
-
-```
-tiny
-big
-vast
-small
-huge
+```console
+$ find shop -name '*.log' -size -1024k -exec grep -Hn '1079 failed' {} +
+shop/logs/2026-12-27.log:200:2026-12-27 07:43:14 ERROR payment for order 1079 failed: timeout after 30 s, server 10.0.0.12
 ```
 
-The `\w{,5}` pattern matches words with up to five characters, so only "enormous" is left out. Without `-o`, grep would print the whole matching line.
+Old logs are usually compressed. `zgrep` searches `.gz` files directly. And on many systems the logs are not text files at all but in the journal, where `journalctl --grep` takes a pattern (see [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md)).
 
-#### Using `{n,m}` (Between n and m Occurrences)
+One more pattern belongs to daily life: the active lines of a configuration file, without comments and empty lines.
 
-Extract lines with words containing between 3 and 6 characters:
-
-```bash
-grep -E '\b\w{3,6}\b' words.txt
+```console
+$ grep -Ev '^\s*(#|$)' /etc/ssh/sshd_config
+Include /etc/ssh/sshd_config.d/*.conf
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM yes
+X11Forwarding yes
+PrintMotd no
+AcceptEnv LANG LC_* COLORTERM NO_COLOR
+Subsystem       sftp    /usr/lib/openssh/sftp-server
+ClientAliveInterval 120
 ```
 
-**Sample Input (`words.txt`):**
+### Yes or no
 
-```
-sunlight
-blue sky
-green
-horizon
-earth
-```
+In a script you often want no text, only an answer. `grep` ends with status 0 if it found something, 1 if not, and 2 if there was an error. `-q` keeps it quiet and lets it stop at the first match:
 
-**Example Output:**
-
-```
-blue sky
-green
-earth
+```console
+$ if grep -q '^ada:' /etc/passwd; then echo "there is a user ada"; fi
+there is a user ada
+$ grep -q ERROR words.txt; echo "status $?"
+status 1
+$ grep -q ERROR nowhere.txt; echo "status $?"
+grep: nowhere.txt: No such file or directory
+status 2
 ```
 
-The `\w{3,6}` pattern matches words with lengths from three to six characters, identifying "blue", "sky", "green", and "earth".
+The `^` and the colon are important. Without them, the line would also be found for a user `adam`, or because "ada" is part of a home directory. And with `set -e`, a script ends when `grep` finds nothing, even if that is good news. Write `grep ... || true` if both answers are fine.
 
-### Contextual Searches with `grep`
+The famous riddle of `grep` finding itself has to do with the other side of the pipe:
 
-Sometimes, you may need more context around the matching lines. `grep` provides options to display lines before and after a match.
-
-Options for Contextual Searches:
-
-| Option | Description                                                         |
-|--------|---------------------------------------------------------------------|
-| `-A n` | Displays `n` lines **After** the matching line.                     |
-| `-B n` | Displays `n` lines **Before** the matching line.                    |
-| `-C n` | Displays `n` lines of context **(Before and After)** the match.     |
-
-#### Displaying Lines After a Match
-
-```bash
-grep -A 2 'ERROR' logfile.txt
+```console
+$ ps aux | grep 'sleep [3]00'
+$ sleep 300 &
+$ ps aux | grep 'sleep [3]00'
+ada          766  0.0  0.1   3012  1916 ?        S    09:00   0:00 sleep 300
+$ kill %1
 ```
 
-**Sample Input (`logfile.txt`):**
+With the simple pattern `sleep 300` there would always be a result, because the list of processes contains the `grep` command itself. The pattern `sleep [3]00` matches "sleep 300", but not its own text. `pgrep -a sleep` avoids the problem.
 
-```
-INFO: Process started
-INFO: Connection established
-ERROR: Unable to retrieve data
-WARNING: Retry attempt 1
-INFO: Data retrieval successful
-INFO: Process completed
-```
+### Speed
 
-**Example Output:**
+It is often said that `grep -F` is faster. We searched a log of 250 MB for words that are not in it:
 
-```
-ERROR: Unable to retrieve data
-WARNING: Retry attempt 1
-INFO: Data retrieval successful
-```
+![Time for a file of 250 MB: ordinary patterns need 0.2 to 0.4 seconds, a back reference 16 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/grep_speed.svg)
 
-- The `-A 2` option displays the matching line with 'ERROR' and the two lines that follow it.
-- This is useful for understanding the sequence of events that occur immediately after an error.
+For a fixed text there is no difference, because `grep` notices by itself that nothing in the pattern is special. In general, `grep` turns the pattern into a table that says, for each state and each next character, where to go. It looks at each character about once, however complicated the pattern is. The exception is a back reference like `\1`. No such table can remember an arbitrary text, so `grep` has to try possibilities, line by line.
 
-#### Displaying Lines Before a Match
+Trying is what `-P` and most programming languages do for *every* pattern, and here lies a real danger. `^(a+)+$` describes a line that consists only of the letter a, in a clumsy way. We give it a line that almost fits, some letters a and an exclamation mark at the end:
 
-```bash
-grep -B 3 'failed' auth.log
-```
+![Time against the number of letters: grep -E stays at a few milliseconds, Python doubles its time with every letter](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/grep_backtracking.svg)
 
-**Sample Input (`auth.log`):**
+There are many ways to split n letters into groups, and with each additional letter there are twice as many. Python tries them all before it says no. `grep -P` gives up at some point with "exceeded PCRE's backtracking limit", and then it does not search the rest of the file either. `grep -E` does not notice that anything was difficult. If a pattern comes from users, or is applied to text from users, prefer a program without backtracking, and avoid a repetition inside a repetition.
 
-```
-INFO: User login attempt
-INFO: Password entered
-WARNING: Account locked
-ERROR: Login failed
-INFO: User logout
+### Where grep stops being the right tool
+
+`grep` knows lines, nothing else. "The third column is pending" can be written as a pattern, but awk says it better, see [Sed and Awk](https://github.com/djeada/Linux-Notes/blob/main/notes/sed_and_awk.md). JSON, HTML and program code have a nested structure that no regular expression can follow, so use `jq` or a parser. Things that extend over several lines are out of reach, except with tricks. In files with zero bytes, such as programs, `grep` only says "binary file matches". It says the same about old text files in Latin-1, because their accented letters are not valid UTF-8. `-a` treats all files as text.
+
+For large source trees, `git grep` searches only files under version control, and `ripgrep` (`rg`) uses all processors and skips what `.gitignore` lists. The patterns are nearly the same.
+
+### Exercises
+
+**1.** Extract all IPv4 addresses from `shop.log` and count how often each appears. Would your pattern accept 999.1.1.1?
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ grep -oE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' shop.log | sort | uniq -c
+    168 10.0.0.1
+    187 10.0.0.12
+    175 10.0.0.17
 ```
 
-**Example Output:**
+It would. A regular expression sees digits, not numbers, and "at most 255" has to be spelled out as `(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])` for each part. In a log this is rarely worth it. To check user input, use a library that knows addresses.
 
-```
-INFO: User login attempt
-INFO: Password entered
-WARNING: Account locked
-ERROR: Login failed
-```
+</details>
 
-- The `-B 3` option displays the matching line containing 'failed' and the three lines that precede it.
-- This helps provide context on what led up to the failure.
+**2.** The file `data.csv` has lines like `1042,rye bread,pending`. Find the lines whose *third* column is `pending`, with `grep` alone.
 
-#### Displaying Lines Before and After a Match
+<details>
+<summary>Answer</summary>
 
-```bash
-grep -C 1 'timeout' server.log
-```
+Describe what comes before it: two times "anything but commas, and a comma".
 
-**Sample Input (`server.log`):**
-
-```
-INFO: Request received
-INFO: Processing request
-ERROR: Connection timeout
-INFO: Retrying connection
-INFO: Connection successful
+```console
+$ printf '%s\n' '1042,rye bread,pending' '1043,pending cake,paid' '1044,rolls,pending' > data.csv
+$ grep -E '^([^,]*,){2}pending(,|$)' data.csv
+1042,rye bread,pending
+1044,rolls,pending
 ```
 
-**Example Output:**
+`awk -F, '$3 == "pending"' data.csv` says the same in a form that you can still read next year. Both fail if a column contains a comma in quotes.
 
-```
-INFO: Processing request
-ERROR: Connection timeout
-INFO: Retrying connection
-```
+</details>
 
-- The `-C 1` option displays the matching line containing 'timeout' and one line before and after it.
-- This option provides a broader view of the situation surrounding the match, showing the context on both sides.
+**3.** Print the lines of `shop.log` in which an oven reports 240 degrees or more. The temperatures have three digits.
 
-### Excluding and Including Files in Searches
+<details>
+<summary>Answer</summary>
 
-When performing recursive searches, you might want to include or exclude certain files or file types.
-
-#### Excluding Files
-
-**Example:**
-
-Exclude all `.log` files from the search:
-
-```bash
-grep -r --exclude='*.log' 'pattern' /path/to/search/
+```console
+$ grep -cE 'oven [0-9]+: (2[4-9]|[3-9][0-9])[0-9] C' shop.log
+7
 ```
 
-`--exclude='*.log'` tells `grep` to skip files ending with `.log`.
+240 or more means: a 2 followed by 4 to 9, or a first digit from 3 to 9, and then any digit. Comparing numbers with patterns is possible but clumsy. `awk '$4 == "oven" && $6 >= 240'` really compares.
 
-#### Including Only Specific Files
+</details>
 
-Search only within `.txt` files:
+**4.** What does `grep '' file` print, and what does `grep -v '' file` print? What about `grep 'x*' file`?
 
-```bash
-grep -r --include='*.txt' 'pattern' /path/to/search/
+<details>
+<summary>Answer</summary>
+
+The empty pattern is contained in every line, so the first prints everything and the second nothing. `x*` means "any number of x, also none", so it matches every line too. A blank line in a file for `grep -f` is such an empty pattern, and suddenly everything matches.
+
+</details>
+
+**5.** Find the places in `shop/` that still contain a `TODO`, with file name and line number, but do not search the directory `logs`.
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ grep -rn --exclude-dir=logs TODO shop
+shop/orders.py:2:    # TODO: tell the customer when the payment fails
 ```
 
-`--include='*.txt'` restricts the search to files ending with `.txt`.
-
-### Combining Multiple Options
-
-You can combine multiple options to tailor the `grep` command for specific needs. This example demonstrates searching for the case-insensitive pattern 'error' in all `.log` files under `/var/log/`, excluding files larger than 1MB, and displaying line numbers with context:
-
-```bash
-find /var/log/ -type f -name '*.log' -size -1024k -exec grep -inC 2 'error' {} +
-```
-
-Breaking down the command:
-
-| **Command/Option**           | **Description**                                                                                      |
-|------------------------------|------------------------------------------------------------------------------------------------------|
-| `find`                       | Locates files that match specified criteria.                                                         |
-| `/var/log/`                  | Specifies the directory to search within.                                                           |
-| `-type f`                    | Limits the search to files only, excluding directories.                                              |
-| `-name '*.log'`              | Searches for files with the `.log` extension.                                                        |
-| `-size -1024k`               | Includes files smaller than 1 MiB. (`-size -1M` would match only empty files, because `find` rounds sizes up to whole units.) |
-| `-exec grep -inC 2 'error'`  | Executes `grep` on each found file with specified options.                                           |
-| `grep -i`                    | Performs a case-insensitive search for the term 'error'.                                             |
-| `grep -n`                    | Displays line numbers alongside matched lines.                                                       |
-| `grep -C 2`                  | Shows two lines of context before and after each match.                                              |
-| `{}`                          | Placeholder for each file found by `find`, passed to `grep`.                                         |
-| `+`                          | Appends all found files to a single `grep` command, optimizing performance.                          |
-
-Suppose you have the following `.log` files within `/var/log/`:
-
-**`/var/log/syslog.log`**:
-
-```
-INFO: System started.
-WARNING: Low memory detected.
-ERROR: Disk not found.
-INFO: Process halted.
-INFO: Restarting services.
-ERROR: Network failure.
-```
-
-**`/var/log/server.log`**:
-
-```
-INFO: Server initialized.
-ERROR: Connection timed out.
-WARNING: High CPU usage.
-INFO: Server shutdown.
-```
-
-Example Output:
-
-```
-/var/log/syslog.log-1-INFO: System started.
-/var/log/syslog.log-2-WARNING: Low memory detected.
-/var/log/syslog.log:3:ERROR: Disk not found.
-/var/log/syslog.log-4-INFO: Process halted.
-/var/log/syslog.log-5-INFO: Restarting services.
-/var/log/syslog.log:6:ERROR: Network failure.
---
-/var/log/server.log-1-INFO: Server initialized.
-/var/log/server.log:2:ERROR: Connection timed out.
-/var/log/server.log-3-WARNING: High CPU usage.
-/var/log/server.log-4-INFO: Server shutdown.
-```
-
-- For each matching line, two lines above and below the match are displayed to provide context. Matching lines use `:` after the file name and line number, context lines use `-`, and `--` separates groups that are not adjacent.
-- The `-n` option displays the line number for each match.
-- The `-i` option ensures that any occurrence of 'error' is matched, regardless of case (e.g., 'Error' or 'ERROR').
-
-### Tips and Best Practices
-
-- Always enclose patterns in single quotes to prevent the shell from interpreting any special characters.
-- Use `grep` on a small sample file to test complex patterns before running on large datasets.
-- Familiarize yourself with regular expressions to leverage the full power of `grep`.
-- Combine `grep` with other commands like `find`, `awk`, and `sed` for advanced text processing.
-- For very large files, consider using `grep -F`, which treats the pattern as a fixed string, improving performance. The old `fgrep` command is obsolescent, so use `grep -F` in new scripts.
-
-### Challenges
-
-1. List all visible files and directories within the current working directory, excluding any that contain the word "test" in their names. Explain the use of `grep` for pattern matching and how to use it in combination with other commands like `ls` to filter results.
-2. Search through the command history for all commands containing the word "clone" that were executed within the past week. Discuss how different shells (like Bash or Zsh) handle history files and how `grep` can be used to narrow down specific timeframes and patterns.
-3. Check if a user named "adam" exists on the system by searching the `/etc/passwd` file. If found, display their home directory and default shell information. Discuss how user information is stored in `/etc/passwd` and the role of `grep` in filtering out relevant lines.
-4. In a file named `file.txt`, count the number of lines that contain the word "apple." Explain the use of `grep -c` for counting occurrences and discuss how regular expressions can make searching more precise.
-5. Using `file.txt`, locate all lines containing a pattern of three consecutive uppercase letters (e.g., `[A-Z]{3}`). Then, convert these matched lines to uppercase using `tr` or another suitable tool. Explore how `grep` can be paired with text transformation commands for more complex tasks.
-6. Search through the system log files (e.g., `/var/log/syslog`) for lines containing the word "error" and save the results to a new file named `errors.log`. Discuss how `grep` can aid in monitoring and troubleshooting by filtering logs for relevant keywords.
-7. In a directory containing multiple text files, find and list all files that contain the exact phrase "network connection failed." Explain how `grep -l` helps locate files based on specific content without showing the matched lines themselves.
-8. Use `grep` to locate lines in a script file that contain comments (`#`), then count the number of commented lines. Discuss the usefulness of `grep` for analyzing code and configuration files, particularly for identifying specific patterns like comments or TODOs.
-9. Search a file named `data.csv` for rows where the third column contains the value "pending." Discuss how `grep` can be combined with `awk` or `cut` to target specific columns in structured files, making it easier to filter data by fields.
-10. Find all occurrences of IP addresses in a file named `access.log` using a regular expression pattern that matches IPv4 addresses. Save the matched IPs to a new file called `ip_addresses.txt`. Discuss how `grep` with regular expressions enables pattern-specific searches, useful for tasks like log analysis.
+</details>

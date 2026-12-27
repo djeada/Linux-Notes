@@ -1,0 +1,11 @@
+ssh server|profile+ bash.bashrc+ bash.bashrc profile .profile+ .bashrc+ .bashrc .profile .bash_logout+ .bash_logout
+su - ada, sudo -i|profile+ bash.bashrc+ bash.bashrc profile .profile+ .bashrc+ .bashrc .profile .bash_logout+ .bash_logout
+new tmux window|profile+ bash.bashrc+ bash.bashrc profile .profile+ .bashrc+ .bashrc .profile .bash_logout+ .bash_logout
+new terminal tab, bash|bash.bashrc+ bash.bashrc .bashrc+ .bashrc
+su ada, sudo -s|bash.bashrc+ bash.bashrc .bashrc+ .bashrc
+ssh server command|bash.bashrc+ .bashrc+
+su - ada -c command|profile+ profile .profile+ .bashrc+ .profile
+bash -l script.sh|profile+ profile .profile+ .bashrc+ .profile
+./script.sh|
+cron job|
+systemd service|

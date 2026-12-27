@@ -1,0 +1,48 @@
+film 65536 98303
+film 100352 131071
+film 139264 152575
+journal (0-8191):131072-139263
+Group descriptor size:    64
+Reserved GDT blocks:      127
+Group 0: (Blocks 0-32767) csum 0x6a00
+  Primary superblock at 0, Group descriptors at 1-1
+  Reserved GDT blocks at 2-128
+  Block bitmap at 129 (+129), csum 0x62b5e3f4
+  Inode bitmap at 137 (+137), csum 0x3bfa5fad
+  Inode table at 145-656 (+145)
+Group 1: (Blocks 32768-65535) csum 0xdbba [INODE_UNINIT]
+  Backup superblock at 32768, Group descriptors at 32769-32769
+  Reserved GDT blocks at 32770-32896
+  Block bitmap at 130 (bg #0 + 130), csum 0xedb14070
+  Inode bitmap at 138 (bg #0 + 138), csum 0x00000000
+  Inode table at 657-1168 (bg #0 + 657)
+Group 2: (Blocks 65536-98303) csum 0x939c [INODE_UNINIT]
+  Block bitmap at 131 (bg #0 + 131), csum 0x43b8bc6d
+  Inode bitmap at 139 (bg #0 + 139), csum 0x00000000
+  Inode table at 1169-1680 (bg #0 + 1169)
+Group 3: (Blocks 98304-131071) csum 0x5290 [INODE_UNINIT]
+  Backup superblock at 98304, Group descriptors at 98305-98305
+  Reserved GDT blocks at 98306-98432
+  Block bitmap at 132 (bg #0 + 132), csum 0x06e2458f
+  Inode bitmap at 140 (bg #0 + 140), csum 0x00000000
+  Inode table at 1681-2192 (bg #0 + 1681)
+Group 4: (Blocks 131072-163839) csum 0x8091 [INODE_UNINIT]
+  Block bitmap at 133 (bg #0 + 133), csum 0x667cd182
+  Inode bitmap at 141 (bg #0 + 141), csum 0x00000000
+  Inode table at 2193-2704 (bg #0 + 2193)
+Group 5: (Blocks 163840-196607) csum 0x4ef4 [INODE_UNINIT]
+  Backup superblock at 163840, Group descriptors at 163841-163841
+  Reserved GDT blocks at 163842-163968
+  Block bitmap at 134 (bg #0 + 134), csum 0xedb14070
+  Inode bitmap at 142 (bg #0 + 142), csum 0x00000000
+  Inode table at 2705-3216 (bg #0 + 2705)
+Group 6: (Blocks 196608-229375) csum 0xb72a [INODE_UNINIT, BLOCK_UNINIT]
+  Block bitmap at 135 (bg #0 + 135), csum 0x00000000
+  Inode bitmap at 143 (bg #0 + 143), csum 0x00000000
+  Inode table at 3217-3728 (bg #0 + 3217)
+Group 7: (Blocks 229376-262143) csum 0x7698 [INODE_UNINIT]
+  Backup superblock at 229376, Group descriptors at 229377-229377
+  Reserved GDT blocks at 229378-229504
+  Block bitmap at 136 (bg #0 + 136), csum 0xedb14070
+  Inode bitmap at 144 (bg #0 + 144), csum 0x00000000
+  Inode table at 3729-4240 (bg #0 + 3729)

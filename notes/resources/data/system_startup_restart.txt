@@ -1,0 +1,38 @@
+console 0.000 [    5.591626] reboot: Restarting system
+console 0.162 [H[J[1;1H[H[J[1;1H  Booting `Debian GNU/Linux'
+console 0.172 Loading Linux 6.12.122+deb13-cloud-amd64 ...
+console 0.299 Loading initial ramdisk ...
+console 0.614 [    0.000000] Linux version 6.12.122+deb13-cloud-amd64 (debian-kernel@lists.debian.org) (
+console 0.804 [    0.180831] Loading compiled-in X.509 certificates
+console 0.849 Loading, please wait...
+console 1.717 Begin: Loading essential drivers ... done.
+console 3.363 Starting [0;1;39mgrub-common.service[0m - Record successful boot for GRUB...
+console 3.425 ;1;39mgrub-common.service[0m - Record successful boot for GRUB.
+# without the services
+[    0.000000] Linux version 6.12.122+deb13-cloud-amd64 (deb
+[    0.226959] Run /init as init process
+UserspaceTimestampMonotonic=1241509
+FinishTimestampMonotonic=2791824
+local-fs.target 2615044 2615044
+sysinit.target 2708862 2708862
+basic.target 2715836 2715836
+ssh.service 2732294 2787054
+report.service 0 0
+backup-check.service 0 0
+multi-user.target 2790539 2790539
+Startup finished in 1.241s (kernel) + 1.550s (userspace) = 2.791s
+graphical.target reached after 1.549s in userspace.
+# with them
+[    0.000000] Linux version 6.12.122+deb13-cloud-amd64 (deb
+[    0.206252] Run /init as init process
+UserspaceTimestampMonotonic=1286466
+FinishTimestampMonotonic=10931136
+local-fs.target 2819408 2819408
+sysinit.target 2912189 2912189
+basic.target 2919226 2919226
+ssh.service 2938968 2969512
+report.service 2934054 6940502
+backup-check.service 2920114 10930523
+multi-user.target 10930828 10930828
+Startup finished in 1.286s (kernel) + 9.644s (userspace) = 10.931s
+graphical.target reached after 9.644s in userspace.

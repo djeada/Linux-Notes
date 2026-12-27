@@ -533,7 +533,7 @@ printf '%s\n' one two three four five | xargs -n 2 echo
 * [ ] Add `-f` to `rm`
 * [x] Add `-r` to `xargs`
 
-> **Explanation:** GNU `xargs` normally runs the command once even with empty input; `-r` (`--no-run-if-empty`) skips it. `-r` is not in POSIX, so `find ... -exec rm -- {} +` is the portable alternative.
+> **Explanation:** GNU `xargs` normally runs the command once even with empty input; `-r` (`--no-run-if-empty`) skips it. `-r` has been part of POSIX only since 2024, so for older systems `find ... -exec rm -- {} +` is the portable alternative.
 
 #### Q. Which command creates a gzip-compressed archive `project.tar.gz` from the directory `project/`?
 

@@ -1,0 +1,4 @@
+device 1073741824
+blocks 249195 free 17203 available 0 size 4096
+filler 949948416
+root 13107

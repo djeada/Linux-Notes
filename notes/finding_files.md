@@ -1,304 +1,327 @@
 ## Finding Files
 
-The `find`, `locate`, and `which` commands are commonly used for file search operations. The `find` command performs a comprehensive search using attributes such as name, size, and type. `locate` provides a faster, albeit periodically updated, search by filename. `which` locates the path of a program's executable within the system's `PATH`.
+Somewhere on this computer is the invoice for the heating. You saved it a year ago, the name had "invoice" in it, and that is all you remember. A little later you get a message that the disk is nearly full, and now you look for files again, this time without any idea of their names.
 
-### Find
+There are two ways to answer such questions. You can walk through all the directories and look at every file. That is `find`. Or you can look into a list of names that was made last night. That is `locate`. The first is slower, but it is never out of date and can ask about anything, for example size, age or owner. This note is mostly about `find`, because it is the one that you need to understand. At the end comes a third question that sounds similar, which program is started when you type a name.
 
-The `find` command is used to locate the specific files and directories based on various criteria like file name, size, modification time, etc. It is one of the powerful commands, capable of handling operations such as search, copy, remove, and modify attributes of files/directories.
+### The first search
 
-The general syntax of the `find` command is as follows:
-
-```bash
-find [path...] [expression]
+```console
+$ find . -name 'invoice*'
+./docs/2026/invoice 0417.pdf
+./docs/2026/invoice-1103.pdf
+./downloads/invoice-1103.pdf.part
+$ find . -iname 'invoice*'
+./docs/2025/Invoice-heating.pdf
+./docs/2026/invoice 0417.pdf
+./docs/2026/invoice-1103.pdf
+./downloads/invoice-1103.pdf.part
 ```
 
-- `[path...]` refers to where you want to look for. It can be a single directory or multiple directories.
-- `[expression]` refers to the search criteria like name, size, file type, etc.
+`find` starts in the directory that you name first, here `.`, the current one, and goes down into every directory below it. `-name` compares the name with a pattern, and `-iname` does the same without regard to capital letters. There is the heating.
 
-#### Commonly Used Options
+The pattern has to match the whole name, so `-name invoice` finds only something that is called exactly `invoice`. It is compared with the name alone, not with the path. For the path there is `-path '*2025*'`.
 
-The `find` command includes various options, or "flags," that modify its behavior. Below are some commonly used flags:
+The quotes are not decoration. Look what happens without them:
 
-| Option | Description |
+```console
+$ cd docs/2026
+$ find . -name invoice*.pdf
+find: paths must precede expression: `invoice-1103.pdf'
+find: possible unquoted pattern after predicate `-name'?
+$ cd
+```
+
+The shell replaces the pattern by the names that it finds in the current directory, before `find` starts (see [Files and Directories](https://github.com/djeada/Linux-Notes/blob/main/notes/files_and_dirs.md)). Here there were two, and `find` did not know what to do with the second. This was the lucky case. With exactly one match, `find` would have searched for that one name and not told you that anything is wrong.
+
+### A walk with questions
+
+After the starting directory you can write as many tests as you like. For every entry `find` goes through them from left to right and stops at the first "no". What passes all of them is printed. This is how it looks for the large libraries in `/usr`, with `find /usr -type f -name '*.so*' -size +1M`:
+
+![31 603 entries below /usr shrink to 24 403 files, 808 libraries and 34 large ones as they pass the tests](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/find_sieve.svg)
+
+The tests that you need most often:
+
+| Test | True for |
 | --- | --- |
-| `-name pattern` | Search for files based on their name. |
-| `-type [f\|d\|l]` | Search for files (`f`), directories (`d`), or symbolic links (`l`). |
-| `-user user_name` | Search for files owned by a specific user. |
-| `-size +N` | Search for files larger than N blocks (1 block = 512 bytes). |
-| `-exec command {} \;` | Execute a command on each file that matches the criteria. The `{}` is replaced by the current file name. |
-| `-delete` | Deletes the files that match the given criteria. |
-| `-ok command {} \;` | Similar to `-exec`, but asks for affirmation before executing the command. |
+| `-type f`, `-type d`, `-type l` | files, directories, symbolic links |
+| `-name '*.pdf'`, `-iname` | the name, the name without regard to case |
+| `-size +10M` | more than 10 MB (`k`, `M`, `G`, and `c` for bytes) |
+| `-mtime -7` | content changed in the last 7 days |
+| `-mmin -60` | content changed in the last 60 minutes |
+| `-newer other` | content changed later than that of the file `other` |
+| `-user ben`, `-nouser` | owned by ben, owner has no account any more |
+| `-perm /4000` | permissions, see [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md) |
+| `-empty` | an empty file or directory |
 
-#### Finding Files by Name
+So this finds what fills the disk:
 
-To find a specific file named `error.log` in the `/var/log/` directory:
-
-```bash
-find /var/log -name error.log
+```console
+$ find . -type f -size +10M
+./downloads/film.mkv
+./old/backup.tar
 ```
 
-Suppose there is a file named `error.log` in `/var/log/app/`:
+And this finds what you worked on in the last week. `!` in front of a test reverses it:
 
-```
-/var/log/app/error.log
-```
-
-#### Finding Files by User
-
-To find all files owned by the user `admin` in the `/home` directory:
-
-```bash
-find /home -user admin
+```console
+$ find . -type f -mtime -7 ! -path '*/node_modules/*'
+./downloads/film.mkv
+./projects/shop/build.log
+./projects/shop/app.js
+./projects/shop/style.css
 ```
 
-Suppose the `admin` user owns several files in `/home/admin/`:
+With numbers, `+` means more than, `-` means less than, and no sign means exactly. That looks simple, but `find` compares whole units, and it rounds:
 
-```
-/home/admin/file1.txt
-/home/admin/file2.log
-```
+![Files of 1 MB and less match -size -2M, and files changed in the last 48 hours match -mtime -2](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/find_rounding.svg)
 
-#### Excluding Files by User
+A size is rounded *up*. Every file that is not empty has at least 1 MB in this counting, and therefore `-size -1M` finds nothing but empty files:
 
-To find all files in the `/home` directory not owned by the user `guest`:
-
-```bash
-find /home ! -user guest
-```
-
-If `guest` owns files in `/home/guest/`, this command excludes those files.
-
-#### Finding Files Modified More Recently Than Another File
-
-To find files modified more recently than `file2`:
-
-```bash
-find . -type f -newer file2
+```console
+$ ls -lh projects/shop
+total 904K
+-rw-rw-r--  1 ada ada 3.1K Dec 27 16:40 app.js
+-rw-rw-r--  1 ada ada 891K Dec 28 08:10 build.log
+drwxrwxr-x 42 ada ada 4.0K Dec 28 09:00 node_modules
+-rw-rw-r--  1 ada ada  910 Dec 23 11:05 style.css
+$ find projects/shop -maxdepth 1 -type f -size -1M
+$ find projects/shop -maxdepth 1 -type f -size -1024k
+projects/shop/build.log
+projects/shop/app.js
+projects/shop/style.css
 ```
 
-This finds files updated after `file2`, such as:
+Use a smaller unit, as in the last line. Without a letter the unit is a block of 512 bytes, so `-size +2000` means more than about 1 MB. An age is rounded *down* to whole days. `-mtime +1` therefore means at least two days old, and `-mtime 0` means less than 24 hours.
 
-```
-file3
-file4
-```
+If you think in dates, `-newermt` is easier. It takes a date or a time. This is everything from November:
 
-`-newer file2` compares modification times. The related `-anewer file2` compares each candidate's **access time** with `file2`'s modification time; it does not mean "modified more recently." An explicit `.` makes the starting directory clear.
-
-#### Finding and Deleting Files Modified More Recently Than Another File
-
-To find files newer than `file2` and delete them:
-
-```bash
-find . -type f -newer file2 -exec rm -v -- {} \;
+```console
+$ find . -newermt 2026-11-01 ! -newermt 2026-12-01
+./docs/2026/invoice-1103.pdf
+./docs/2026/taxes.ods
+./downloads/invoice-1103.pdf.part
 ```
 
-This will delete files, such as `file3` and `file4`, and print each deleted file's name due to the `-v` (verbose) option.
+All these tests look at the last change of the content. There are the same ones for the last access (`-atime`, `-anewer`), but Linux does not record every access, so do not build on them. It cannot search by the time of creation on most systems. [Inodes and Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md) explains the different times.
 
-First run `find . -type f -newer file2 -print` to review the matches in a practice directory. Keep the same tests when adding the deletion action. `--` prevents `rm` from interpreting a filename as an option.
+### Or, and brackets
 
-#### Other Examples of `find` Usage
+Tests that stand side by side must all be true. For "or" write `-o`. But "and" binds more strongly than "or", as multiplication binds more strongly than addition, and this leads to a mistake that is hard to see:
 
-To find all files larger than 10MB and display them using the `ls` command:
-
-```bash
-find / -type f -size +10M -exec ls -lh {} \;
+```console
+$ find projects/shop -maxdepth 1 -name '*.css' -o -name '*.js' -size +2k
+projects/shop/app.js
+projects/shop/style.css
+$ find projects/shop -maxdepth 1 \( -name '*.css' -o -name '*.js' \) -size +2k
+projects/shop/app.js
 ```
 
-To find and remove all files with the `.bak` extension in the current directory and its subdirectories:
+We asked for style sheets and scripts of more than 2 kB. The first command also prints `style.css`, which has only 910 bytes, because the size belongs to `*.js` alone. Brackets around the "or" repair it. They need backslashes, because brackets mean something to the shell too. When a search with `-o` finds too much, look here first.
 
-```bash
-find . -name "*.bak" -type f -delete
+### Do something with the result
+
+Without another word, `find` prints the paths. Other actions can take the place of this. `-ls` prints a line with all details. `-printf` prints what you choose, and that makes a list of the largest files:
+
+```console
+$ find . -type f -printf '%s %TY-%Tm-%Td %p\n' | sort -rn | head -3
+131072000 2026-12-26 ./downloads/film.mkv
+47185920 2026-02-11 ./old/backup.tar
+912384 2026-12-28 ./projects/shop/build.log
 ```
 
-To find all files larger than 2000 blocks (approximately 1MB) and ask the user for permission to remove them:
+`%s` is the size in bytes, `%T` the time of the change, and `%p` the path. Add `/` as the starting point, and you know what to do about the full disk. ([Disk Usage](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_usage.md) has more on that.)
 
-```bash
-find "$HOME" -type f -size +2000 -exec ls -s -- {} \; -ok rm -f -- {} \;
+`-exec` runs any command. `{}` stands for the path that was found:
+
+```console
+$ find docs -name '*.pdf' -exec echo found: {} \;
+found: docs/2025/Invoice-heating.pdf
+found: docs/2026/invoice 0417.pdf
+found: docs/2026/invoice-1103.pdf
+$ find docs -name '*.pdf' -exec echo found: {} +
+found: docs/2025/Invoice-heating.pdf docs/2026/invoice 0417.pdf docs/2026/invoice-1103.pdf
 ```
 
-🔴 **Caution**: The `find` command can be very powerful, but it also poses a risk of unintentional file deletion or modification, especially when combined with `-exec` or `-delete`. Always double-check your commands and use `-ok` instead of `-exec` when performing critical operations.
+With `\;` at the end the command is started once for every file. (The backslash keeps the shell from taking the semicolon for itself.) With `+`, which must follow directly after `{}`, it is started once and receives many files together. Use `+` whenever the command can take several names. Starting a program takes about a millisecond, and this adds up. Here is the time for 3000 files, together with a comparison that we will need further down:
 
-### Locate
+![find needs 431 ms for a name on a small server and locate 3 ms; chmod for 3000 files takes 2.2 s one by one and 10 ms together](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/find_speed.svg)
 
-The `locate` command is a quicker alternative to `find` for searching filenames in the filesystem. It uses a database (`updatedb`) that stores references to all files in the filesystem. While faster, it may not always have the most up-to-date information as the database is updated periodically (usually through a nightly cron job).
+Names with spaces are safe in both forms, because no shell looks at them again. If you send the names through a pipe instead, they are not, and you need `-print0`. [Xargs](https://github.com/djeada/Linux-Notes/blob/main/notes/xargs.md) shows how.
 
-The general syntax of the `locate` command is as follows:
+### Deleting what was found
 
-```bash
-locate [option] pattern
+This is the most useful and the most dangerous action. Always run the search without it first and read the list:
+
+```console
+$ find downloads -name '*.part'
+downloads/invoice-1103.pdf.part
+$ find downloads -name '*.part' -delete
 ```
 
-- `[option]` refers to additional parameters that can be passed to `locate`.
-- `pattern` refers to the file or directory name you are searching for.
+`-delete` is an action, and actions are also carried out from left to right. In the wrong place it does not wait for the tests:
 
-#### Commonly Used Options
-
-Here are some commonly used options with the `locate` command:
-
-| Option |	Description |
-| --- | --- |
-| `-i` |	Ignore case distinctions in both the pattern and the file names. |
-| `-l, --limit, -n`	| Limit the number of match results. |
-| `-S, --statistics` | Display statistics about each read database (`mlocate` only; `plocate`, the default on current Ubuntu, does not have it). |
-| `-b, --basename` |	Match only the base name against the specified patterns. |
-| `-r, --regexp REGEXP`	| Search for a basic regexp REGEXP. |
-
-#### Examples
-
-To find a file called `example.txt`:
-
-```bash
-locate example.txt
+```console
+$ mkdir practice
+$ touch practice/{a.bak,b.txt,c.txt}
+$ find practice -delete -name '*.bak'
+$ ls practice
+ls: cannot access 'practice': No such file or directory
 ```
 
-Suppose `example.txt` exists in multiple locations:
+Everything is gone, even the directory, because `-delete` came before the question about the name. It belongs at the very end.
 
-```
-/home/user/Documents/example.txt
-/usr/share/docs/example.txt
-```
+If you want to decide for each file, use `-ok` in place of `-exec`. It shows the command and waits for a `y`:
 
-#### Case-Insensitive Search
-
-To find a file called `example.txt` and ignore case:
-
-```bash
-locate -i example.txt
+```console
+$ find old -name '*.tar' -ok rm -- {} \;
+< rm ... old/backup.tar > ?
 ```
 
-This command will return results like:
+(Nobody has answered here, so nothing was deleted.) The `--` tells `rm` that no options follow. It is not needed as long as every path starts with `./` or a directory name, but it does no harm.
 
-```
-/home/user/Documents/Example.txt
-/usr/share/docs/example.TXT
-```
+### Where not to look
 
-#### Limiting the Number of Results
+A search outside your home directory meets directories that you may not read:
 
-To limit the number of returned results to 5:
-
-```bash
-locate -l 5 example.txt
+```console
+$ find /etc/ssl -name '*.cnf'
+/etc/ssl/openssl.cnf
+find: ‘/etc/ssl/private’: Permission denied
 ```
 
-The output will show only the first 5 matches found:
+Such a line is not a result but an error, and errors go to a separate channel. In a search from `/` there can be hundreds of them. `2> /dev/null` throws them away, and `sudo find` avoids them. If you throw them away, remember that you did, because "not found" then only means "not found where I was allowed to look".
 
-```
-/home/user/Documents/example.txt
-/usr/share/docs/example.txt
-/var/log/example.txt
-/tmp/example.txt
-/etc/example.txt
-```
+You can also save time. `-maxdepth 2` goes down only two levels. `-xdev` stays on one filesystem, which keeps a search from `/` out of `/proc`, network disks and backup disks. And `-prune` skips a directory with everything in it:
 
-#### Matching Only the Base Name
-
-To match only the base name against the pattern:
-
-```bash
-locate -b '\example.txt'
+```console
+$ find . -name node_modules -prune -o -name '*.js' -print
+./projects/shop/app.js
 ```
 
-This command focuses on the base name, ignoring the directory path:
+Read it as a sentence: if the name is `node_modules`, do not go in, or else, if the name ends in `.js`, print it. The `-print` has to be written here. Without it `find` would print whatever the whole expression accepts, and that includes the skipped directory itself. `! -path '*/node_modules/*'`, which we used above, gives the same result, but it walks through all of it and throws it away.
 
-```
-/home/user/example.txt
-/usr/share/example.txt
-```
+### locate: ask the list
 
-#### Searching with Regular Expressions
+`locate` does not look at the disk at all. The program `updatedb` walks through the disk once a day and writes all paths to a database, and `locate` searches in this. It is often not installed. The package is called `plocate`, on older systems `mlocate`. It brings a systemd timer that starts `updatedb`, and you can start it yourself:
 
-To search for a regular expression pattern:
-
-```bash
-locate -r 'ex.*\.txt$'
-```
-
-This command will find files matching the regular expression `ex.*\.txt$`, such as:
-
-```
-/home/user/Documents/exam.txt
-/usr/share/docs/example.txt
+```console
+$ sudo updatedb
+$ locate -i invoice
+/home/ada/docs/2025/Invoice-heating.pdf
+/home/ada/docs/2026/invoice 0417.pdf
+/home/ada/docs/2026/invoice-1103.pdf
 ```
 
-#### Important Note
+It takes 3 ms where `find` took 58 ms or, when nothing was in memory yet, 431 ms. The larger the disk, the larger the difference.
 
-The `locate` command is faster than `find` but might not always show the most up-to-date information. If the file or directory was recently created or deleted, the database might not reflect the change. The database of filenames is typically stored at `/var/lib/plocate/plocate.db` on current distributions that use `plocate` (older `mlocate` systems use `/var/lib/mlocate/mlocate.db`). To update the database manually, use the `updatedb` command (requires root privileges).
+It searches in the whole path, so any part of any directory name counts. `-b` limits it to the last part. With a pattern, the pattern has to match completely, and this gives a trick for exact names. The backslash is a pattern character without any effect:
 
-### Which
-
-For shell command resolution, also use `command -v name` or, in Bash, `type -a name`. These show builtins, aliases, and functions as well as executables; external `which` implementations differ in how they handle shell definitions.
-
-The `which` command in Unix/Linux is used to locate the executable file associated with a given command. It searches for the executable in directories specified by the `PATH` environment variable.
-
-The general syntax of the `which` command is as follows:
-
-```bash
-which [option] program_name
+```console
+$ locate -b '\invoice-1103.pdf'
+/home/ada/docs/2026/invoice-1103.pdf
+$ locate -r '/docs/.*pdf$'
+/home/ada/docs/2025/Invoice-heating.pdf
+/home/ada/docs/2026/invoice 0417.pdf
+/home/ada/docs/2026/invoice-1103.pdf
+$ locate -c invoice
+2
 ```
 
-- `[option]` refers to additional parameters that can be passed to which.
-- `program_name` is the name of the executable you want to locate.
+`-r` takes a regular expression, `-c` only counts, and `-l 5` stops after five results.
 
-#### Commonly Used Options
+The price is that the list is old:
 
-The `which` command is used to locate the executable file associated with a given command by searching through the directories listed in the `PATH` environment variable.
-
-Here are some commonly used options with the `which` command:
-
-| Option | Description |
-| --- | --- |
-| `-a` |	Print all matching pathnames of each argument. |
-
-#### Examples
-
-To find the location of the `ls` command:
-
-```bash
-which ls
+```console
+$ mv docs/2026/taxes.ods docs/2026/taxes-final.ods
+$ locate taxes
+/home/ada/docs/2026/taxes.ods
+$ locate -e taxes
 ```
 
-Output might look like:
+The new name is not found and the old one still is. `-e` checks whether the files still exist, but it cannot know about new ones. Some places are never in the list, and this is a frequent reason for a search without a result:
 
-```
-/bin/ls
-```
-
-This indicates that the `ls` executable is located at `/bin/ls`.
-
-#### Finding All Instances of an Executable
-
-To find all the locations of the `python` command:
-
-```bash
-which -a python
+```console
+$ grep PRUNEPATHS /etc/updatedb.conf
+PRUNEPATHS="/tmp /var/spool /media /var/lib/os-prober /var/lib/ceph /home/.ecryptfs /var/lib/schroot"
 ```
 
-Output might include:
+Files in `/tmp` and on USB sticks, which appear below `/media`, are left out. Another line, `PRUNEFS`, excludes network disks. `locate` also does not show you files in directories that you may not read.
 
+### Which program is it?
+
+When you type `ls`, the shell looks for a program with this name in the directories that are listed in the variable `PATH`. If a program behaves strangely after an update, or you have two versions of Python, you want to know which one is used:
+
+```console
+$ type -a ls
+ls is /usr/bin/ls
+ls is /bin/ls
+$ type -a echo
+echo is a shell builtin
+echo is /usr/bin/echo
+echo is /bin/echo
+$ type cd
+cd is a shell builtin
 ```
-/usr/bin/python
-/usr/local/bin/python
+
+`type` is part of the shell, so it knows everything that the shell knows: aliases, functions, commands that are built in, and files in `PATH`. The first line is the one that is used. `-a` shows the others too. (`/bin` is the same directory as `/usr/bin` on current systems, hence the two lines.) In scripts, `command -v ls` does the same and works in every shell.
+
+Many people use `which`. It is a separate program, sees only files in `PATH`, and says nothing about `cd`. (Fedora and RHEL set it up so that it knows your aliases and functions too.)
+
+```console
+$ which ls
+/usr/bin/ls
+$ which cd
+$ which useradd
+$ whereis useradd
+useradd: /usr/sbin/useradd /usr/share/man/man8/useradd.8.gz
 ```
 
-This indicates that there are multiple `python` executables located at `/usr/bin/python` and `/usr/local/bin/python`.
+The last example is typical for Debian. `useradd` exists, but in `/usr/sbin`, a directory for administrators, which is not in the `PATH` of an ordinary user. `whereis` looks in a fixed list of directories and finds the program and its manual page. [Running Executables](https://github.com/djeada/Linux-Notes/blob/main/notes/running_executables.md) has more about `PATH`.
 
-#### Note
+### Exercises
 
-The `which` command only searches for executables in directories specified in the `PATH` variable. If an executable is located elsewhere, `which` will not be able to find it. This limitation means that if a binary is not in a directory included in `PATH`, `which` will not display it, even if it exists on the system.
+**1.** Which text files in your home directory contain the word "linux"? Do it once with `find` and once without.
 
-References: [find timestamp predicates](https://man7.org/linux/man-pages/man1/find.1.html) and [find operators and precedence](https://manpages.debian.org/unstable/findutils/find.1.en.html#OPERATORS).
+<details>
+<summary>Answer</summary>
 
-### Challenges
+`find ~ -type f -name '*.txt' -exec grep -il linux {} +`. Here `find` chooses the files and `grep -l` prints the names of those that contain the word. `grep` can also walk through directories itself: `grep -ril --include='*.txt' linux ~`. `find` is worth it when you have more conditions, such as size or age.
 
-1. Use the `which` command to find the location of executable files for tools like `cat`, `ls`, `reboot`, and `chmod`.
-2. Utilize the `find` command to locate all files in your home directory that are larger than 1GB.
-3. Employ `find` or `locate` to search for all `.mp3` files within your home directory. Which method do you find faster?
-4. Find all `.txt` files in your home directory that contain the string "linux". You might need to use a combination of commands to achieve this.
-5. Use the `find` command to search for all symbolic links within the `/usr/bin` directory.
-6. Display all subdirectories in the `/usr/local` directory that are owned by the root user.
-7. List all files in the `/var/log` directory that have been modified within the past 24 hours.
-8. Use `locate` to find all files with the `.conf` extension. Remember that the database may need to be updated.
-9. Find all files and directories in your home directory that you have full permission to modify (read, write, and execute).
-10. Use `which` to determine the paths of `python3` and `pip3`. Are they in the same directory? What does this tell you about your Python installation?
+</details>
+
+**2.** A file was changed 30 hours ago. Which of `-mtime -1`, `-mtime 1` and `-mtime +1` finds it? Check your answer with `touch -d '30 hours ago' test`.
+
+<details>
+<summary>Answer</summary>
+
+Only `-mtime 1`. 30 hours are one day and a quarter, and rounded down this is 1. It is not less than 1 and not more than 1. If you want everything older than 24 hours, `-mmin +1440` says so without surprises.
+
+</details>
+
+**3.** You want to delete temporary files and run `find . -name '*.tmp' -o -name '*.bak' -delete`. What is deleted?
+
+<details>
+<summary>Answer</summary>
+
+Only the `.bak` files. "And" binds more strongly than "or", so `-delete` belongs to the second name. For a `.tmp` file the first test is already true, and `find` has nothing left to do. With brackets it works: `find . \( -name '*.tmp' -o -name '*.bak' \) -delete`.
+
+</details>
+
+**4.** A nightly job cleans up with `find /srv/upload -mtime +30 -delete`. What else, besides old files, can it delete? How would you write it?
+
+<details>
+<summary>Answer</summary>
+
+Empty directories. The time of a directory is the last time a name in it was added or removed, so a directory that has been empty for a month matches, perhaps even `/srv/upload` itself. Then the next upload fails. (A directory that still has something in it is safe, `find` only reports "Directory not empty".) Add `-type f`, and `-mindepth 1` if you do want old empty directories to go, but not the top one.
+
+</details>
+
+**5.** You see a file with `ls`, but `locate` does not find it. Name three possible reasons.
+
+<details>
+<summary>Answer</summary>
+
+It was created or renamed after the last run of `updatedb`. Or it is in a place that `updatedb.conf` excludes, such as `/tmp` or a network disk. Or you wrote it with small letters and the name has a capital one, which needs `-i`. `find` has only the last of these problems.
+
+</details>

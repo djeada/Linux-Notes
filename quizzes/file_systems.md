@@ -516,14 +516,14 @@ UUID=1234-ABCD   /mnt/mydata   ext4   defaults   0   2
 
 > **Explanation:** With `sec=sys`, ownership checks use the numeric UIDs and GIDs the client sends. Keep them consistent through central identity management such as LDAP, or assign matching IDs manually.
 
-#### Q. Files on an NFSv4 mount show the owner `nobody` even though the UIDs match. What is a likely cause?
+#### Q. Files on an NFSv4 mount with Kerberos (`sec=krb5`) show the owner `nobody`, although the user exists on both machines. What is a likely cause?
 
 * [ ] The export uses `sync`
 * [x] The NFSv4 ID-mapping domain in `/etc/idmapd.conf` differs between client and server
 * [ ] The client mounted the share with `noatime`
 * [ ] The server's disk is full
 
-> **Explanation:** NFSv4 maps names using a domain; if the client and server domains differ, names cannot be mapped and owners appear as `nobody` or `4294967294`. Squash options can produce the same symptom.
+> **Explanation:** With Kerberos, NFSv4 sends names such as `ada@example.org`. If the client and server domains differ, the names cannot be mapped and owners appear as `nobody` or `4294967294`. With the default `sec=sys`, Linux sends the numbers, and the domain does not matter. Squash options can produce the same symptom.
 
 #### Q. A client shows "Stale file handle" after the server's exported directory was renamed and recreated. How do you fix it on the client?
 

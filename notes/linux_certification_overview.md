@@ -1,324 +1,206 @@
 ## Linux Certification Overview
 
-Earning a Linux certification proves to employers (and to yourself) that you can actually manage real systems under pressure. Whether you're just entering the field or aiming for a senior infrastructure role, there's a certification path that fits your goals. This guide maps out the major options, compares them side-by-side, and helps you decide which one makes the most sense for where you are right now.
+Ben has looked after three servers for a year, learned everything on the way, and now applies for a job. The advertisement says "RHCSA, LFCS or LPIC-1 desirable". He has never heard of any of them. What do these letters stand for, does he need them, and if so, which?
 
-### Why Get Certified?
+The letters are names of exams, and the exams are of two different kinds. In one kind you are asked questions. In the other you get a computer and have to put it in order. This difference matters more than the name of the company behind it, so we start there. All dates, numbers and rules in this note were read on the pages of the providers on 27 December 2026. They change, so follow the links before you pay for anything.
 
-Certifications are not a replacement for hands-on experience, but they complement it in ways that matter when you're job hunting or negotiating a raise:
+### Asked or put to work
 
-- Hiring managers use certifications as a quick filter, especially when they're sorting through dozens of resumes.
-- Studying for a cert forces you to learn topics you might otherwise skip, like SELinux or LVM management.
-- Many government and enterprise contracts require staff to hold specific certifications.
-- The structured study process fills gaps in your knowledge that self-directed learning sometimes misses.
+This is how the same piece of knowledge is tested in the two kinds. A question:
 
-### The Certification Landscape
+> Which file lists the filesystems that are mounted when the system starts? (a) `/etc/mtab` (b) `/etc/fstab` (c) `/proc/mounts` (d) `/etc/filesystems`
 
-**Version note (2026-10-16):** Certification offerings change. [LFCE was retired on May 1, 2022](https://training.linuxfoundation.org/lfcecert-inactive/); its entries and arrows below are retained as historical context. The current [LFCS](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/) is distribution agnostic and has a two-year validity period. Check each provider's current catalog, exam version, price, and candidate handbook before choosing or booking an exam.
+And a task:
 
-```
-Linux Certification Paths
-├── Vendor-Neutral
-│   ├── CompTIA Linux+
-│   │   └── General-purpose, broad coverage
-│   └── Linux Foundation
-│       ├── LFCS (Linux Foundation Certified System Administrator)
-│       │   └── Core system administration
-│       └── LFCE (Linux Foundation Certified Engineer)
-│           └── Advanced engineering and services
-├── Vendor-Specific
-│   ├── Red Hat
-│   │   ├── RHCSA (Red Hat Certified System Administrator)
-│   │   │   └── Core RHEL administration
-│   │   ├── RHCE (Red Hat Certified Engineer)
-│   │   │   └── Advanced automation with Ansible
-│   │   └── RHCA (Red Hat Certified Architect)
-│   │       └── Expert-level specialization
-│   └── SUSE
-│       ├── SCA (SUSE Certified Administrator)
-│       └── SCE (SUSE Certified Engineer)
-└── Cloud & DevOps (Linux-Adjacent)
-    ├── AWS Solutions Architect
-    ├── CKA (Certified Kubernetes Administrator)
-    └── Docker Certified Associate
-```
+> There is an empty disk `/dev/vdb`. Create a partition of 500 MB on it with an ext4 filesystem that is available under `/data`, also after a restart.
 
-### Comparing the Major Certifications
+For the question it is enough to recognise a name. For the task you need five commands in the right order, and if you mistype the line in `/etc/fstab`, the computer does not start any more, and you will have to repair that as well. Nobody asks which commands you used. Only the result is looked at.
 
-| Certification | Provider | Exam Format | Duration | Passing Score | Approximate Cost | Renewal Period |
-|---------------|----------|-------------|----------|---------------|------------------|----------------|
-| **CompTIA Linux+** | CompTIA | Multiple choice + performance-based | 90 min | 720/900 | ~$370 | 3 years (CE program) |
-| **LFCS** | Linux Foundation | Performance-based on live system | 2 hours | Older guide: 66%; verify current candidate instructions | $445 list price checked 2026-10-16 | 2 years |
-| **LFCE (retired)** | Linux Foundation | Historical performance-based exam | Historically 2 hours | Historical 57% | No longer offered | Historical 3 years |
-| **RHCSA** | Red Hat | Performance-based on live system | 2.5 hours | 210/300 (70%) | ~$500 | 3 years |
-| **RHCE** | Red Hat | Performance-based on live system | 3.5 hours | 210/300 (70%) | ~$500 | 3 years |
+So the preparation is different too. Questions can be learned from a book on a train. Tasks have to be done with your own hands, again and again, until you no longer have to think about the order. And a certificate of the second kind tells an employer something that a certificate of the first kind does not.
 
-Except for the dated LFCS price above, the approximate costs are older budgeting examples, not current quotes. LFCE cannot be booked. Red Hat exam versions and the RHCE pathway have changed, so consult the current provider catalog rather than treating the progression diagrams as a required or currently offered sequence.
+### Who offers what
 
-### Key Differences in Exam Style
+![The exams by provider and level. Red Hat and the Linux Foundation have practical exams, LPI, CompTIA and SUSE ask questions](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/certification_paths.svg)
 
-Understanding how exams are delivered helps you prepare effectively:
+| | Kind | Length | To pass | Valid for |
+| --- | --- | --- | --- | --- |
+| [RHCSA](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam) (Red Hat, exam EX200) | tasks on RHEL 10 | not on the public page | not on the public page | 3 years |
+| [LFCS](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/) (Linux Foundation) | 17 to 20 tasks | 2 hours | 67 % | 2 years |
+| [LPIC-1](https://www.lpi.org/our-certifications/lpic-1-overview/) (LPI, exams 101 and 102, version 5.0) | twice 60 questions | twice 90 minutes | | 5 years |
+| [Linux+](https://www.comptia.org/en-us/certifications/linux/) (CompTIA, exam XK0-006) | at most 90 questions, some of them small simulated tasks | 90 minutes | 720 on a scale from 100 to 900 | 3 years |
+| [SCA](https://www.suse.com/training/exam/sca_sles16/) (SUSE, for SLES 16) | 70 questions | 90 minutes | 70 % | |
 
-```
-+---------------------------------------------------+
-|            Multiple Choice (CompTIA)              |
-|                                                   |
-|  Q: Which command shows disk usage?               |
-|     a) df -h                                      |
-|     b) du -sh                                     |
-|     c) ls -l                                      |
-|     d) free -m                                    |
-|                                                   |
-|  You pick an answer from a list.                  |
-+---------------------------------------------------+
+None of the five requires another certificate or a course. An empty field means that the page does not say it. Books and forums name 210 of 300 points and about three hours for the RHCSA; you will see the real numbers when you book. We give prices only where the provider shows one to everybody: the LFCS costs 445 US dollars and the SCA 149. The others depend on the country, and vouchers and discounts are common.
 
-+---------------------------------------------------+
-|      Performance-Based (RHCSA, LFCS, LFCE)        |
-|                                                   |
-|  Task: Configure the system so that /data is      |
-|  mounted automatically at boot using ext4 on      |
-|  /dev/sdb1 with default options.                  |
-|                                                   |
-|  You actually do it on a live system.             |
-|  No multiple choice. No partial credit guessing.  |
-+---------------------------------------------------+
-```
+"Valid for" does not mean that you forget everything on the last day. But the certificate is then listed as expired, and with Red Hat you have to start again from the bottom. Before that day you can extend it. With Red Hat, any exam of the same or a higher level renews everything below it. The Linux Foundation wants you to pass the same exam again. CompTIA accepts [points](https://www.comptia.org/en-us/resources/ce/learn/comptia-continuing-education-program-faq/) for courses and other exams, 50 of them within the three years.
 
-Performance-based exams (RHCSA, LFCS, LFCE) test whether you can perform real tasks on a running system. You don't get to guess from a list of options. This makes them harder in some ways, but also more respected in the industry because passing means you've demonstrated real ability.
+Above the first level it goes on. Red Hat reorganised its program on 11 May 2026. There are now [five fields](https://www.redhat.com/en/blog/validate-targeted-expertise-major-updates-red-hat-certification), among them Enterprise Linux, Ansible and OpenShift. Whoever is an RHCSA and also passes the *advanced* exam of a field is an RHCE (Red Hat Certified Engineer) in this field. For Enterprise Linux this is EX342, about finding and repairing faults, and for Ansible EX294. With three more special exams you become an RHCA, an architect. Older texts describe the RHCE simply as "the Ansible exam".
 
-### Choosing the Right Certification
+LPI has [LPIC-2 and LPIC-3](https://www.lpi.org/our-certifications/summary-of-lpi-certifications/), and each requires the one before. Its smallest exam is Linux Essentials, with 40 questions, and this one never expires. The Linux Foundation had an advanced exam called LFCE. It was [withdrawn on 1 May 2022](https://training.linuxfoundation.org/lfcecert-inactive/), but many lists still contain it. Its other practical exams today are about Kubernetes, first of all the CKA.
 
-The best certification for you depends on your current experience, career goals, and the kinds of employers you're targeting.
+### What they ask
 
-#### If You're Just Starting Out
+A large part is the same everywhere: files and permissions, users, processes, services, packages, partitions and LVM, mounting, networks, logs, planned jobs. The differences are at the edges, and there they are clear:
 
-CompTIA Linux+ is a solid starting point. It covers a wide range of topics at a foundational level and the multiple-choice format is less intimidating for your first certification exam. Many people start here and then move to RHCSA or LFCS within a year.
+| Topic | RHCSA | LFCS | LPIC-1 | Linux+ |
+| --- | --- | --- | --- | --- |
+| SELinux | yes | yes | no | yes |
+| Shell scripts | yes | no | yes | yes, and some Python |
+| Containers | no, since RHEL 10 | yes | only the idea | yes |
+| Virtual machines | no | yes | only as a guest | yes |
+| Git | no | yes | no | yes |
+| Ansible | no | no | no | yes |
+| Certificates (TLS) | no | yes | no | yes |
+| LDAP | no | yes | no | yes |
+| Load balancer, reverse proxy | no | yes | no | no |
+| Flatpak | yes | no | no | no |
+| Printers, mail, graphical desktops | no | no | yes | no |
 
-#### If You Want the Most Recognized Cert
+"No" means that the topic is not named in the published objectives. It can still help you.
 
-RHCSA is widely considered the gold standard for Linux system administrators. Because it's performance-based on a live RHEL system, passing it tells employers you can actually do the work, not just answer questions about it. Red Hat certifications carry significant weight in enterprise environments.
+The Linux Foundation and CompTIA publish how much each part counts:
 
-#### If You Prefer Distribution-Neutral Skills
+![Weights of the domains: LFCS 25, 25, 20, 20 and 10 percent, Linux+ 23, 22, 20, 18 and 17 percent](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/certification_weights.svg)
 
-LFCS tests distribution-agnostic administration skills; candidates no longer select Ubuntu or CentOS/RHEL for the exam. Practicing on both Debian-based and RPM-based systems is still useful for understanding which concepts transfer and which commands differ.
+The names hide something. In the LFCS, "Essential Commands" contains Git, certificates and finding faults in services, and not `cp` and `ls`. Read the list of objectives itself and not only the headings. It is the most useful document of the whole preparation, and it is free.
 
-#### If You're Targeting Advanced Roles
+### Red Hat or not?
 
-After RHCSA, compare Red Hat's current advanced certification paths with your target role. The historical RHCE Ansible path and LFCE networking/service curriculum can still guide study, but LFCE is retired. Choose an available advanced Linux, automation, or cloud certification from the provider's current catalog.
+The RHCSA is about one family of distributions. The LFCS says that it is about none in particular, and you do not choose one when you register. How much of what you learn on one side is worth something on the other? We compared the commands of our two practice machines, Debian 13 and AlmaLinux 10, both a small server installation:
 
-### Certification Progression Paths
+![Of all the commands on the two machines, most exist on both](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/certification_commands.svg)
 
-```
-Entry Level          Mid Level              Senior Level
-+-----------+       +------------+         +-------------+
-| CompTIA   | ----> |   RHCSA    | ------> |    RHCE     |
-| Linux+    |       |   or       |         |    or       |
-|           |       |   LFCS     |         |    LFCE     |
-+-----------+       +------------+         +-------------+
-                          |                       |
-                          |                       v
-                          |               +-------------+
-                          |               |    RHCA     |
-                          |               | (Architect) |
-                          +               +-------------+
-                          |
-                          v
-                    +------------+
-                    | Specialty  |
-                    | CKA, AWS,  |
-                    | Docker     |
-                    +------------+
+560 names exist on both, and among them is nearly everything that a normal day needs, from `ls`, `tar` and `mount` to `ip`, `useradd` and `systemctl`. The two outer pieces look large, but most of what is in them says only what happened to be installed. More than a hundred of the commands of AlmaLinux are for the security chip on the mainboard, and `nano` or `rsync` can be added to either machine in a moment.
+
+What really separates the families is a short list. The packages are handled by `apt` and `dpkg` on one side and by `dnf` and `rpm` on the other. The start of the system is changed with `update-grub` and `update-initramfs`, or with `grub2-mkconfig`, `grubby` and `dracut`. And the additional access control is AppArmor or SELinux, with different tools and different thinking. Learn these three things twice, and the rest once. The [LFCS](https://github.com/djeada/Linux-Notes/blob/main/notes/lfcs.md) note has a table with the names from both sides.
+
+### Do you need one?
+
+A certificate cannot replace experience, and people who hire know it. It helps most in three situations. You have the knowledge and nothing to prove it with, like Ben. You want to get into a company that lists it, or that needs a certain number of certified people, as partners of Red Hat do. Or you know that you learn only with a date in front of you. The list of objectives then has another advantage: it leads you through subjects that you would have avoided. Many people have run servers for years with SELinux switched off, until an exam made them understand it.
+
+If you have worked with Linux for years and can show what you have done, you can save the money.
+
+And which one? If the job advertisements where you live name one, take that. Otherwise:
+
+- For work with servers in companies, the RHCSA. It is practical, it is known everywhere, and it leads on to others.
+- If you work with Debian or Ubuntu, or with many different systems, the LFCS. It is just as practical, and covers more of what surrounds a server today, from containers to load balancers.
+- If you are at the beginning and want a goal for the first half year, LPIC-1, or Linux+ in countries where CompTIA is common, above all in the USA. Their questions cover a wide field and need no practice machine, but use one anyway.
+
+There is no need to collect them all. The first practical exam says the most about you, the second one much less.
+
+### Finding things without the internet
+
+In the two practical exams you have no search engine and no notes. But you have the documentation that is installed on the machine, and Red Hat and the Linux Foundation both allow it. So practise with it from the first day. It is also the skill that remains when the certificate has expired.
+
+Suppose you have to open a port for the web server in SELinux and remember only the word:
+
+```console
+$ man -k semanage
+semanage (8)         - SELinux Policy Management tool
+semanage-boolean (8) - SELinux Policy Management boolean tool
+...
+semanage-fcontext (8) - SELinux Policy Management file context tool
+...
+semanage-port (8)    - SELinux Policy Management port mapping tool
+...
+$ man semanage-port | grep -A4 '^EXAMPLE'
+EXAMPLE
+       List all port definitions
+       # semanage port -l
+       Allow Apache to listen on tcp port 81 (i.e. assign tcp port 81 label http_port_t, which apache is allowed to listen on)
+       # semanage port -a -t http_port_t -p tcp 81
 ```
 
-### Common Exam Topics Across Certifications
+`man -k` searches the names and short descriptions of all pages. (If it finds nothing at all, the index is missing, and `sudo mandb` builds it.) Then go straight to the examples at the end of the page. Some pages consist of nothing else:
 
-No matter which certification you pursue, you'll need solid knowledge in these areas:
-
-| Topic Area | CompTIA Linux+ | LFCS | RHCSA |
-|------------|:--------------:|:----:|:-----:|
-| File management and permissions | ✅ | ✅ | ✅ |
-| User and group administration | ✅ | ✅ | ✅ |
-| Process management | ✅ | ✅ | ✅ |
-| Package management | ✅ | ✅ | ✅ |
-| Disk partitioning and LVM | ✅ | ✅ | ✅ |
-| Networking basics | ✅ | ✅ | ✅ |
-| Service management (systemd) | ✅ | ✅ | ✅ |
-| Boot process and troubleshooting | ✅ | ✅ | ✅ |
-| Shell scripting | ✅ | ✅ | ✅ |
-| SELinux / AppArmor | ✅ | ✅ | ✅ |
-| Firewall configuration | ✅ | ✅ | ✅ |
-| Scheduled tasks (cron) | ✅ | ✅ | ✅ |
-| Log management | ✅ | ✅ | ✅ |
-| Container basics | Check current objectives | ✅ | Earlier exam versions; check booked version |
-| Ansible automation | Check current objectives | Not a named domain | Not a named EX200 domain |
-
-This is a broad study comparison, not an exam blueprint. In particular, current LFCS objectives include container engines and container management, while the RHEL 10 EX200 list no longer has the earlier container domain. Use the current [LFCS objectives](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/) and [RHCSA objectives](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam) to resolve version differences.
-
-### Study Strategies That Actually Work
-
-Preparing for a performance-based exam is fundamentally different from studying for a multiple-choice test. Here are approaches that have helped people pass:
-
-#### Build a Practice Lab
-
-Set up a virtual environment where you can break things without consequences:
-
-```bash
-# Install VirtualBox or use KVM
-# Create a minimal CentOS/RHEL or Ubuntu VM
-# Give it at least 2 CPUs, 2GB RAM, and two virtual disks
-
-# For RHCSA practice, use Rocky Linux or AlmaLinux (free RHEL clones
-# that closely match the exam environment; avoid CentOS Stream as
-# its rolling release model may differ from stable RHEL)
-# For LFCS, practice across distributions; registration has no platform choice
+```console
+$ man -k example | grep nmcli
+nmcli-examples (7)   - usage examples of nmcli
+$ man nmcli-examples | grep 'nmcli con add type'
+           $ nmcli con add type bond ifname mybond0 mode active-backup
+           $ nmcli con add type ethernet ifname eth1 controller mybond0
+           $ nmcli con add type ethernet ifname eth2 controller mybond0
+           $ nmcli con add type team con-name Team1 ifname Team1 config team1-controller-json.conf
+           $ nmcli con add type ethernet con-name Team1-port1 ifname em1 controller Team1
+           $ nmcli con add type ethernet con-name Team1-port2 ifname em2 controller Team1
+           $ nmcli con add type bridge con-name TowerBridge ifname TowerBridge
+           $ nmcli con add type ethernet con-name br-port-1 ifname ens3 controller TowerBridge
+           $ nmcli con add type ethernet con-name br-port-2 ifname ens4 controller TowerBridge
+           $ nmcli con add type ethernet con-name EthernetPF ifname em1
 ```
 
-#### Practice Under Timed Conditions
+And if you know the program, but not where its documentation is, ask the package:
 
-The time pressure in certification exams is real. Once you're comfortable with the material, simulate exam conditions:
-
-```bash
-# Set a timer for 2.5 hours (RHCSA) or 2 hours (LFCS)
-# Work through a list of tasks without using the internet
-# Only reference man pages and system documentation
-# This is exactly what you'll have available during the real exam
+```console
+$ rpm -qd chrony | grep -v license
+/usr/share/doc/chrony/FAQ
+/usr/share/doc/chrony/NEWS
+/usr/share/doc/chrony/README
+/usr/share/doc/chrony/chrony.keys.example
+/usr/share/man/man1/chronyc.1.gz
+/usr/share/man/man5/chrony.conf.5.gz
+/usr/share/man/man8/chronyd.8.gz
+$ rpm -qc chrony
+/etc/chrony.conf
+/etc/chrony.keys
+/etc/logrotate.d/chrony
+/etc/sysconfig/chronyd
 ```
 
-#### Use Man Pages Instead of Google
+`-d` lists the documentation and `-c` the configuration files, which often explain themselves in comments. On Debian, `dpkg -L chrony` lists all files, and much is in `/usr/share/doc`. More about `man` is in [Basic Commands](https://github.com/djeada/Linux-Notes/blob/main/notes/commands.md).
 
-During performance-based exams, your only reference is what's on the system itself. Get comfortable finding answers in man pages and built-in documentation:
+### How to prepare
 
-```bash
-# Learn to search man pages efficiently
-man -k "keyword"
-apropos "keyword"
+Get two virtual machines, not one. Shared directories, SSH keys and firewalls need somebody on the other side. For the RHCSA install AlmaLinux 10 or Rocky Linux 10. They are free and made to behave like RHEL. RHEL itself is also free for [up to 16 machines](https://developers.redhat.com/articles/faqs-no-cost-red-hat-enterprise-linux) for personal use, if you register as a developer. For the LFCS take one machine from each family. Add two empty disks to one of them, and take a snapshot before every session ([Virtual Machines](https://github.com/djeada/Linux-Notes/blob/main/notes/virtual_machines.md)).
 
-# Navigate within man pages
-# Use / to search forward
-# Use ? to search backward
-# Use n to jump to next match
-```
+Then go through the objectives from top to bottom. For every line ask: can I do this now, without looking? If not, read the note, close it, and do it in the machine. Come back to it after a week. Doing it three times on three days is worth more than ten times on one.
 
-#### Track Your Weak Areas
+When most lines are done, work against the clock. The LFCS leaves about six minutes for a task. A task that you can solve in twenty is not solved there. Skip what does not move and come back at the end.
 
-Keep a simple list of topics where you consistently struggle, and focus your study time there:
+The mistakes that cost most points have little to do with knowledge:
 
-```
-My Weak Areas (update as you study)
-├── LVM management (need more practice)
-├── SELinux troubleshooting (contexts confuse me)
-├── Network teaming vs bonding (always mix them up)
-└── Stratis storage (haven't used it much)
-```
+- The task was read too quickly. The name of the volume was `data1` and not `data`, and whoever checks it is a program.
+- It worked, but only until the restart. This is so common that the note on the [RHCSA](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) begins with it.
+- Forty minutes went into one task.
 
-### Mapping Repository Notes to Exam Objectives
+Two of our notes are practice courses with tasks and solutions: [RHCSA](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) and [LFCS](https://github.com/djeada/Linux-Notes/blob/main/notes/lfcs.md). They also say which note belongs to which objective. For LPIC-1 and Linux+ you can use the same table and add what is only there.
 
-The notes in this repository cover many certification exam objectives. Here's how they map:
+There are web sites that sell "real exam questions". Using them breaks the agreement that you sign, and the certificate can be taken away. The larger damage is the first week in the new job.
 
-| Exam Objective | Relevant Notes |
-|---------------|----------------|
-| File management | [Files and Directories](https://github.com/djeada/Linux-Notes/blob/main/notes/files_and_dirs.md), [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md), [Finding Files](https://github.com/djeada/Linux-Notes/blob/main/notes/finding_files.md) |
-| User administration | [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md) |
-| Storage management | [Partitions](https://github.com/djeada/Linux-Notes/blob/main/notes/partitions.md), [LVM](https://github.com/djeada/Linux-Notes/blob/main/notes/logical_volume_management.md), [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md), [Disk Usage](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_usage.md) |
-| Networking | [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md), [Ports](https://github.com/djeada/Linux-Notes/blob/main/notes/ports.md), [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md) |
-| Security | [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md), [Encryption](https://github.com/djeada/Linux-Notes/blob/main/notes/encryption.md), [Firewall](https://github.com/djeada/Linux-Notes/blob/main/notes/firewall.md) |
-| Services and boot | [Services](https://github.com/djeada/Linux-Notes/blob/main/notes/services.md), [System Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md) |
-| Process management | [Processes](https://github.com/djeada/Linux-Notes/blob/main/notes/processes.md), [Task State Analysis](https://github.com/djeada/Linux-Notes/blob/main/notes/task_state_analysis.md) |
-| Automation | [Cron Jobs](https://github.com/djeada/Linux-Notes/blob/main/notes/cron_jobs.md), [Shells and Bash](https://github.com/djeada/Linux-Notes/blob/main/notes/shells_and_bash_configuration.md) |
-| Text processing | [Grep](https://github.com/djeada/Linux-Notes/blob/main/notes/grep.md), [Sed and Awk](https://github.com/djeada/Linux-Notes/blob/main/notes/sed_and_awk.md) |
-| Package management | [Package Managers](https://github.com/djeada/Linux-Notes/blob/main/notes/package_managers.md) |
-| Monitoring | [Performance Monitoring](https://github.com/djeada/Linux-Notes/blob/main/notes/performance_monitoring.md), [Log Files and Journals](https://github.com/djeada/Linux-Notes/blob/main/notes/log_files_and_journals.md), [Inotify](https://github.com/djeada/Linux-Notes/blob/main/notes/inotify.md) |
+### Exercises
 
-### Practice Makes Perfect
-
-#### Start Here (Beginner)
-
-1. **Pick a certification target:**
-   - Choose one certification based on the guidance above
-   - Download the official exam objectives from the provider's website
-   - Compare the objectives to the mapping table and identify gaps in your knowledge
-
-2. **Set up a practice environment:**
-   - Install a virtual machine matching your target exam's distribution
-   - Practice basic tasks without looking at notes until you can do them from memory
-
-#### Next Level (Intermediate)
-
-3. **Simulate exam scenarios:**
-   - Set a timer and work through practice tasks in order
-   - Use only man pages and `--help` flags for reference (no internet)
-   - Grade yourself honestly and note where you struggled
-
-4. **Fill knowledge gaps:**
-   - Focus study time on your weakest areas
-   - Practice each weak topic at least three times before moving on
-
-#### Advanced Challenges
-
-5. **Full practice exam:**
-   - Find or create a full-length practice exam matching your target certification
-   - Complete it under real exam conditions (timed, no external resources)
-   - Score yourself and identify remaining weak spots
-
-6. **Teach someone else:**
-   - Explain a difficult topic to a friend or write a blog post about it
-   - If you can teach it clearly, you understand it well enough to pass
+**1.** Ben works with Ubuntu servers and containers, and the advertisement names RHCSA, LFCS and LPIC-1. Which one would you advise, and what would change your mind?
 
 <details>
-<summary>Click for hints and tips</summary>
+<summary>Answer</summary>
 
-**Choosing between RHCSA and LFCS:**
-- If your target employers use Red Hat/CentOS/RHEL, go with RHCSA
-- If you work with multiple distributions, LFCS gives more flexibility
-- When in doubt, RHCSA has broader industry recognition
-
-**Exam day tips:**
-- Read every task completely before you start working on it
-- Do the tasks you're confident about first, then come back to harder ones
-- Make sure services survive a reboot (the grading system typically reboots your VM)
-- Double-check your work with `systemctl is-enabled`, `mount -a`, and similar verification commands
-
-**Common reasons people fail:**
-- Running out of time because they got stuck on one task
-- Forgetting to make changes persistent across reboots
-- Not reading the task requirements carefully enough
-- Skipping SELinux or firewall configuration when it was required
+The LFCS fits what he does already: it is practical, contains containers, and does not depend on Red Hat. If the company itself runs RHEL (ask, or look at their other advertisements), the RHCSA is the better choice, and most of what he knows is of use there too. LPIC-1 would be right if he had less practice, or if he wants a certificate that lasts for five years.
 
 </details>
 
-### What's Next?
+**2.** Take the task from the beginning of this note, the partition of 500 MB under `/data`, and do it in a virtual machine without the internet. Measure the time. Which manual pages have helped you?
 
-Once you've chosen your certification path, dive into the specific preparation guides:
+<details>
+<summary>Answer</summary>
 
-- [RHCSA Certification Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) — Detailed preparation for the Red Hat Certified System Administrator exam
-- [LFCS Certification Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/lfcs.md) — Detailed preparation for the Linux Foundation Certified System Administrator exam
+One way: `fdisk /dev/vdb` (g, n, +500M, w), `mkfs.ext4 /dev/vdb1`, `mkdir /data`, a line in `/etc/fstab` with the UUID that `blkid` shows, `mount -a`, and a restart. `man fstab` explains the six fields. With some practice it takes three minutes. If it took you fifteen, you know what you gain by doing it again tomorrow. See [Partitions](https://github.com/djeada/Linux-Notes/blob/main/notes/partitions.md) and [Mounting](https://github.com/djeada/Linux-Notes/blob/main/notes/mounting.md).
 
-### Helpful Resources
+</details>
 
-#### Official Certification Pages
+**3.** A friend passed the RHCSA in January 2024. In December 2026 she passes EX294. What does she have, and until when?
 
-- [Red Hat Certification](https://www.redhat.com/en/services/certification) — RHCSA, RHCE, and RHCA information
-- [Linux Foundation Certification](https://training.linuxfoundation.org/certification/) — Current certifications; see the LFCE retirement notice above for older references
-- [CompTIA Linux+](https://www.comptia.org/certifications/linux) — Exam objectives and registration
+<details>
+<summary>Answer</summary>
 
-#### Study Materials
+The RHCSA was valid until January 2027, so it is still current in December 2026. Together with EX294 she is an RHCE in the field of Ansible. The higher exam renews the lower one, so both now last until December 2029. If she had waited until February, the RHCSA would have expired, and she would have to pass it again.
 
-- [Red Hat System Administration I (RH124)](https://www.redhat.com/en/services/training/rh124-red-hat-system-administration-i) — Official RHCSA preparation course
-- [Linux Foundation Training](https://training.linuxfoundation.org/) — Official LFCS preparation courses
-- [Linux Academy / A Cloud Guru](https://acloudguru.com/) — Video courses for all major Linux certifications
+</details>
 
----
+**4.** Without the internet: which option of `useradd` sets the day on which an account expires, and in which format is the date given? Find it with `man` and note the way you went.
 
-**Ready to start preparing?** Pick your target certification, then head to the [RHCSA Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/rhcsa.md) or [LFCS Guide](https://github.com/djeada/Linux-Notes/blob/main/notes/lfcs.md) for a focused study plan.
+<details>
+<summary>Answer</summary>
 
-### Challenges
+`man useradd`, then `/expire` and Enter to search, and `n` for the next match: `-e, --expiredate EXPIRE_DATE`, in the format YYYY-MM-DD. If you had forgotten the command too, `man -k 'user account'` or `apropos -a user create` leads to it. The answer takes 20 seconds, and that is fast enough for any exam.
 
-1. Research the prerequisites and exam format for each of the certifications covered in this overview (RHCSA, LFCS, CompTIA Linux+, LPIC). Create a comparison table that includes cost, exam duration, number of questions, passing score, and validity period. Use this table to determine which certification best fits your current skill level and career goals.
-2. Set up a study plan for your chosen certification by breaking down the exam objectives into weekly study topics. Identify the resources you will use for each topic (official documentation, online courses, practice labs) and estimate the total preparation time needed.
-3. Install a Linux distribution that aligns with your target certification (for example, a Red Hat-based distribution for RHCSA or an Ubuntu-based distribution for LFCS) in a virtual machine. Complete the installation and initial configuration, and explain why hands-on practice with the appropriate distribution is important for exam preparation.
-4. Identify and list the core Linux skills that are common across all major Linux certifications, such as file management, user administration, networking, and service management. Practice each of these skills in your lab environment and document the commands and procedures you used.
-5. Take a practice exam or self-assessment for your target certification. Review your results to identify strengths and weaknesses, and adjust your study plan to focus more time on areas where you scored lowest.
-6. Research the renewal and recertification requirements for at least two certifications covered in this overview. Explain the differences in how each certification body handles expiration and renewal, and discuss strategies for keeping your certifications current.
-7. Join an online community or forum related to your target certification (such as a subreddit, Discord server, or Linux Foundation forum). Participate in discussions, ask questions about exam preparation, and share resources. Document what you learned from the community that you did not find in official study materials.
-8. Compare the career opportunities and salary expectations associated with each certification covered in this guide. Research job postings that list these certifications as requirements or preferences, and summarize the types of roles and industries where each certification is most valued.
-9. Set up a multi-machine lab environment (using virtual machines or containers) to practice advanced scenarios such as configuring network services between systems, setting up shared storage, and managing user authentication across hosts. Document the lab topology and the exercises you performed.
-10. After completing your study plan, review the exam registration process for your chosen certification. Identify the available testing options (in-person vs. remote proctoring), schedule a practice run to familiarize yourself with the testing environment, and create a checklist of items to prepare on exam day.
+</details>

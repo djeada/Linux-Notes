@@ -1,0 +1,11 @@
+734   1798448407.315100 execve("/usr/bin/bash", ["bash", "-c", "ls -lR /usr/lib/systemd; echo do"...], 0x7ffe73474798 /* 21 vars */) = 0
+734   1798448407.315928 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fd7e781ae50) = 735
+734   1798448407.316071 wait4(-1,  <unfinished ...>
+735   1798448407.316270 execve("/usr/bin/ls", ["ls", "-lR", "/usr/lib/systemd"], 0x55c0d5b20cf0 /* 21 vars */) = 0
+735   1798448407.318942 exit_group(0)   = ?
+735   1798448407.319096 +++ exited with 0 +++
+734   1798448407.319113 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 735
+734   1798448407.319163 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=735, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+734   1798448407.319186 wait4(-1, 0x7fffdc96bd10, WNOHANG, NULL) = -1 ECHILD (No child processes)
+734   1798448407.319252 exit_group(0)   = ?
+734   1798448407.319381 +++ exited with 0 +++

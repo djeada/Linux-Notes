@@ -1,0 +1,8 @@
+static,151
+dynamic,281
+many,1135
+sh.sh,364
+bash.sh,690
+py.py,8853
+size,static,754200
+size,dynamic,15832

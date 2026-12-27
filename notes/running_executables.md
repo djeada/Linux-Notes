@@ -1,1738 +1,481 @@
-## How the Linux Kernel Executes Programs
+## Running Executables
 
-When you type a command such as:
+A friend sends Ada a small program that he has compiled on Alpine Linux. She saves it on her Debian machine and starts it:
 
-```bash
-ls
+```console
+$ ls -l hello
+-rwxrwxr-x 1 ada ada 17888 Dec 28 09:00 hello
+$ ./hello
+bash: ./hello: cannot execute: required file not found
 ```
 
-a lot happens behind the scenes.
+A required file is not found. Older versions of Bash even say "No such file or directory", although `ls` has just shown the file.
 
-The shell does not directly “become” `ls` by itself. Instead, it asks the Linux kernel to execute the program. The main system call involved is:
+Starting a program is a request to the kernel: replace what is running in this process by the contents of that file. The kernel looks at the first bytes to see what it has got. In most cases the file cannot run alone. It names a helper, and the kernel starts the helper. The message above is about the helper. To understand it, and most other errors of this kind, we follow a program from the command line to its first instruction.
 
-```c
-execve()
+### Copy, then replace
+
+When you type `date`, the shell looks for a file with that name in the directories of `PATH`. This is work of the shell, and [Environment Variables](https://github.com/djeada/Linux-Notes/blob/main/notes/environment_variable.md) describes it. The kernel knows nothing of `PATH` and wants the path of a file. Then two system calls follow, and `strace` can show them:
+
+```console
+$ strace -f -e trace=clone,execve -o trace bash -c 'date; echo done'
+Mon Dec 28 09:00:05 UTC 2026
+done
+$ grep -oE '^[0-9]+ +(clone|execve\([^]]*\])' trace
+718   execve("/usr/bin/bash", ["bash", "-c", "date; echo done"]
+718   clone
+719   execve("/usr/bin/date", ["date"]
 ```
 
-The `execve` system call replaces the current process image with a new program.
+The first number is the process. Bash makes a copy of itself with `clone` (the older name, `fork`, is still what everybody calls it). The copy, which has a number of its own, calls `execve`, and from then on it is `date`. The first Bash waits until it has ended and goes on with `echo`.
 
-That means the process keeps the same process ID, but its memory, code, stack, arguments, and environment are replaced with those of the new program.
+![Bash copies itself, the copy is replaced by date, and the first Bash waits for its end](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/exec_fork.svg)
 
-A simple view looks like this:
+`execve` gets three things: the path of the file, the list of arguments, and the environment. The first argument is by custom the name of the program, so `ls -l /tmp` becomes `execve("/usr/bin/ls", ["ls", "-l", "/tmp"], ...)`. Without `-f`, `strace` follows only the first process and would have missed `date`.
 
-```text
-Before execve:
+`execve` does not create a process. It replaces the program in the present one. We can see this with a program that replaces itself:
 
-Process PID 1234
-+----------------------+
-| Program: shell       |
-| Code: /bin/bash      |
-| Args: bash           |
-| Env: PATH=...        |
-+----------------------+
-
-execve("/bin/ls", ["ls"], envp)
-
-After execve:
-
-Process PID 1234
-+----------------------+
-| Program: ls          |
-| Code: /bin/ls        |
-| Args: ls             |
-| Env: PATH=...        |
-+----------------------+
+```console
+$ cat > swap.c <<'END'
+> #include <stdio.h>
+> #include <unistd.h>
+> 
+> int main(void) {
+>     printf("before: process %d\n", getpid());
+>     fflush(stdout);
+>     execl("/bin/sh", "sh", "-c", "echo after:  process $$", (char *)NULL);
+>     perror("exec");
+>     return 1;
+> }
+> END
+$ gcc -o swap swap.c
+$ ./swap
+before: process 739
+after: process 739
 ```
 
-The process did not get a new PID. It became a different program.
+The number is the same, and the line with `perror` was never reached. After a successful `execve` there is nobody left to return to. Code, memory and variables of the old program are gone. (This is what `fflush` is for. Text that still waits in the memory of the program would be lost.) What stays is what belongs to the process: its number, its parent, the user, the current directory, and the open files. Redirections work because of this. The copy of the shell opens the file first and then becomes the program, which finds it open.
 
-### Big Picture
+The shell has a command for it, `exec`. Without a copy, the program takes the place of the shell. Scripts that only prepare something for another program should end this way, with `exec "$@"` or `exec /usr/bin/server`. Then no shell stands between the service manager and the program, and a signal reaches the right one.
 
-Program execution usually involves several layers.
+### The first bytes decide
 
-```text
-User types command
-        |
-        v
-Shell parses command
-        |
-        v
-Shell usually calls fork()
-        |
-        v
-Child process calls execve()
-        |
-        v
-Kernel loads executable
-        |
-        v
-Kernel sets up memory, stack, arguments, environment
-        |
-        v
-Program starts running
+```console
+$ head -c 4 /usr/bin/ls | od -c
+0000000 177   E   L   F
+0000004
+$ head -c 11 /usr/bin/ldd | od -c
+0000000   #   !   /   b   i   n   /   b   a   s   h
+0000013
+$ file -b hello /usr/bin/ldd
+ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-musl-x86_64.so.1, with debug_info, not stripped
+Bourne-Again shell script, ASCII text executable
 ```
 
-For a normal shell command, the shell usually uses both:
+A compiled program begins with the byte 0x7f and the letters `ELF`, the name of its format. A script begins with `#!`. The kernel does not care about the ending of the file name. You can call a program `photo.jpg`, and it runs.
 
-- fork()    create a child process
-- execve()  replace the child with the requested program
+For a script the kernel reads the rest of the first line, starts the program named there, and adds the path of the script. An unusual interpreter makes this visible:
 
-This is why the shell survives after running a command.
-
-If the shell directly called `execve("ls", ...)` without forking first, the shell itself would be replaced by `ls`.
-
-### The `execve` System Call
-
-The C function signature is:
-
-```c
-int execve(const char *pathname, char *const argv[], char *const envp[]);
+```console
+$ printf '#!/bin/echo hello\n' > show
+$ chmod +x show
+$ ./show a b
+hello ./show a b
 ```
 
-The arguments are:
+The kernel started `/bin/echo` with the arguments `hello`, `./show`, `a` and `b`. For `#!/bin/sh` the result is `/bin/sh ./script a b`, which is just what you could have typed. All of this happens inside one `execve`.
 
-- pathname   path to the program to execute
-- argv       argument vector passed to the new program
-- envp       environment variables passed to the new program
+After the interpreter there is room for one argument, not for several. The kernel cuts the line only once:
 
-Example C fragment, assuming `envp` is a valid environment array and the declarations above are available:
-
-```c
-char *argv[] = {"ls", "-l", "/tmp", NULL};
-execve("/bin/ls", argv, envp);
+```console
+$ printf '#!/usr/bin/env python3 -u\nprint("hi")\n' > hi.py
+$ chmod +x hi.py
+$ ./hi.py
+env: ‘python3 -u’: No such file or directory
+env: use -[v]S to pass options in shebang lines
+$ sed -i '1s/env/env -S/' hi.py
+$ ./hi.py
+hi
 ```
 
-This asks the kernel to run:
+`env` is used here because the kernel wants a full path and does not search `PATH`. `env` does search it, so the line works wherever Python or Bash is installed. `env -S` splits the argument itself.
 
-```bash
-/bin/ls -l /tmp
+And now a script that was edited on Windows:
+
+```console
+$ printf '#!/bin/sh\r\necho hi\r\n' > win.sh
+$ chmod +x win.sh
+$ ./win.sh
+bash: ./win.sh: cannot execute: required file not found
+$ head -1 win.sh | cat -A
+#!/bin/sh^M$
 ```
 
-The new program receives:
+This is Ada's message again, and again the file exists. Windows ends its lines with two characters, and `^M` is the first of them. So the kernel looks for an interpreter called `/bin/sh^M`. `sed -i 's/\r$//' win.sh` repairs the file.
 
-```text
-argv[0] = "ls"
-argv[1] = "-l"
-argv[2] = "/tmp"
+A text file without `#!` is refused by the kernel. If you start it from Bash, it runs all the same, because Bash then reads the file itself. Other programs give up:
+
+```console
+$ echo 'echo "running"' > bare
+$ chmod +x bare
+$ ./bare
+running
+$ python3 -c 'import subprocess; subprocess.run("./bare")' 2>&1 | tail -1
+OSError: [Errno 8] Exec format error: './bare'
 ```
 
-Environment variables such as `PATH`, `HOME`, `USER`, and `LANG` can also be passed to the new program.
+If a script works at the prompt and fails with "Exec format error" as a systemd service, it lacks its first line. The same words appear if a program was compiled for another processor, for example on a Raspberry Pi.
 
-### Important Property of `execve`
+The list of formats can be extended while the system runs. This is how Windows programs start Wine, or programs for ARM start an emulator. For a small demonstration we tell the kernel to open files that end in `.list` with `cat`:
 
-`execve` does not create a new process.
-
-It transforms the current process.
-
-- fork() creates a new process.
-- execve() replaces the current process image.
-
-This distinction is very important.
-
-```text
-Shell
- |
- | fork()
- v
-Child process
- |
- | execve("/bin/ls")
- v
-ls process
+```console
+$ echo ':list:E::list::/usr/bin/cat:' | sudo tee /proc/sys/fs/binfmt_misc/register
+:list:E::list::/usr/bin/cat:
+$ echo "buy milk" > shopping.list
+$ chmod +x shopping.list
+$ ./shopping.list
+buy milk
+$ echo -1 | sudo tee /proc/sys/fs/binfmt_misc/list > /dev/null
 ```
 
-The shell remains alive because it forked first. The child becomes `ls`.
+### May it run at all?
 
-### What the Kernel Does During `execve`
+Before the kernel reads anything it checks the permission `x`. For a script this is only half of the story, because the interpreter has to read it:
 
-When a process calls `execve`, the kernel performs several steps.
-
-1. Validate the executable path
-2. Check permissions
-3. Open the file
-4. Identify the binary format
-5. Load the program into memory
-6. Set up a new virtual address space
-7. Set up stack, arguments, and environment
-8. Configure registers
-9. Start execution at the program entry point
-
-A simplified kernel-side flow looks like this:
-
-```text
-execve()
-   |
-   v
-do_execveat_common()
-   |
-   v
-prepare binary parameters
-   |
-   v
-search_binary_handler()
-   |
-   +--> ELF executable      -> load_elf_binary()
-   |
-   +--> script with #!      -> load_script()
-   |
-   +--> other binary format -> matching handler
-   |
-   v
-set up memory mappings
-   |
-   v
-set up stack and registers
-   |
-   v
-jump to program entry point
+```console
+$ cp win.sh plain.sh
+$ sed -i 's/\r$//' plain.sh
+$ chmod 644 plain.sh
+$ ./plain.sh
+bash: ./plain.sh: Permission denied
+$ sh plain.sh
+hi
+$ chmod 111 plain.sh
+$ ./plain.sh
+/bin/sh: 0: cannot open ./plain.sh: Permission denied
 ```
 
-Function names can vary slightly between kernel versions. On many modern kernels, useful functions to inspect include:
-
-- do_execveat_common
-- bprm_execve
-- search_binary_handler
-- load_elf_binary
-- start_thread
-
-### Observing `execve` with `strace`
-
-The easiest way to observe program execution is with `strace`.
-
-Run:
-
-```bash
-strace -e execve ls
-```
-
-Example output:
-
-```text
-execve("/usr/bin/ls", ["ls"], 0x7ffc8e0a9b10 /* 45 vars */) = 0
-```
-
-Interpretation:
-
-- The program /usr/bin/ls was executed.
-- argv contained one argument: "ls".
-- The process received environment variables.
-- The return value is 0 in the trace because exec succeeded.
-
-Normally, a successful `execve` does not return to the old program. If `execve` returns, it usually means it failed.
-
-Example failure:
-
-```bash
-strace -e execve /no/such/program
-```
-
-Example output:
-
-```text
-execve("/no/such/program", ["/no/such/program"], 0x7ffd...) = -1 ENOENT (No such file or directory)
-```
-
-Interpretation:
-
-- The kernel could not find the requested executable.
-- ENOENT means the file or path does not exist.
-
-### `execve` and the Shell
-
-When you run:
-
-```bash
-ls -l
-```
-
-the shell usually searches your `PATH` to find `ls`.
-
-If `PATH` includes:
-
-```text
-/usr/local/bin:/usr/bin:/bin
-```
-
-the shell may find:
-
-```text
-/usr/bin/ls
-```
-
-Then it runs something conceptually like:
-
-```c
-fork();
-execve("/usr/bin/ls", ["ls", "-l", NULL], envp);
-```
-
-The kernel does not search `PATH` for `execve`.
-
-Important distinction:
-
-- The shell searches PATH.
-- execve needs a pathname.
-
-Some higher-level functions, such as `execvp`, do search `PATH`, but they are library functions. They eventually call `execve`.
-
-### Executing Scripts
-
-Not every executable file is a compiled binary.
-
-A script may begin with a shebang line:
-
-```bash
-#!/bin/sh
-```
-
-Example script:
-
-```bash
-#!/bin/sh
-echo "Hello from script"
-```
-
-When the kernel sees the `#!` line, it uses the interpreter.
-
-```text
-Script file:
-./hello.sh
-
-First line:
-#!/bin/sh
-
-Kernel executes:
-/bin/sh ./hello.sh
-```
-
-The flow looks like this:
-
-```text
-execve("./hello.sh")
-        |
-        v
-Kernel sees #!/bin/sh
-        |
-        v
-Kernel executes interpreter
-        |
-        v
-execve("/bin/sh", ["/bin/sh", "./hello.sh"], envp)
-```
-
-This is why the interpreter path must be valid.
-
-If the shebang points to a missing interpreter, the script fails even if the script itself exists.
-
-### Executable Permissions
-
-For `execve` to work, permissions matter.
-
-Check a file:
-
-```bash
-ls -l ./hello
-```
-
-Example:
-
-```text
--rwxr-xr-x 1 user user 16000 Jun 1 12:00 hello
-```
-
-The `x` bits mean the file is executable.
-
-If a file is not executable:
-
-```text
--rw-r--r-- 1 user user 16000 Jun 1 12:00 hello
-```
-
-running it may fail:
-
-```bash
-./hello
-```
-
-Example output:
-
-```text
-bash: ./hello: Permission denied
-```
-
-Fix:
-
-```bash
-chmod +x ./hello
-```
-
-### Binary Formats
-
-Linux can execute several types of files through binary format handlers.
-
-Common examples:
-
-- ELF binaries
-- scripts with shebang lines
-- miscellaneous registered binary formats through binfmt_misc
-
-Most compiled Linux programs use the ELF format.
-
-ELF stands for Executable and Linkable Format.
-
-To inspect a binary:
-
-```bash
-file /bin/ls
-```
-
-Example output:
-
-```text
-/bin/ls: ELF 64-bit LSB pie executable, x86-64, dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2
-```
-
-Interpretation:
-
-- /bin/ls is an ELF executable.
-- It is for x86-64.
-- It is dynamically linked.
-- It uses a dynamic linker.
-
-### ELF Loading
-
-For ELF binaries, the kernel uses the ELF loader.
-
-A simplified ELF loading flow:
-
-```text
-Kernel opens executable
-        |
-        v
-Reads ELF header
-        |
-        v
-Checks architecture and format
-        |
-        v
-Maps program segments into memory
-        |
-        v
-Sets up stack with argv, envp, auxiliary vector
-        |
-        v
-Sets instruction pointer to entry point
-        |
-        v
-Program begins execution
-```
-
-To inspect the ELF header:
-
-```bash
-readelf -h /bin/ls
-```
-
-Example output:
-
-```text
-ELF Header:
+`sh plain.sh` needs no `x`, because there the program is `sh` and the script is only a file it reads. With `x` alone, the script starts, and `sh` cannot read it. A compiled program would run with these permissions, since only the kernel has to read it.
+
+A whole filesystem can be mounted with the option `noexec`, as some people do with `/tmp`. Then nothing on it can be started, whatever its permissions. `sh /tmp/script` still works for the reason just given, so this is a hurdle and not a wall.
+
+When a program cannot be started, the shell reports 127 for "not found" and 126 for "found, but it cannot be run":
+
+| Message | Status | What it means |
+| --- | --- | --- |
+| `command not found` | 127 | no such name in `PATH` |
+| `cannot execute: required file not found` | 127 | the interpreter or the loader named in the file is missing |
+| `error while loading shared libraries` | 127 | the program has started, but one of its libraries is missing |
+| `Permission denied` | 126 | no `x`, a filesystem with `noexec`, or a directory on the way that you may not enter |
+| `cannot execute binary file: Exec format error` | 126 | made for another processor, or no known format |
+
+### Inside a compiled program
+
+We make a program that uses a library of its own, so that we see all parts:
+
+```console
+$ mkdir lib
+$ echo 'const char *greeting(void) { return "hello"; }' > greet.c
+$ cat > main.c <<'END'
+> #include <stdio.h>
+> const char *greeting(void);
+> int main(void) { puts(greeting()); return 0; }
+> END
+$ gcc -shared -fPIC -o lib/libgreet.so greet.c
+$ gcc -o greet main.c -Llib -lgreet
+$ readelf -h greet | grep -E 'Class|Machine|Entry'
   Class:                             ELF64
   Machine:                           Advanced Micro Devices X86-64
-  Entry point address:               0x61d0
+  Entry point address:               0x1060
+$ readelf -lW greet | grep -E 'Type|LOAD|INTERP|interpreter'
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  INTERP         0x000394 0x0000000000000394 0x0000000000000394 0x00001c 0x00001c R   0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x000670 0x000670 R   0x1000
+  LOAD           0x001000 0x0000000000001000 0x0000000000001000 0x00016d 0x00016d R E 0x1000
+  LOAD           0x002000 0x0000000000002000 0x0000000000002000 0x0000fc 0x0000fc R   0x1000
+  LOAD           0x002dc0 0x0000000000003dc0 0x0000000000003dc0 0x000260 0x000268 RW  0x1000
 ```
 
-Interpretation:
+The header says for which processor the program was made and where its first instruction is, the *entry point*. That is not `main` but a few lines of start-up code from the C library, which calls `main` later.
 
-- The binary is a 64-bit ELF file.
-- It targets x86-64.
-- The entry point is the address where execution begins.
+The lines with `LOAD` are parts of the file that the kernel places into memory. The flags `R`, `W` and `E` say what is allowed there: the machine code may be executed but not changed, the variables may be changed but not executed. Placing does not mean reading. The kernel only notes which part of the file belongs to which address, and a page is read from the disk when the program touches it for the first time. So a large program is not a slow one. We blew one up to 300 MB, and it started as quickly as before with 16 kB.
 
-### Static and Dynamic Linking
+`INTERP` is the helper. For compiled programs it is called the *dynamic linker* or loader. The kernel puts it into memory next to the program and starts *it*. The loader finds the libraries, connects them, and then jumps to the entry point. Now look at Ada's file:
 
-Programs can be statically linked or dynamically linked.
-
-- Static linking:
-  library code is included inside the executable
-
-- Dynamic linking:
-  the executable depends on shared libraries at runtime
-
-### Static Linking
-
-A statically linked binary contains the library code it needs.
-
-Compile statically:
-
-```bash
-gcc -static -o hello-static hello.c
-```
-
-Check it:
-
-```bash
-file hello-static
-```
-
-Example output:
-
-```text
-hello-static: ELF 64-bit LSB executable, x86-64, statically linked
-```
-
-Run:
-
-```bash
-ldd hello-static
-```
-
-Example output:
-
-```text
-not a dynamic executable
-```
-
-Interpretation:
-
-- The binary does not need the dynamic linker to load shared libraries.
-- Most required code is inside the executable.
-
-Static binaries are useful for initramfs environments because they do not need many external libraries.
-
-### Dynamic Linking
-
-Most normal Linux programs are dynamically linked.
-
-A dynamically linked program depends on shared libraries such as:
-
-- libc.so.6
-- libpthread.so
-- libm.so
-
-The kernel loads the executable and notices that it needs an interpreter, commonly:
-
-```text
-/lib64/ld-linux-x86-64.so.2
-```
-
-or on Debian/Ubuntu systems:
-
-```text
-/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
-```
-
-Then the dynamic linker loads the shared libraries.
-
-```text
-Executable
-    |
-    v
-Kernel sees dynamic linker path
-    |
-    v
-Dynamic linker starts
-    |
-    v
-Shared libraries are loaded
-    |
-    v
-Program main() begins
-```
-
-Diagram:
-
-```text
-+-------------------+       +-------------------+       +-------------------+
-| Executable        | ----> | Dynamic Linker    | ----> | Shared Libraries  |
-| ./myapp           |       | ld-linux...       |       | libc.so.6, etc.   |
-+-------------------+       +-------------------+       +-------------------+
-```
-
-### Inspecting Shared Libraries with `ldd`
-
-Use `ldd` only on trusted executables. Some implementations or unusual ELF interpreters can execute code while resolving dependencies. For an untrusted file, `objdump -p ./program | grep NEEDED` inspects direct dependency declarations without running its interpreter; it does not resolve the full dependency tree. See the [ldd manual](https://man7.org/linux/man-pages/man1/ldd.1.html).
-
-Use:
-
-```bash
-ldd /usr/bin/ls
-```
-
-Example output:
-
-```text
-linux-vdso.so.1 (0x00007ffc12345000)
-libselinux.so.1 => /lib/x86_64-linux-gnu/libselinux.so.1
-libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
-/lib64/ld-linux-x86-64.so.2
-```
-
-Interpretation:
-
-- /usr/bin/ls depends on shared libraries.
-- The dynamic linker found the libraries on the system.
-
-If a library is missing, `ldd` may show:
-
-```text
-libexample.so => not found
-```
-
-That means the program may fail to start.
-
-### Library Search Paths
-
-The dynamic linker searches for libraries using several sources.
-
-For glibc, the order is:
-
-- RPATH embedded in the executable (only if it has no RUNPATH)
-- LD_LIBRARY_PATH environment variable (ignored for setuid programs)
-- RUNPATH embedded in the executable
-- /etc/ld.so.cache
-- /lib
-- /usr/lib
-- /lib64
-- /usr/lib64
-- distribution-specific library directories
-
-The flow is roughly:
-
-```text
-Program needs libexample.so
-        |
-        v
-Dynamic linker checks configured search paths
-        |
-        v
-If found, library is loaded
-        |
-        v
-If not found, program fails
-```
-
-### `ldconfig`
-
-The `ldconfig` command updates the shared library cache.
-
-The cache is stored at:
-
-```text
-/etc/ld.so.cache
-```
-
-To update it:
-
-```bash
-sudo ldconfig
-```
-
-To add a custom library directory:
-
-```bash
-echo "/opt/myapp/lib" | sudo tee /etc/ld.so.conf.d/myapp.conf
-sudo ldconfig
-```
-
-Check whether a library is known:
-
-```bash
-ldconfig -p | grep mylib
-```
-
-### `LD_LIBRARY_PATH`
-
-`LD_LIBRARY_PATH` temporarily adds directories to the library search path.
-
-Example:
-
-```bash
-export LD_LIBRARY_PATH=/opt/myapp/lib:$LD_LIBRARY_PATH
-./myapp
-```
-
-This is useful for testing and development.
-
-However, it can cause version conflicts if used carelessly.
-
-A good rule is:
-
-- Use LD_LIBRARY_PATH for temporary testing.
-- Use ldconfig or proper packaging for stable system-wide configuration.
-
-### Building a Custom Kernel for Learning
-
-Building a custom kernel is a useful way to understand how Linux executes programs internally.
-
-This is a lab activity. It should be done in a virtual machine, containerized build environment, or disposable test system.
-
-Do not replace the kernel on an important machine unless you understand kernel recovery.
-
-### Kernel Source
-
-Clone the kernel source:
-
-```bash
-git clone https://github.com/torvalds/linux.git
-cd linux
-```
-
-Create a default configuration:
-
-```bash
-make defconfig
-```
-
-This creates a `.config` file for your architecture.
-
-### Debug-Friendly Kernel Configuration
-
-For kernel debugging, useful settings include:
-
-- debug symbols
-- GDB scripts
-- kernel debugging options
-- disabled KASLR
-- simplified feature set
-
-Open the configuration menu:
-
-```bash
-make menuconfig
-```
-
-Useful options to consider:
-
-- Enable debug info
-- Enable GDB scripts
-- Disable KASLR
-- Enable kernel debugger options if needed
-- Reduce unneeded drivers or features for faster builds
-
-KASLR means Kernel Address Space Layout Randomization. It randomizes where the kernel is loaded in memory.
-
-For debugging, disabling KASLR makes addresses easier to understand.
-
-### Compiling the Kernel
-
-Build with all CPU cores:
-
-```bash
-make -j$(nproc)
-```
-
-Build GDB helper scripts:
-
-```bash
-make scripts_gdb
-```
-
-The uncompressed debug kernel image is usually:
-
-```text
-vmlinux
-```
-
-The bootable compressed kernel image on x86 is usually:
-
-```text
-arch/x86/boot/bzImage
-```
-
-### Initramfs
-
-An initramfs is an initial RAM filesystem loaded by the kernel during boot.
-
-It provides a minimal user-space environment before the real root filesystem is mounted.
-
-For a kernel execution lab, an initramfs can contain:
-
-- a shell
-- basic utilities
-- test programs
-- an init script
-
-The kernel starts the first user-space process, usually:
-
-```text
-/init
-```
-
-inside the initramfs.
-
-### BusyBox
-
-BusyBox provides many small Unix utilities in one binary.
-
-It is commonly used in initramfs labs.
-
-Download and extract:
-
-```bash
-wget https://busybox.net/downloads/busybox-1.35.0.tar.bz2
-tar -xjf busybox-1.35.0.tar.bz2
-cd busybox-1.35.0
-```
-
-Configure:
-
-```bash
-make defconfig
-make menuconfig
-```
-
-Enable:
-
-- Build BusyBox as a static binary
-
-Build:
-
-```bash
-make -j$(nproc)
-make install
-```
-
-This creates:
-
-```text
-_install/
-```
-
-containing BusyBox and utility symlinks.
-
-### Creating a Minimal Initramfs
-
-Create directories:
-
-```bash
-mkdir -p ../initramfs/{bin,sbin,etc,proc,sys,usr/{bin,sbin}}
-```
-
-Copy BusyBox files:
-
-```bash
-cp -r _install/* ../initramfs/
-```
-
-Create `/init`:
-
-```bash
-cat > ../initramfs/init << 'EOF'
-#!/bin/sh
-mount -t proc none /proc
-mount -t sysfs none /sys
-echo "Welcome to the custom initramfs shell!"
-exec /bin/sh
-EOF
-```
-
-Make it executable:
-
-```bash
-chmod +x ../initramfs/init
-```
-
-Important note:
-
-- /init must be executable.
-- If /init is missing or not executable, the kernel may panic because it cannot start user space.
-
-### Adding a Test Program
-
-Create a small C program:
-
-```bash
-cat > ../initramfs/hello.c << 'EOF'
-#include <stdio.h>
-
-int main(void) {
-    printf("Hello from the custom kernel!\n");
-    return 0;
-}
-EOF
-```
-
-Compile it statically:
-
-```bash
-gcc -static -o ../initramfs/bin/hello ../initramfs/hello.c
-```
-
-Check:
-
-```bash
-file ../initramfs/bin/hello
-```
-
-Expected output includes:
-
-```text
-statically linked
-```
-
-This matters because the minimal initramfs may not contain shared libraries.
-
-### Creating the Initramfs Archive
-
-From inside the initramfs directory:
-
-```bash
-cd ../initramfs
-find . -print0 | cpio --null -ov --format=newc | gzip -9 > ../initramfs.cpio.gz
-cd ..
-```
-
-This creates:
-
-```text
-initramfs.cpio.gz
-```
-
-The kernel can load this archive as its initial filesystem.
-
-### Booting with QEMU
-
-QEMU can boot the custom kernel without replacing your real system kernel.
-
-Run:
-
-```bash
-qemu-system-x86_64 \
-  -kernel linux/arch/x86/boot/bzImage \
-  -initrd initramfs.cpio.gz \
-  -append "console=ttyS0" \
-  -nographic \
-  -s -S
-```
-
-Option meanings:
-
-- -kernel    kernel image to boot
-- -initrd    initramfs archive
-- -append    kernel command-line arguments
-- console=ttyS0 sends output to serial console
-- -nographic uses terminal instead of graphical display
-- -s starts a GDB server on TCP port 1234
-- -S pauses CPU at startup until GDB continues execution
-
-The `-s -S` options are useful for debugging.
-
-### Debugging with GDB
-
-In another terminal:
-
-```bash
-gdb linux/vmlinux
-```
-
-Connect to QEMU:
-
-```gdb
-target remote :1234
-```
-
-The kernel is paused.
-
-Useful setup:
-
-```gdb
-set pagination off
-```
-
-Set a breakpoint.
-
-Depending on kernel version, try:
-
-```gdb
-break do_execveat_common
-```
-
-or:
-
-```gdb
-break bprm_execve
-```
-
-or search for relevant symbols:
-
-```gdb
-info functions execve
-info functions search_binary_handler
-```
-
-Continue:
-
-```gdb
-continue
-```
-
-When you run a program inside QEMU, the breakpoint should trigger during execution.
-
-### Binary Handler Selection
-
-The kernel uses binary handlers to decide how to execute a file.
-
-The important function is commonly:
-
-```text
-search_binary_handler
-```
-
-It checks available handlers and selects the right one.
-
-Examples:
-
-- ELF binary       -> load_elf_binary
-- script with #!   -> script handler
-- other formats    -> other registered handlers
-
-Set a breakpoint:
-
-```gdb
-break search_binary_handler
-continue
-```
-
-When it stops, inspect the execution path.
-
-For ELF binaries, another useful breakpoint is:
-
-```gdb
-break load_elf_binary
-continue
-```
-
-### Program Entry Point
-
-After loading the binary, the kernel prepares CPU registers so execution begins at the program entry point.
-
-On x86-64, the instruction pointer register controls the next instruction to execute.
-
-In kernel debugging, you may inspect something like:
-
-```gdb
-print/x regs->ip
-```
-
-The exact register structure and symbol names can vary by kernel version and architecture.
-
-Compare with:
-
-```bash
-readelf -h hello
-```
-
-Look for:
-
-```text
-Entry point address
-```
-
-Interpretation:
-
-- The ELF entry point is where execution begins.
-- The kernel sets the process state so the CPU starts there.
-
-### Scenario 1: Observe `execve` for a Normal Command
-
-See the system call used to execute a program.
-
-#### Simulate
-
-```bash
-strace -e execve ls
-```
-
-#### Example Output
-
-```text
-execve("/usr/bin/ls", ["ls"], 0x7ffc8e0a9b10 /* 45 vars */) = 0
-```
-
-Interpretation:
-
-- The ls command was executed using execve.
-- The path was /usr/bin/ls.
-- The argument list contained "ls".
-- The process received environment variables.
-
-#### Real Use
-
-Use this when you want to confirm which executable is actually being run.
-
-### Scenario 2: Show That `execve` Replaces the Current Process
-
-Demonstrate that `execve` does not create a new PID.
-
-#### Create Program
-
-```bash
-cat > exec-demo.c << 'EOF'
-#include <stdio.h>
-#include <unistd.h>
-
-int main(void) {
-    printf("Before execve: PID=%d\n", getpid());
-
-    char *argv[] = {"/bin/echo", "Hello after execve", NULL};
-    char *envp[] = {NULL};
-
-    execve("/bin/echo", argv, envp);
-
-    perror("execve failed");
-    return 1;
-}
-EOF
-```
-
-Compile:
-
-```bash
-gcc -o exec-demo exec-demo.c
-```
-
-Run:
-
-```bash
-./exec-demo
-```
-
-#### Example Output
-
-```text
-Before execve: PID=8123
-Hello after execve
-```
-
-Interpretation:
-
-- The program printed its PID before execve.
-- Then it was replaced by /bin/echo.
-- The original program did not continue after successful execve.
-
-The line after `execve` only runs if `execve` fails.
-
-### Scenario 3: Observe a Script Shebang
-
-See how executing a script causes the interpreter to run.
-
-#### Create Script
-
-```bash
-cat > hello-script.sh << 'EOF'
-#!/bin/sh
-echo "hello from script"
-EOF
-
-chmod +x hello-script.sh
-```
-
-Trace it:
-
-```bash
-strace -e execve ./hello-script.sh
-```
-
-#### Example Output
-
-```text
-execve("./hello-script.sh", ["./hello-script.sh"], 0x7ffc...) = 0
-hello from script
-```
-
-Depending on tracing options and shell behavior, you may also observe `/bin/sh` being involved.
-
-Interpretation:
-
-- The kernel sees the shebang line.
-- The script is executed through /bin/sh.
-- The script itself is not native machine code.
-
-#### Failure Case
-
-Change the shebang to a missing interpreter:
-
-```bash
-cat > bad-script.sh << 'EOF'
-#!/no/such/interpreter
-echo "this will not run"
-EOF
-
-chmod +x bad-script.sh
-./bad-script.sh
-```
-
-Example output:
-
-```text
-bash: ./bad-script.sh: cannot execute: required file not found
-```
-
-Interpretation:
-
-- The script exists.
-- The interpreter in the shebang does not exist.
-- Execution fails because the kernel cannot start the interpreter.
-
-### Scenario 4: Compare Static and Dynamic Binaries
-
-Understand the difference between static and dynamic linking.
-
-#### Create Program
-
-```bash
-cat > hello.c << 'EOF'
-#include <stdio.h>
-
-int main(void) {
-    puts("hello");
-    return 0;
-}
-EOF
-```
-
-Compile dynamically:
-
-```bash
-gcc -o hello-dynamic hello.c
-```
-
-Compile statically:
-
-```bash
-gcc -static -o hello-static hello.c
-```
-
-Check:
-
-```bash
-file hello-dynamic hello-static
-```
-
-#### Example Output
-
-```text
-hello-dynamic: ELF 64-bit LSB pie executable, x86-64, dynamically linked
-hello-static:  ELF 64-bit LSB executable, x86-64, statically linked
-```
-
-Run `ldd`:
-
-```bash
-ldd hello-dynamic
-ldd hello-static
-```
-
-#### Example Output
-
-```text
-linux-vdso.so.1
-libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
-/lib64/ld-linux-x86-64.so.2
-
-not a dynamic executable
-```
-
-Interpretation:
-
-- The dynamic binary depends on shared libraries.
-- The static binary contains the needed library code.
-- The static binary is more suitable for minimal initramfs labs.
-
-### Scenario 5: Diagnose a Missing Shared Library
-
-Practice identifying why a dynamically linked program fails to start.
-
-#### Simulate Conceptually
-
-If a program depends on a missing library, running `ldd` may show:
-
-```bash
-ldd ./myapp
-```
-
-Example output:
-
-```text
-libexample.so => not found
-libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
-```
-
-Interpretation:
-
-- The program requires libexample.so.
-- The dynamic linker cannot find it.
-- The program will likely fail at startup.
-
-#### Fix Options
-
-Temporary development fix:
-
-```bash
-export LD_LIBRARY_PATH=/opt/myapp/lib:$LD_LIBRARY_PATH
-./myapp
-```
-
-System-wide fix:
-
-```bash
-echo "/opt/myapp/lib" | sudo tee /etc/ld.so.conf.d/myapp.conf
-sudo ldconfig
-```
-
-Verify:
-
-```bash
-ldconfig -p | grep libexample
-```
-
-### Scenario 6: Boot a Minimal Initramfs and Run a Static Program
-
-Verify that a custom kernel can start a minimal user space and execute a test program.
-
-#### Simulate
-
-Boot QEMU:
-
-```bash
-qemu-system-x86_64 \
-  -kernel linux/arch/x86/boot/bzImage \
-  -initrd initramfs.cpio.gz \
-  -append "console=ttyS0" \
-  -nographic
-```
-
-Inside QEMU, run:
-
-```bash
-/bin/hello
-```
-
-#### Example Output
-
-```text
-Welcome to the custom initramfs shell!
-/ # /bin/hello
-Hello from the custom kernel!
-```
-
-Interpretation:
-
-- The kernel booted successfully.
-- The initramfs /init script ran.
-- The shell started.
-- The test program executed successfully.
-
-This confirms that the kernel can load and execute a user-space ELF program.
-
-### Scenario 7: Break on Kernel Exec Path with GDB
-
-Observe the kernel execution path when a program runs.
-
-#### Start QEMU Paused
-
-```bash
-qemu-system-x86_64 \
-  -kernel linux/arch/x86/boot/bzImage \
-  -initrd initramfs.cpio.gz \
-  -append "console=ttyS0" \
-  -nographic \
-  -s -S
-```
-
-#### Connect GDB
-
-```bash
-gdb linux/vmlinux
-```
-
-Inside GDB:
-
-```gdb
-target remote :1234
-set pagination off
-info functions execve
-break do_execveat_common
-continue
+```console
+$ readelf -l hello | grep interpreter
+      [Requesting program interpreter: /lib/ld-musl-x86_64.so.1]
+$ ls /lib/ld-musl-x86_64.so.1
+ls: cannot access '/lib/ld-musl-x86_64.so.1': No such file or directory
 ```
 
-If the symbol is unavailable, try:
+Here is the missing file. Alpine Linux uses a small C library called musl with its own loader, and Debian uses glibc. Ada's friend can compile the program on Debian, or make a program that needs no helper, which we will do below.
 
-```gdb
-break bprm_execve
-break search_binary_handler
-break load_elf_binary
-```
-
-#### Trigger Exec
-
-Inside QEMU:
-
-```bash
-/bin/hello
-```
-
-#### Example GDB Output
-
-```text
-Breakpoint 1, do_execveat_common (...)
-```
-
-Interpretation:
-
-- The kernel reached the exec path.
-- The program execution request entered kernel code.
-- You can now step through the loading process.
-
-### Scenario 8: Observe ELF Handler Selection
-
-Watch the kernel choose the correct binary format handler.
-
-#### GDB Breakpoints
-
-```gdb
-break search_binary_handler
-break load_elf_binary
-continue
-```
-
-Run inside QEMU:
-
-```bash
-/bin/hello
-```
-
-#### Example Interpretation
-
-- search_binary_handler is called.
-- The kernel checks available binary handlers.
-- For the hello program, the ELF handler is selected.
-- load_elf_binary handles the executable.
-
-This shows how Linux supports multiple executable formats.
-
-### Scenario 9: Compare ELF Entry Point with Kernel Register Setup
-
-Connect the ELF entry point to where execution begins.
-
-#### Check Entry Point
-
-Inside the build host:
-
-```bash
-readelf -h initramfs/bin/hello
-```
-
-Example output:
-
-```text
-Entry point address:               0x401530
-```
-
-#### Inspect in GDB
-
-Near the end of ELF loading, inspect the instruction pointer setup.
-
-Example:
-
-```gdb
-print/x regs->ip
-```
-
-Example output:
-
-```text
-$1 = 0x401530
-```
-
-Interpretation:
-
-- The ELF header says execution begins at 0x401530.
-- The kernel prepared the process so the CPU begins at that address.
-
-Exact addresses and structures may vary depending on architecture, compiler, static vs dynamic linking, and kernel version.
-
-### Scenario 10: Trace Dynamic Linker Involvement
-
-Understand that dynamically linked programs involve the dynamic linker.
-
-#### Check a Normal Binary
-
-```bash
-file /bin/ls
-```
-
-Example:
-
-```text
-/bin/ls: ELF 64-bit LSB pie executable, x86-64, dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2
-```
-
-Inspect program headers:
-
-```bash
-readelf -l /bin/ls | grep interpreter
-```
-
-Example output:
-
-```text
-[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
-```
-
-Interpretation:
-
-- The executable asks the kernel to start the dynamic linker.
-- The dynamic linker loads required shared libraries.
-- Then the program begins normal execution.
-
-This is why dynamically linked binaries need the correct linker and libraries to exist in the runtime environment.
-
-### Common Problems and Fixes
+### Finding the libraries
 
-#### Problem: Permission Denied
+Our own program has the right loader, but it does not run either:
 
-Example:
-
-```text
-bash: ./hello: Permission denied
-```
-
-Check:
-
-```bash
-ls -l ./hello
-```
-
-Fix:
-
-```bash
-chmod +x ./hello
-```
-
-Interpretation:
-
-```text
-The file exists, but it is not executable.
-```
-
-### Problem: No Such File or Directory
-
-Example:
-
-```text
-bash: ./hello: No such file or directory
-```
-
-Possible causes:
-
-- file path is wrong
-- interpreter is missing
-- dynamic linker is missing
-- required runtime path is missing
-
-Check:
-
-```bash
-ls -l ./hello
-file ./hello
-readelf -l ./hello | grep interpreter
-ldd ./hello
-```
-
-If `file` shows a dynamic interpreter that does not exist, the binary cannot start.
-
-### Problem: Missing Shared Library
-
-Example:
-
-```text
-error while loading shared libraries: libexample.so: cannot open shared object file
-```
-
-Check:
-
-```bash
-ldd ./myapp
-```
-
-Fix:
-
-```bash
-export LD_LIBRARY_PATH=/path/to/lib:$LD_LIBRARY_PATH
-```
-
-or:
-
-```bash
-echo "/path/to/lib" | sudo tee /etc/ld.so.conf.d/myapp.conf
-sudo ldconfig
-```
-
-### Problem: Initramfs Kernel Panic
-
-Example:
-
-```text
-Kernel panic - not syncing: No working init found
-```
-
-Possible causes:
-
-- /init missing
-- /init not executable
-- /init has wrong shebang
-- shell interpreter missing
-- BusyBox not copied correctly
-- initramfs archive created incorrectly
-
-Check initramfs contents:
-
-```bash
-mkdir /tmp/initramfs-check
-cd /tmp/initramfs-check
-zcat /path/to/initramfs.cpio.gz | cpio -idmv
-ls -l init
-file bin/busybox
-```
-
-Fix:
-
-```bash
-chmod +x init
+```console
+$ ./greet
+./greet: error while loading shared libraries: libgreet.so: cannot open shared object file: No such file or directory
+$ readelf -d greet | grep NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libgreet.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+$ ldd greet
+        linux-vdso.so.1 (0x00007f6b25be5000)
+        libgreet.so => not found
+        libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f6b259dc000)
+        /lib64/ld-linux-x86-64.so.2 (0x00007f6b25be7000)
 ```
-
-Make sure `/bin/sh` exists.
 
-### Problem: GDB Breakpoint Does Not Work
+The program contains only the names of its libraries. `ldd` shows what the loader finds for each name. (`linux-vdso.so.1` is not a file. The kernel puts it into every process to make some calls faster.) The directory `lib` is known to nobody, least of all to the loader. That gcc has seen the library when it built the program does not matter now.
 
-Possible causes:
+You can tell the loader in three ways, and it looks in this order:
 
-- function name changed in this kernel version
-- debug symbols are missing
-- KASLR is enabled
-- wrong vmlinux file is loaded
-- kernel was optimized in a way that changes symbol visibility
+![The loader looks in LD_LIBRARY_PATH, then in the RUNPATH of the program, then in the cache, then in the standard directories](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/exec_search.svg)
 
-Check symbols:
+The variable `LD_LIBRARY_PATH` is the quickest, and good for a test. Do not set it in `~/.profile`. It is valid for every program you start, and sooner or later one of them gets a wrong library from there.
 
-```gdb
-info functions execve
-info functions binary_handler
-info functions load_elf
+```console
+$ LD_LIBRARY_PATH=$PWD/lib ./greet
+hello
 ```
 
-Make sure GDB uses:
+The second way is a path inside the program, the `RUNPATH`. `$ORIGIN` stands for the directory of the program, so the two can be moved together. It is the usual way for software that brings its libraries along:
 
-```text
-linux/vmlinux
+```console
+$ gcc -o greet main.c -Llib -lgreet -Wl,-rpath,'$ORIGIN/lib'
+$ readelf -d greet | grep RUNPATH
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/lib]
+$ ./greet
+hello
+$ cp -r greet lib /tmp
+$ /tmp/greet
+hello
 ```
-
-not only the compressed `bzImage`.
-
-### Useful Command Summary
 
-Observe execution:
+(Old programs may have an `RPATH` instead. It does the same but comes before `LD_LIBRARY_PATH`, so you cannot try another library with the variable. Linkers have changed to `RUNPATH` for this reason.)
 
-```bash
-strace -e execve ls
-strace -f -e execve bash -c 'ls | wc -l'
-```
+The third way is for the whole system. The loader does not search the disk. It looks into a list, `/etc/ld.so.cache`, which `ldconfig` makes from the standard directories and from those in `/etc/ld.so.conf.d/`:
 
-Inspect binaries:
-
-```bash
-file ./program
-readelf -h ./program
-readelf -l ./program
-ldd ./program
+```console
+$ gcc -o greet main.c -Llib -lgreet
+$ sudo mkdir /opt/greet
+$ sudo cp lib/libgreet.so /opt/greet/
+$ echo /opt/greet | sudo tee /etc/ld.so.conf.d/greet.conf
+/opt/greet
+$ ./greet
+./greet: error while loading shared libraries: libgreet.so: cannot open shared object file: No such file or directory
+$ sudo ldconfig
+$ ./greet
+hello
+$ /usr/sbin/ldconfig -p | grep greet
+        libgreet.so (libc6,x86-64) => /opt/greet/libgreet.so
 ```
 
-Compile test programs:
+Forgetting `ldconfig` is the usual mistake after installing a library by hand. Packages run it for you.
 
-```bash
-gcc -o hello hello.c
-gcc -static -o hello-static hello.c
-```
+If the wrong library is found, or none, ask the loader itself. With `LD_DEBUG=libs` it reports each step:
 
-Library cache:
-
-```bash
-sudo ldconfig
-ldconfig -p | grep library
+```console
+$ LD_DEBUG=libs ./greet 2>&1 | grep -A3 'find library=libgreet'
+       839:     find library=libgreet.so [0]; searching
+       839:      search cache=/etc/ld.so.cache
+       839:       trying file=/opt/greet/libgreet.so
+       839:
 ```
 
-Kernel build:
+There is one exception. If a program runs with more rights than its user, as `passwd` does, the loader ignores `LD_LIBRARY_PATH`. Otherwise anybody could give it a library of his own and would have code running as root:
 
-```bash
-git clone https://github.com/torvalds/linux.git
+```console
+$ sudo rm /etc/ld.so.conf.d/greet.conf && sudo ldconfig
+$ cp greet special
+$ sudo chown root special
+$ sudo chmod u+s special
+$ LD_LIBRARY_PATH=$PWD/lib ./greet
+hello
+$ LD_LIBRARY_PATH=$PWD/lib ./special
+./special: error while loading shared libraries: libgreet.so: cannot open shared object file: No such file or directory
+```
+
+Be careful with `ldd` as well. It may start the file you want to examine, with the helper that the file names. For a program that you do not trust, take `readelf -d` or `objdump -p`, which only read.
+
+One more error is common: ``version `GLIBC_2.38' not found``. The library was found, but it is older than the one the program was built with. Programs run with a newer glibc than the one they were built with, not with an older one. So build on the oldest system that you want to support.
+
+### With or without libraries
+
+With `-static` the linker copies the needed parts of the libraries into the program. There is no `INTERP`, and no helper:
+
+```console
+$ gcc -static -o greet-static main.c greet.c
+$ gcc -o greet-dynamic main.c greet.c
+$ ls -l greet-static greet-dynamic
+-rwxrwxr-x 1 ada ada  16016 Dec 28 09:00 greet-dynamic
+-rwxrwxr-x 1 ada ada 758488 Dec 28 09:00 greet-static
+$ ldd greet-static
+        not a dynamic executable
+```
+
+The static program is larger, and it runs on nearly any Linux with the same processor. It would have spared Ada the trouble. (With glibc there is a catch. To look up users or host names it still wants to load libraries. musl does not have this problem.) It starts faster too, because nothing has to be searched and connected:
+
+![Time to start and end a static program, a dynamic one, one with many libraries, a shell script and a Python script](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/exec_start.svg)
+
+Yet distributions build nearly everything dynamically. If a hole is found in OpenSSL, one package is replaced, and all programs are safe after a restart. Of static programs you would have to find and rebuild each one. A library in memory is also shared by all programs that use it. Static linking is good for a single tool that has to run anywhere, for containers without a system in them, and for the first program after booting.
+
+### The first program of all
+
+That last case makes a good experiment. When the kernel has started, there is one process, and it calls `execve` for a file named `/init` or `/sbin/init`. Nothing says that this has to be systemd. We pack our static program as the only file of a tiny filesystem and start the kernel of our machine with it in a virtual machine:
+
+```console
+$ cat > first.c <<'END'
+> #include <stdio.h>
+> #include <sys/reboot.h>
+> #include <unistd.h>
+> 
+> int main(void) {
+>     printf("hello from process %d\n", getpid());
+>     sleep(1);
+>     reboot(RB_POWER_OFF);
+> }
+> END
+$ mkdir root
+$ gcc -static -o root/init first.c
+$ (cd root && echo init | cpio --quiet -o -H newc) > first.cpio
+$ cp /boot/vmlinuz-$(uname -r) kernel
+$ boot() {
+>     timeout 120 qemu-system-x86_64 -accel tcg -m 256 -nographic -no-reboot -kernel kernel \
+>         -initrd "$1" -append "console=ttyS0 quiet panic=-1" < /dev/null
+> }
+$ boot first.cpio | grep -o 'hello.*'
+hello from process 1
+```
+
+(`-accel tcg` lets QEMU imitate the processor in software. This is slower but works everywhere. On a computer of your own, `-enable-kvm` uses the real processor instead.)
+
+A complete Linux system with one program, and it has the number 1. Such an archive is called an *initramfs*, and your own system starts with one too (see [System Startup](https://github.com/djeada/Linux-Notes/blob/main/notes/system_startup.md)). Now the same with the dynamic program:
+
+```console
+$ gcc -o root/init first.c
+$ (cd root && echo init | cpio --quiet -o -H newc) > second.cpio
+$ boot second.cpio | tr -d '\r' | grep -oE '(Failed|Kernel panic).*'
+Failed to execute /init (error -2)
+Kernel panic - not syncing: No working init found.  Try passing init= option to kernel. See Linux Documentation/admin-guide/init.rst for guidance.
+```
+
+Error -2 is `ENOENT`, no such file. It is Ada's error once more: `/init` is there, its loader is not. This time nobody is left to print a friendly message, and the kernel gives up.
+
+`/init` may also be a script, if its interpreter is there. For small systems people take *BusyBox*, a single static program that contains a shell and a few hundred commands:
+
+```console
+$ mkdir root/bin
+$ cp /usr/bin/busybox root/bin/
+$ cat > root/init <<'END'
+> #!/bin/busybox sh
+> echo "hello from a script, process $$"
+> /bin/busybox poweroff -f
+> END
+$ (cd root && find . | cpio --quiet -o -H newc) > third.cpio
+$ boot third.cpio | grep -o 'hello.*'
+hello from a script, process 1
+```
+
+### Watching the kernel
+
+The kernel can write down when certain functions of its own are called. We pick three that belong to `execve`, limit the record to our process, and then replace ourselves by the program:
+
+```console
+$ cat > watch.sh <<'END'
+> cd /sys/kernel/tracing
+> echo load_script load_elf_binary begin_new_exec > set_ftrace_filter
+> echo $$ > set_ftrace_pid
+> echo function > current_tracer
+> echo > trace
+> cd - > /dev/null
+> exec "$@"
+> END
+$ sudo bash watch.sh /usr/bin/true
+$ sudo grep -oE '[a-z_]+ <-[a-z_]+' /sys/kernel/tracing/trace
+load_script <-bprm_execve
+load_elf_binary <-bprm_execve
+begin_new_exec <-load_elf_binary
+$ chmod 755 plain.sh
+$ sudo bash watch.sh ./plain.sh
+hi
+$ sudo grep -oE '[a-z_]+ <-[a-z_]+' /sys/kernel/tracing/trace
+load_script <-bprm_execve
+load_script <-bprm_execve
+load_elf_binary <-bprm_execve
+begin_new_exec <-load_elf_binary
+$ echo nop | sudo tee /sys/kernel/tracing/current_tracer > /dev/null
+```
+
+Read `A <-B` as "A was called by B". There is a function for each format, and `bprm_execve` offers them the file one after the other. For `true`, `load_script` finds no `#!` and declines. `load_elf_binary` accepts, and with `begin_new_exec` the old program is given up. From this point there is no way back. For our script, `load_script` accepts and puts `/bin/sh` in its place. Then the round begins again with the new file. An interpreter may itself be a script for this reason, up to a depth of a few levels.
+
+The next step would be to stop the kernel there and look around with a debugger. For this you need a kernel built with debug information, and QEMU, which can be controlled by `gdb`. We did not run the following in our test machines, because building a kernel takes too long:
+
+```bash
+git clone --depth 1 https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
 cd linux
 make defconfig
-make menuconfig
-make -j$(nproc)
+scripts/config -e DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT -e GDB_SCRIPTS -d RANDOMIZE_BASE
+make olddefconfig
+make -j"$(nproc)"
 make scripts_gdb
+
+# -s: wait for gdb on port 1234, -S: stop before the first instruction
+qemu-system-x86_64 -m 512 -nographic -s -S -kernel arch/x86/boot/bzImage \
+    -initrd ../first.cpio -append "console=ttyS0"
+
+# in a second terminal
+gdb vmlinux -ex "target remote :1234" -ex "hbreak load_elf_binary" -ex continue
 ```
 
-Initramfs archive:
+A normal kernel starts at a random address (KASLR), and then the breakpoints would miss. Without `RANDOMIZE_BASE` it stays where `vmlinux` says it is. How to configure and build a kernel is described in [Kernel](https://github.com/djeada/Linux-Notes/blob/main/notes/kernel.md).
 
-```bash
-find . -print0 | cpio --null -ov --format=newc | gzip -9 > ../initramfs.cpio.gz
-```
+### Exercises
 
-QEMU boot:
+**1.** Why can `cd` not be a program like `ls`?
 
-```bash
-qemu-system-x86_64 \
-  -kernel linux/arch/x86/boot/bzImage \
-  -initrd initramfs.cpio.gz \
-  -append "console=ttyS0" \
-  -nographic
-```
+<details>
+<summary>Answer</summary>
 
-QEMU with GDB:
+The shell would start it in a copy of itself. The copy would change its current directory, which belongs to the process, and end. The shell would be where it was. So `cd` has to be a command inside the shell, a *builtin*. The same is true of `exec`, `export` and `ulimit`.
 
-```bash
-qemu-system-x86_64 \
-  -kernel linux/arch/x86/boot/bzImage \
-  -initrd initramfs.cpio.gz \
-  -append "console=ttyS0" \
-  -nographic \
-  -s -S
-```
+</details>
 
-GDB:
+**2.** `/usr/bin/true` ends with status 0. Write a script `ok` whose only line is `#!/usr/bin/true`. What does `./ok` do, and what does `sh ok`?
 
-```gdb
-target remote :1234
-break do_execveat_common
-break search_binary_handler
-break load_elf_binary
-continue
-```
+<details>
+<summary>Answer</summary>
 
-### Safe Lab Rules
+`./ok` starts `/usr/bin/true ./ok`. `true` ignores its arguments, so it ends with status 0. `sh ok` starts the shell, for which the line is a comment. A script with nothing but comments also ends with 0. The results are equal, but the ways are not, as `strace -f -e trace=execve` shows.
 
-Kernel and QEMU labs can be complex. Use a safe environment.
+</details>
 
-- Use a virtual machine or disposable lab system.
-- Do not replace your main system kernel.
-- Keep build directories organized.
-- Use static binaries in minimal initramfs environments.
-- Disable KASLR for easier debugging.
-- Expect kernel function names to vary by version.
-- Document the kernel version you are using.
+**3.** Trace `bash -c 'ls | wc -l'` with `strace -f -e trace=execve`. How many processes are there, and how many calls of `execve`?
 
-### Practical Challenges
+<details>
+<summary>Answer</summary>
 
-1. Run `strace -e execve ls` and explain the output.
-2. Write a small C program that calls `execve("/bin/echo", ...)`. Confirm that the original program does not continue after a successful `execve`.
-3. Create a script with a valid shebang and trace its execution. Then create a script with a broken shebang and explain the error.
-4. Compile the same `hello.c` program dynamically and statically. Compare `file` and `ldd` output.
-5. Use `readelf -h` to find the entry point of a compiled program.
-6. Use `readelf -l` to find the dynamic linker requested by a dynamically linked binary.
-7. Build a minimal initramfs with BusyBox and a static `hello` program.
-8. Boot a custom kernel and initramfs with QEMU.
-9. Attach GDB to QEMU and set breakpoints in the exec path.
-10. Write a short report explaining the path from typing a command in the shell to the kernel loading and starting the executable.
+Three processes and three calls: Bash itself, and one copy for each side of the pipe, which become `ls` and `wc`. Without `-f` you see only the first. `strace -c` instead prints a table of all system calls with their number and time.
 
-Once QEMU is waiting for a debugger connection, open another terminal, navigate to your kernel source, and run `gdb vmlinux`. In GDB, do `target remote :1234` and then `continue`. Describe what you see on the QEMU console and why you’re dropped into your initramfs shell.
+</details>
+
+**4.** You remove all libraries from a container image to make it small, and copy only your program into it. Now it does not start: "no such file or directory". What are your two possibilities?
+
+<details>
+<summary>Answer</summary>
+
+The image has the program but not its loader. Either copy the loader and the libraries that `ldd` lists, at the same paths, or link statically (`gcc -static`, or for Go `CGO_ENABLED=0`). Then the program is all that the image needs. If you want to look inside such an image, remember that it has no shell either.
+
+</details>
+
+**5.** Rename a running program, delete it, or compile it again while it runs. What happens?
+
+<details>
+<summary>Answer</summary>
+
+The kernel has the file open, not its name, so renaming and deleting do no harm (see [Inodes and Links](https://github.com/djeada/Linux-Notes/blob/main/notes/inodes_and_symlinks.md)). Writing into the file is different: it is refused with "Text file busy", because its pages may still be needed. `gcc` therefore deletes the old file first and creates a new one. The running program goes on with the old version until it ends.
+
+</details>

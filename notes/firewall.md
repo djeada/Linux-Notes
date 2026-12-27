@@ -1,1779 +1,550 @@
 ## Firewalls
 
-A firewall controls network traffic entering, leaving, or passing through a system.
+A server in an office does three jobs. It shows a web page to everybody, it keeps a database that only one computer needs, and it lets the administrator in over SSH. But the network knows nothing about these intentions. Whoever can reach the server can knock at every door:
 
-A simple way to think about a firewall is:
-
-```text
-A firewall is a rule-based traffic guard.
+```console
+$ curl -sS http://server/
+Fresh bread, 2 euros
+$ curl -sS http://server:5432/
+all our customers
 ```
 
-It checks packets against rules and decides whether to allow, block, reject, forward, or log them.
+The second door leads to the customers, and it is open to the whole building.
 
-```text
-INTERNET TRAFFIC ---> |--------------------------| ---> INTERNAL NETWORK
-   [IP:123.45.67.89]  |                          | [Accepted IP: 123.45.67.89]
-   Port 80 HTTP       |    +----------------+    | Port 80 -> Allowed
-                      |    |   FIREWALL     |    |
-                      |    | Rules Applied: |    |
-   [IP: 98.76.54.32]  |    | - Allow HTTP   |    | [Rejected IP: 98.76.54.32]
-   Port 22 SSH        |    | - Block SSH    |    | Port 22 -> Blocked
-                      |    +----------------+    |
-                      |                          |
-                      |--------------------------|
+A *firewall* is a list of rules in the kernel. The kernel holds every packet against the list, from top to bottom, and the first rule that decides wins: let it in, or throw it away. What remains is to know where the list is placed, what happens when no rule fits, how the kernel remembers connections, and how you avoid throwing yourself out.
+
+One thing comes before all rules. A program that you do not need should not run, and one that is only used on the same machine should listen on 127.0.0.1, see [Ports](https://github.com/djeada/Linux-Notes/blob/main/notes/ports.md). The firewall is for what is left.
+
+The part of the kernel that does the work is called *nftables*, and its command is `nft`. You will also meet `ufw` on Ubuntu, `firewalld` on Red Hat's family, and the older `iptables`. They are different ways to write the same list. We learn how it works with `nft` and then look at the others. In the examples, `server$` is the server, and `$` is the computer `lab` with the address 192.168.50.10, the one that may use the database. `lab` also has a second address, 192.168.50.11, so that it can play a stranger.
+
+### The first list
+
+The rules are in a file. Debian and Ubuntu use `/etc/nftables.conf`, Red Hat's family `/etc/sysconfig/nftables.conf`.
+
+```console
+server$ cat <<'EOF' | sudo tee /etc/nftables.conf > /dev/null
+> #!/usr/sbin/nft -f
+> flush ruleset
+> 
+> table inet filter {
+>     chain input {
+>         type filter hook input priority filter; policy drop;
+> 
+>         ct state established,related accept
+>         iifname "lo" accept
+>         meta l4proto { icmp, ipv6-icmp } accept
+>         tcp dport { 22, 80 } accept
+>         ip saddr 192.168.50.10 tcp dport 5432 accept
+>     }
+> }
+> EOF
+server$ sudo nft -c -f /etc/nftables.conf && sudo nft -f /etc/nftables.conf
 ```
 
-Firewalls are used to:
+`nft -f` loads the file, all of it or, if there is an error, nothing. With `-c` it only checks. Now both addresses of `lab` try the doors:
 
-- allow trusted traffic
-- block unwanted traffic
-- limit exposed services
-- protect servers from scans and attacks
-- restrict access by source IP
-- log suspicious packets
-- rate-limit abusive traffic
-- forward traffic to another port or host
-
-A firewall does not make a vulnerable service safe by itself, but it reduces what can reach that service.
-
-### Basic Firewall Concepts
-
-A firewall rule usually answers these questions:
-
-| Firewall Rule Component | Description                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------- |
-| **Direction**           | Is the traffic **incoming**, **outgoing**, or **forwarded**?                                      |
-| **Protocol**            | Does the rule apply to **TCP**, **UDP**, **ICMP**, or **all protocols**?                          |
-| **Port**                | Which port(s) are affected (e.g., **22**, **80**, **443**, **8080**)?                             |
-| **Source**              | Which IP address or subnet is the traffic coming from?                                            |
-| **Destination**         | Which IP address or subnet is the traffic going to?                                               |
-| **Action**              | What should happen to matching traffic: **allow**, **drop**, **reject**, **log**, or **forward**? |
-
-Example:
-
-```text
-Allow incoming TCP traffic from anywhere to port 22.
+```console
+$ nc -zvw 2 server 80
+Connection to server (192.168.50.20) 80 port [tcp/http] succeeded!
+$ nc -zvw 2 server 5432
+Connection to server (192.168.50.20) 5432 port [tcp/postgresql] succeeded!
+$ nc -zvw 2 -s 192.168.50.11 server 80
+Connection to server (192.168.50.20) 80 port [tcp/http] succeeded!
+$ nc -zvw 2 -s 192.168.50.11 server 5432
+nc: connect to server (192.168.50.20) port 5432 (tcp) timed out: Operation now in progress
 ```
 
-This means SSH is reachable.
+The stranger sees the web page but not the database. Let us read the file from the outside to the inside.
 
-Another example:
+A *table* is a box for rules, and `inet` says that they are for IPv4 and IPv6 together. That matters. A list for IPv4 alone leaves the side door of IPv6 open. A *chain* is a list, and the line `type filter hook input` puts it at the place where packets for this machine come by. `policy drop` answers the question what happens at the end of the list: whatever no rule has accepted is dropped. So you write down what is allowed, and forgetting something makes the server too closed and not too open.
 
-```text
-Deny incoming TCP traffic from anywhere to port 80.
+Then come the rules. Each one has conditions, and at the end a verdict. The last one reads: if the source address is 192.168.50.10, and it is TCP to port 5432, accept. Curly brackets hold several values. `iifname "lo"` is the loopback interface, on which the programs of the server talk to each other.
+
+The rule for ICMP lets in `ping`, but this is not the main reason. ICMP also carries the error messages of the network, for example "your packet is too large for this line", and IPv6 cannot even find its neighbours without it. If you block all of it, you get connections that work for small things and hang for large ones. If you do not want to answer `ping`, block only that one message with `icmp type echo-request drop` in front.
+
+### The first match decides
+
+Someone wants to close the web page for a while and adds a rule at the end:
+
+```console
+server$ sudo nft add rule inet filter input tcp dport 80 drop
+$ curl -sS http://server/
+Fresh bread, 2 euros
 ```
 
-This means HTTP is blocked.
+Nothing has changed. The packet was accepted further up, and nobody reads on. The rule has to come before the other one. `insert` puts it at the top:
 
-### Common Firewall Actions
-
-Firewalls commonly use these actions:
-
-| Firewall Target            | Description                                                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **ACCEPT**                 | Allow the packet to pass.                                                                                              |
-| **DROP**                   | Silently discard the packet without notifying the sender.                                                              |
-| **REJECT**                 | Block the packet and send an error response to the sender.                                                             |
-| **LOG**                    | Record information about the packet, then continue processing subsequent rules.                                        |
-| **DNAT** (Destination NAT) | Rewrite the packet's destination IP address and/or port.                                                               |
-| **SNAT** (Source NAT)      | Rewrite the packet's source IP address.                                                                                |
-| **MASQUERADE**             | Dynamically rewrite the source IP address for NAT, commonly used for internet sharing when the external IP may change. |
-
-`DROP` is quiet. The client may wait until timeout.
-
-`REJECT` is explicit. The client receives a refusal.
-
-Example difference:
-
-| Action     | Client Behavior                                                                                                                   |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **DROP**   | The packet is silently discarded. The client waits and eventually times out.                                                      |
-| **REJECT** | The packet is blocked and an error response is sent. The client quickly receives a "connection refused" or "unreachable" message. |
-
-### Incoming, Outgoing, and Forwarded Traffic
-
-Traffic direction matters.
-
-| Traffic Direction     | Description                                         |
-| --------------------- | --------------------------------------------------- |
-| **Incoming traffic**  | Remote client → this machine                        |
-| **Outgoing traffic**  | This machine → remote server                        |
-| **Forwarded traffic** | One network → this machine/router → another network |
-
-Diagram:
-
-```text
-Incoming:
-Internet ---> Server
-
-Outgoing:
-Server ---> Internet
-
-Forwarded:
-LAN Client ---> Linux Router ---> Internet
+```console
+server$ sudo nft insert rule inet filter input tcp dport 80 counter drop
+$ curl -sSm 2 http://server/
+curl: (28) Connection timed out after 2002 milliseconds
+server$ sudo nft -a list chain inet filter input
+table inet filter {
+        chain input { # handle 1
+                type filter hook input priority filter; policy drop;
+                tcp dport 80 counter packets 2 bytes 120 drop # handle 10
+                ct state established,related accept # handle 2
+                iifname "lo" accept # handle 3
+                meta l4proto { icmp, ipv6-icmp } accept # handle 5
+                tcp dport { 22, 80 } accept # handle 7
+                ip saddr 192.168.50.10 tcp dport 5432 accept # handle 8
+                tcp dport 80 drop # handle 9
+        }
+}
 ```
 
-Most host firewalls focus on incoming traffic.
+`counter` counts the packets that got to this rule, which is the simplest way to see whether a rule is used at all. More than one packet came from a single `curl`, because the client tried again. With `-a` you see a number for each rule, its *handle*, and with this number you can delete it:
 
-Routers, gateways, and NAT systems also care heavily about forwarded traffic.
-
-### Ports and Protocols
-
-Many services listen on well-known ports.
-
-| Port / Protocol    | Service                  |
-| ------------------ | ------------------------ |
-| **22/tcp**         | SSH                      |
-| **53/tcp, 53/udp** | DNS                      |
-| **80/tcp**         | HTTP                     |
-| **443/tcp**        | HTTPS                    |
-| **25/tcp**         | SMTP                     |
-| **3306/tcp**       | MySQL / MariaDB          |
-| **5432/tcp**       | PostgreSQL               |
-| **21/tcp**         | FTP (control connection) |
-
-Check listening services with:
-
-```bash
-sudo ss -tulnp
+```console
+server$ sudo nft delete rule inet filter input handle 10
+$ curl -sSm 2 http://server/
+Fresh bread, 2 euros
 ```
 
-Example output:
+For anything permanent, change the file and load it again. It begins with `flush ruleset`, so the result is always exactly what the file says. (On a machine with Docker or libvirt this line also deletes *their* rules. Write `destroy table inet filter` there, which only removes our own table.)
 
-```text
-Netid State  Local Address:Port  Peer Address:Port Process
-tcp   LISTEN 0.0.0.0:22          0.0.0.0:*         users:(("sshd",pid=1100,fd=3))
-tcp   LISTEN 0.0.0.0:80          0.0.0.0:*         users:(("nginx",pid=2200,fd=6))
+### The memory
+
+The first rule of the list looks unimportant and is the one that everything depends on. Take it away and let the server itself fetch something:
+
+```console
+server$ curl -sSm 2 http://lab/
+firmware 1.7
+server$ sudo nft delete rule inet filter input handle 2
+server$ curl -sSm 2 http://lab/
+curl: (28) Connection timed out after 2002 milliseconds
+server$ sudo nft -f /etc/nftables.conf
 ```
 
-Interpretation:
+The question went out, and the answer was dropped on its way in. It comes from port 80 of the other machine to some random port of ours, and no rule allows that port. We cannot open all of them.
 
-- sshd is listening on TCP port 22.
-- nginx is listening on TCP port 80.
-- A firewall can decide whether remote clients can reach those ports.
+So the kernel keeps a list of the connections it has seen (*connection tracking*, `conntrack`). A packet that belongs to one of them has the state `established`, and `related` is something like an error message about one of them. The first rule accepts these, so all the others only have to decide about the first packet of a connection. The list can be looked at:
 
-### Firewall Tools on Linux
-
-Linux has several firewall management tools.
-
-Common ones include:
-
-- iptables
-- nftables
-- ufw
-- firewalld
-
-This note focuses on:
-
-- iptables
-- ufw
-- firewalld
-
-A simple comparison:
-
-| Firewall Tool                    | Description                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **iptables**                     | Low-level and powerful firewall framework; commonly found on older Linux systems.                                |
-| **ufw** (Uncomplicated Firewall) | Simple and beginner-friendly firewall interface; commonly used on Ubuntu.                                        |
-| **firewalld**                    | Zone-based, dynamic firewall management tool; commonly used on Fedora, RHEL, CentOS, AlmaLinux, and Rocky Linux. |
-
-Modern systems often use `nftables` underneath, even when administrators use higher-level tools such as `firewalld` or `ufw`.
-
-### Safety Warning for Remote Servers
-
-Firewall mistakes can lock you out of a remote server.
-
-Before changing firewall rules over SSH:
-
-- allow SSH first
-- know your current source IP
-- use a temporary rollback plan
-- keep a second session open
-- avoid setting default deny before allowing SSH
-- test carefully
-
-A safe pattern is:
-
-1. Allow SSH from your trusted IP.
-2. Confirm the rule exists.
-3. Only then enable stricter defaults.
-4. Test with a new SSH session before closing the old one.
-
-On remote servers, a bad firewall command can cause this:
-
-- You block port 22.
-- Your SSH session disconnects.
-- You cannot reconnect.
-- Recovery may require console, cloud rescue mode, or provider access.
-
-### `iptables`
-
-`iptables` is a low-level firewall tool for managing packet filtering rules.
-
-It uses tables, chains, and rules.
-
-The most common table for basic filtering is:
-
-```text
-filter
+```console
+server$ sudo conntrack -L -d 192.168.50.10 2> /dev/null | tr -s ' ' | cut -d' ' -f1-8
+tcp 6 117 TIME_WAIT src=192.168.50.20 dst=192.168.50.10 sport=34238 dport=80
 ```
 
-The default chains in the filter table are:
+The number before the state says for how many more seconds the kernel keeps the entry.
 
-- INPUT
-- FORWARD
-- OUTPUT
+There is a consequence that surprises many people. A new rule that forbids something does not end the connections that already exist. If you block an attacker who is already inside, cut his connection too, with `sudo conntrack -D -s ADDRESS`.
 
-Diagram:
+### Drop or reject
 
-```text
-Packet entering local machine
-        |
-        v
-INPUT chain
-        |
-        v
-local service, if allowed
+`drop` throws the packet away and says nothing. `reject` sends an error back. For the other side, the difference is large. We measured what a client does in both cases:
 
+![A rejected client knows it within a millisecond. A dropped one asks eleven times and gives up after 134 seconds](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/firewall_drop_reject.svg)
 
-Packet leaving local machine
-        |
-        v
-OUTPUT chain
-        |
-        v
-network
+The rejected client has its answer at once. The other one believes that its packet was lost, asks again after one second, five times in a row, and then waits 2, 4, 8, 16, 32 and at last 64 seconds. That is 134 seconds in which a user looks at an empty window. (Kernels before 6.5 begin to double at once and give up after 1 + 2 + 4 + … + 64 = 127 seconds.)
 
+In your own network, `reject` is kinder, because a mistake shows at once and with a clear message. Towards the internet, `drop` is common. It sends nothing to forged addresses and slows down scanners. It does not make you invisible, though. `nmap` calls such a port *filtered*.
 
-Packet passing through machine
-        |
-        v
-FORWARD chain
-        |
-        v
-another network
+`reject` alone answers with the ICMP message "port unreachable", and programs say "Connection refused". `nmap`, when it runs as root, can still tell the difference and calls the port filtered. After `reject with tcp reset`, the port looks exactly like one on which nobody listens.
+
+### Do not lock yourself out
+
+You work on a distant server over SSH, load a new list, and the session freezes. Everybody does this once. The accident below is a classic. Somebody wants to start again from an empty list and types `nft flush chain`, which deletes all rules and leaves the policy, `drop`.
+
+The remedy is to arrange the rescue *before* the change. `systemd-run` starts a command after some time. If all went well, you cancel it, and if you are locked out, you only have to wait:
+
+```console
+server$ sudo systemd-run --unit=undo --on-active=8s --timer-property=AccuracySec=1s nft flush ruleset
+Running timer as unit: undo.timer
+Will run service as unit: undo.service
+server$ (sleep 1; sudo nft flush chain inet filter input) &
+$ sleep 2; nc -zvw 2 server 22
+nc: connect to server (192.168.50.20) port 22 (tcp) timed out: Operation now in progress
+$ sleep 8; nc -zvw 2 server 22
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
 ```
 
-### Viewing `iptables` Rules
+After eight seconds the door is open again. In real life take five minutes, and use `sudo systemctl stop undo.timer` to cancel. Check the new rules with a *second* session. The old one proves nothing, since it is an established connection. If your provider offers a console in the browser, find out where it is before you need it.
 
-Use:
+### Too many, and who was it?
 
-```bash
-sudo iptables -L
+SSH has to be open for the administrator, and so robots try passwords there all day long. A limit helps. nftables works with a bucket of tokens. Each packet takes one, new ones drop in at a constant rate, and the size of the bucket is the *burst*. We sent 40 packets per second against `limit rate 10/second burst 20 packets`:
+
+![Of 40 packets per second the first 26 pass, then exactly 10 per second](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/firewall_limit.svg)
+
+After t seconds, 20 + 10t tokens have been there and 40t packets have come. The bucket is empty when 20 + 10t = 40t, which gives t = 0.67 seconds and 26 packets. After that, 10 per second pass. In the measurement it was 26 as well.
+
+Such a limit counts everybody together, so a single robot can use up all tokens and lock out the administrator. It is better to count per address. For this, nftables fills a *set* by itself. Here is the complete list for our server, with a limit for SSH and a log:
+
+```console
+server$ cat <<'EOF' | sudo tee /etc/nftables.conf > /dev/null
+> #!/usr/sbin/nft -f
+> flush ruleset
+> 
+> table inet filter {
+>     set knocking { type ipv4_addr; flags dynamic; timeout 1m; }
+> 
+>     chain input {
+>         type filter hook input priority filter; policy drop;
+> 
+>         ct state established,related accept
+>         iifname "lo" accept
+>         meta l4proto { icmp, ipv6-icmp } accept
+>         tcp dport 80 accept
+>         ip saddr 192.168.50.10 tcp dport 5432 accept
+> 
+>         tcp dport 22 add @knocking { ip saddr limit rate over 4/minute burst 4 packets } reject
+>         tcp dport 22 accept
+> 
+>         limit rate 10/minute log prefix "denied: "
+>     }
+> }
+> EOF
+server$ sudo nft -f /etc/nftables.conf
+$ for i in 1 2 3 4 5 6; do nc -zvw 1 server 22; done
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
+nc: connect to server (192.168.50.20) port 22 (tcp) failed: Connection refused
+nc: connect to server (192.168.50.20) port 22 (tcp) failed: Connection refused
+$ nc -zvw 1 -s 192.168.50.11 server 22
+Connection to server (192.168.50.20) 22 port [tcp/ssh] succeeded!
 ```
 
-A more useful version includes numbers and numeric ports:
+After four attempts 192.168.50.10 is turned away, while the other address can still get in. For an attacker with ten thousand addresses this is no obstacle, and it does not replace good [keys for SSH](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md). It takes away the noise.
 
-```bash
-sudo iptables -L -n -v --line-numbers
+The last rule has no verdict. `log` writes a line and the packet moves on, here to the end of the list, where the policy drops it. The limit is needed there as well, or a scanner fills your disk with messages. The lines are in the log of the kernel:
+
+```console
+$ nc -zw 1 -s 192.168.50.11 server 5432
+server$ sudo journalctl -k -o cat | grep 'denied.*DPT=5432' | tail -1 | tr ' ' '\n' | grep -E '^(IN|SRC|DST|PROTO|SPT|DPT)='
+IN=enp0s4
+SRC=192.168.50.11
+DST=192.168.50.20
+PROTO=TCP
+SPT=55819
+DPT=5432
 ```
 
-Example output:
+`SPT` and `DPT` are the ports of the source and the destination.
 
-```text
-Chain INPUT (policy ACCEPT)
-num  pkts bytes target  prot opt in  out source      destination
-1    1200  96K ACCEPT  all  --  *   *   0.0.0.0/0   0.0.0.0/0   ctstate RELATED,ESTABLISHED
-2       5  420 DROP    icmp --  *   *   0.0.0.0/0   0.0.0.0/0   icmp echo-request
-3     200 18K ACCEPT  tcp  --  *   *   0.0.0.0/0   0.0.0.0/0   tcp dpt:22
-4      20 1600 ACCEPT tcp  --  *   *   0.0.0.0/0   0.0.0.0/0   tcp dpt:80
+### Five places
 
-Chain FORWARD (policy DROP)
-num  pkts bytes target  prot opt in  out source          destination
-1       0    0 ACCEPT  all  --  *   *   192.168.1.0/24  192.168.1.0/24
-2       0    0 DROP    all  --  *   *   0.0.0.0/0       0.0.0.0/0
+So far all our rules were at the place `input`. The kernel has five places at which a chain can stand:
 
-Chain OUTPUT (policy ACCEPT)
-num  pkts bytes target  prot opt in  out source      destination
+![A packet for this machine passes prerouting and input, one that is passed on goes through prerouting, forward and postrouting, and one from a local program through output and postrouting](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/firewall_hooks.svg)
+
+`input` only sees packets for the machine itself. What is passed on to another machine goes through `forward`. This is about routers, but also about containers and virtual machines, which live in a small network inside your computer. A rule in `input` does not protect them.
+
+`output` is for packets from local programs. Most servers let everything out. If you want to forbid something, it looks the same:
+
+```console
+server$ sudo nft add chain inet filter output '{ type filter hook output priority filter; }'
+server$ sudo nft add rule inet filter output ip daddr 192.168.50.10 tcp dport 80 reject
+server$ curl -sSm 2 http://lab/
+curl: (7) Failed to connect to lab port 80 after 0 ms: Could not connect to server
 ```
 
-Interpretation:
+Rules know addresses and not names. You may write a name into a rule, but `nft` looks it up once, when the rule is loaded, and a large web site has many addresses that change. To block web sites by name, use a DNS server or a proxy that filters.
 
-- INPUT policy is ACCEPT.
-- Established connections are allowed.
-- ICMP echo requests are dropped.
-- SSH on port 22 is allowed.
-- HTTP on port 80 is allowed.
-- FORWARD policy is DROP.
-- OUTPUT policy is ACCEPT.
+### Changing addresses on the way
 
-### `iptables` Rule Order
+At `prerouting` and `postrouting`, addresses can be rewritten. This is NAT, *network address translation*. Behind our server is a small network with a printer, 10.30.0.5. The printer wants to get an update from `lab`, but `lab` has no idea where 10.30.0.5 is and cannot answer. (The server forwards packets, see [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md). In the examples, `printer` stands for `sudo ip netns exec printer`, which runs a command there.)
 
-Rule order matters.
-
-iptables checks rules from top to bottom.
-
-```text
-Packet arrives
-    |
-    v
-Rule 1 match? yes -> action
-    |
-    no
-    v
-Rule 2 match? yes -> action
-    |
-    no
-    v
-Rule 3 match? yes -> action
-    |
-    no
-    v
-Default policy
+```console
+server$ printer curl -sSm 2 http://192.168.50.10/
+curl: (28) Connection timed out after 2002 milliseconds
+server$ cat <<'EOF' | sudo nft -f -
+> table ip nat {
+>     chain postrouting {
+>         type nat hook postrouting priority srcnat;
+>         ip saddr 10.30.0.0/24 oifname "enp0s4" masquerade
+>     }
+>     chain prerouting {
+>         type nat hook prerouting priority dstnat;
+>         iifname "enp0s4" tcp dport 8080 dnat to 10.30.0.5:80
+>         tcp dport 8000 redirect to :80
+>     }
+> }
+> EOF
+server$ printer curl -sSm 2 http://192.168.50.10/
+firmware 1.7
+$ tail -1 /tmp/access.log
+192.168.50.20 - - [28/Dec/2026 09:00:38] "GET / HTTP/1.1" 200 -
 ```
 
-If a broad `DROP` rule appears before an `ACCEPT` rule, the later `ACCEPT` may never be reached.
+`masquerade` puts the address of the server in place of the printer's, and `lab` sees a visitor from 192.168.50.20 in its log. When the answer comes back, the server finds the connection in its memory and restores the old address. This is what your router does at home, where one public address serves the whole family. If the outer address never changes, `snat to ADDRESS` does the same with less work.
 
-Example bad order:
+The other chain works in the opposite direction. `dnat` passes a port of the server on to another machine, and `redirect` to another port of the same one:
 
-- DROP all traffic
-- ACCEPT port 22
-
-The SSH allow rule is useless because traffic was already dropped.
-
-### Adding an `iptables` Rule
-
-Allow incoming HTTP:
-
-```bash
-sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+```console
+$ curl -sS http://server:8080/
+printer: ready
+$ curl -sS http://server:8000/
+Fresh bread, 2 euros
 ```
 
-Meaning:
+The first is known as *port forwarding*. It opens a door to a machine that could not be reached before, so allow it in `forward` only for those who need it. Note that the rewriting takes place before `input` and `forward`. A rule there sees the new address and the new port, 80 and not 8080.
 
-| iptables Option | Description                                               |
-| --------------- | --------------------------------------------------------- |
-| **-A INPUT**    | Append a rule to the **INPUT** chain.                     |
-| **-p tcp**      | Match **TCP** packets.                                    |
-| **--dport 80**  | Match packets with destination port **80**.               |
-| **-j ACCEPT**   | Jump to the **ACCEPT** target and allow matching packets. |
+### After a reboot
 
-Allow SSH:
+Rules live in the kernel, and after a reboot they are gone. The service `nftables` loads the file when the system starts:
 
-```bash
-sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+```console
+server$ sudo systemctl enable nftables
+Created symlink '/etc/systemd/system/sysinit.target.wants/nftables.service' → '/usr/lib/systemd/system/nftables.service'.
 ```
 
-Block ping:
+If you made changes by hand and want to keep them, `sudo nft list ruleset` prints everything in the format of the file.
 
-```bash
-sudo iptables -A INPUT -p icmp --icmp-type echo-request -j DROP
-```
+### ufw
 
-### Deleting an `iptables` Rule
+On Ubuntu you will usually find `ufw`, the *uncomplicated firewall*. It writes a good list for you, with the memory, the loopback and the ICMP rules already in it. You only name the ports. We clear our own rules, and describe the same server again:
 
-First list with line numbers:
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-Example:
-
-```text
-Chain INPUT (policy ACCEPT)
-num  target  prot source      destination
-1    ACCEPT  tcp  0.0.0.0/0   0.0.0.0/0   tcp dpt:22
-2    ACCEPT  tcp  0.0.0.0/0   0.0.0.0/0   tcp dpt:80
-```
-
-Delete rule 2:
-
-```bash
-sudo iptables -D INPUT 2
-```
-
-Interpretation:
-
-- The second rule in the INPUT chain is removed.
-- If that rule allowed HTTP, HTTP may now be blocked depending on other rules and policy.
-
-### Saving `iptables` Rules
-
-iptables changes are usually runtime-only unless saved.
-
-On Debian-based systems:
-
-```bash
-sudo iptables-save | sudo tee /etc/iptables/rules.v4
-```
-
-You may need:
-
-```bash
-sudo apt install iptables-persistent
-```
-
-On older Red Hat-based systems:
-
-```bash
-sudo service iptables save
-```
-
-Important:
-
-```text
-If rules are not saved, they may disappear after reboot.
-```
-
-### `ufw`
-
-UFW stands for Uncomplicated Firewall.
-
-It provides a simpler interface for common firewall tasks.
-
-It is common on Ubuntu and beginner-friendly systems.
-
-Check status:
-
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
+```console
+server$ sudo nft flush ruleset; sudo systemctl disable --quiet nftables
+server$ sudo ufw allow 22/tcp
+Rules updated
+Rules updated (v6)
+server$ sudo ufw allow http
+Rules updated
+Rules updated (v6)
+server$ sudo ufw allow from 192.168.50.10 to any port 5432 proto tcp
+Rules updated
+server$ sudo ufw default deny incoming
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+server$ sudo ufw --force enable
+Firewall is active and enabled on system startup
+server$ sudo ufw status numbered
 Status: active
 
      To                         Action      From
      --                         ------      ----
 [ 1] 22/tcp                     ALLOW IN    Anywhere
 [ 2] 80/tcp                     ALLOW IN    Anywhere
-[ 3] 443/tcp                    ALLOW IN    Anywhere
-[ 4] 1000:2000/tcp              ALLOW IN    192.168.1.0/24
-[ 5] 22/tcp                     ALLOW IN    Anywhere (v6)
-[ 6] 80/tcp                     ALLOW IN    Anywhere (v6)
-[ 7] 443/tcp                    ALLOW IN    Anywhere (v6)
+[ 3] 5432/tcp                   ALLOW IN    192.168.50.10
+[ 4] 22/tcp (v6)                ALLOW IN    Anywhere (v6)
+[ 5] 80/tcp (v6)                ALLOW IN    Anywhere (v6)
 ```
 
-Interpretation:
+The order of these commands is deliberate. SSH is allowed *before* the firewall is switched on. (`--force` leaves out the question whether you are sure.) `ufw` keeps the rules over a reboot.
 
-- UFW is active.
-- SSH, HTTP, and HTTPS are allowed from anywhere.
-- Ports 1000 through 2000 are allowed only from 192.168.1.0/24.
-- IPv6 versions of some rules also exist.
+Here, too, the first match decides, and new rules go to the end. So if you want to keep 192.168.50.11 out of the web page, `deny` alone is not enough. It has to come before `allow`:
 
-### Basic `ufw` Commands
-
-Allow SSH:
-
-```bash
-sudo ufw allow ssh
+```console
+server$ sudo ufw deny from 192.168.50.11 to any port 80 proto tcp
+Rule added
+$ curl -sSm 2 --interface 192.168.50.11 http://server/
+Fresh bread, 2 euros
+server$ sudo ufw delete deny from 192.168.50.11 to any port 80 proto tcp
+Rule deleted
+server$ sudo ufw insert 1 deny from 192.168.50.11 to any port 80 proto tcp
+Rule inserted
+$ curl -sSm 2 --interface 192.168.50.11 http://server/
+curl: (28) Connection timed out after 2002 milliseconds
 ```
 
-Allow port 22 explicitly:
+`ufw deny` drops the packet, and `ufw reject` answers with an error. `sudo ufw delete 1` removes a rule by its number, after which the others move up. `sudo ufw limit ssh` turns an address away from its sixth attempt within 30 seconds on. `sudo ufw deny out to ADDRESS` is for the other direction. Blocked packets are in the log of the kernel with the prefix `[UFW BLOCK]`.
 
-```bash
-sudo ufw allow 22/tcp
-```
+A warning for users of Docker. A port that you publish with `docker run -p` is rewritten and forwarded before `ufw` sees it, so it is open to everybody although `ufw status` says otherwise. Publish it as `-p 127.0.0.1:8080:80` if it is only for this machine. See [Containers and Docker](https://github.com/djeada/Linux-Notes/blob/main/notes/containers_and_docker.md).
 
-Allow HTTP:
+### firewalld
 
-```bash
-sudo ufw allow http
-```
+Fedora, RHEL and AlmaLinux use `firewalld`. (It also exists for Debian, where we run it here. Use only one manager at a time.) Its idea is that a computer lives in several networks and trusts them differently. A *zone* is a degree of trust with a list of what is allowed. Every packet belongs to exactly one zone, chosen by its source address or by the card at which it arrived, and otherwise it falls into the default zone.
 
-Allow HTTPS:
-
-```bash
-sudo ufw allow https
-```
-
-Deny HTTP:
-
-```bash
-sudo ufw deny http
-```
-
-Delete a numbered rule:
-
-```bash
-sudo ufw status numbered
-sudo ufw delete 2
-```
-
-Enable UFW:
-
-```bash
-sudo ufw enable
-```
-
-Disable UFW:
-
-```bash
-sudo ufw disable
-```
-
-### UFW Default Policies
-
-A common safe server policy is:
-
-```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow ssh
-sudo ufw enable
-```
-
-Meaning:
-
-- Block unsolicited inbound traffic.
-- Allow outbound traffic initiated by the server.
-- Allow SSH so administrators can connect.
-- Enable the firewall.
-
-On a remote server, allow SSH before enabling UFW.
-
-### `firewalld`
-
-`firewalld` is a dynamic firewall manager commonly used on Fedora, RHEL, CentOS, AlmaLinux, and Rocky Linux.
-
-It organizes rules into zones.
-
-A zone represents a trust level.
-
-Examples:
-
-| Firewalld Zone | Description                                                              |
-| -------------- | ------------------------------------------------------------------------ |
-| **public**     | For untrusted networks; only explicitly allowed services are accessible. |
-| **home**       | For home networks with a moderate level of trust.                        |
-| **work**       | For work networks with trusted devices and services.                     |
-| **internal**   | For internal trusted networks.                                           |
-| **trusted**    | All network traffic is allowed.                                          |
-| **drop**       | Incoming traffic is silently dropped.                                    |
-| **block**      | Incoming traffic is rejected with an error response.                     |
-
-Diagram:
-
-```text
-eth0 connected to internet
-        |
-        v
-public zone
-        |
-        v
-allow ssh, http, https
-
-
-eth1 connected to office LAN
-        |
-        v
-internal zone
-        |
-        v
-allow more trusted services
-```
-
-### Runtime vs Permanent Configuration
-
-firewalld has two configurations:
-
-- runtime      active now, lost after reload or reboot
-- permanent    saved on disk, used after reload or reboot
-
-Commands without `--permanent` usually affect runtime only.
-
-Commands with `--permanent` save the rule, but the rule usually needs reload before it becomes active.
-
-Common pattern:
-
-```bash
-sudo firewall-cmd --permanent --add-service=http
-sudo firewall-cmd --reload
-```
-
-### Viewing firewalld Rules
-
-List active zone configuration:
-
-```bash
-sudo firewall-cmd --list-all
-```
-
-Example output:
-
-```text
-public (active)
+```console
+server$ sudo ufw disable
+Firewall stopped and disabled on system startup
+server$ sudo systemctl start firewalld
+server$ sudo firewall-cmd --list-all | grep -vE ': *$'
+public (default, active)
   target: default
-  interfaces: eth0
-  services: ssh dhcpv6-client http https
-  ports: 8080/tcp 9090/tcp
+  ingress-priority: 0
+  egress-priority: 0
+  icmp-block-inversion: no
+  services: dhcpv6-client ssh
+  forward: yes
   masquerade: no
-  forward-ports:
-  rich rules:
-    rule family="ipv4" source address="192.168.0.0/24" accept
-    rule family="ipv4" source address="10.0.0.0/8" port port="443" protocol="tcp" accept
+$ nc -zvw 2 server 80
+nc: connect to server (192.168.50.20) port 80 (tcp) failed: No route to host
 ```
 
-Interpretation:
+Only SSH and the DHCP client of IPv6 are allowed. `firewalld` does not drop but rejects, and with a message that `nc` reports as "No route to host". Remember this, or you will look for the fault in the routes.
 
-- The active zone is public.
-- Interface eth0 is assigned to it.
-- SSH, HTTP, and HTTPS are allowed.
-- Custom ports 8080/tcp and 9090/tcp are allowed.
-- There are rich rules for specific source networks.
+There are two lists, the one that is active now (*runtime*) and the one on the disk (*permanent*). This is where most mistakes happen:
 
-Check zones:
-
-```bash
-sudo firewall-cmd --get-zones
-sudo firewall-cmd --get-default-zone
-sudo firewall-cmd --get-active-zones
+```console
+server$ sudo firewall-cmd --add-service=http
+success
+$ nc -zvw 2 server 80
+Connection to server (192.168.50.20) 80 port [tcp/http] succeeded!
+server$ sudo firewall-cmd --reload
+success
+$ nc -zvw 2 server 80
+nc: connect to server (192.168.50.20) port 80 (tcp) failed: No route to host
 ```
 
-### Adding and Removing firewalld Rules
+Without `--permanent` the change works at once and is gone after a reload or a reboot. With `--permanent` it is written to the disk and does *not* work until you reload:
 
-Allow SSH permanently:
-
-```bash
-sudo firewall-cmd --permanent --add-service=ssh
-sudo firewall-cmd --reload
+```console
+server$ sudo firewall-cmd --permanent --add-service=http
+success
+server$ sudo firewall-cmd --list-services
+dhcpv6-client ssh
+server$ sudo firewall-cmd --reload
+success
+server$ sudo firewall-cmd --list-services
+dhcpv6-client http ssh
 ```
 
-Allow a custom port:
+A good way to use both is to try something without `--permanent` and, if it works, to keep it with `sudo firewall-cmd --runtime-to-permanent`. With `--timeout=5m`, a rule removes itself again, which is a protection against locking yourself out.
 
-```bash
-sudo firewall-cmd --permanent --add-port=8443/tcp
-sudo firewall-cmd --reload
+A *service* is a name for one or more ports, and `--add-port=8443/tcp` takes the number directly. For the database we make a zone for the one computer that may use it:
+
+```console
+server$ sudo firewall-cmd --permanent --new-zone=office
+success
+server$ sudo firewall-cmd --permanent --zone=office --add-source=192.168.50.10
+success
+server$ sudo firewall-cmd --permanent --zone=office --add-service=ssh --add-service=http
+success
+server$ sudo firewall-cmd --permanent --zone=office --add-port=5432/tcp
+success
+server$ sudo firewall-cmd --reload
+success
+server$ sudo firewall-cmd --get-active-zones
+office
+  sources: 192.168.50.10
+public (default)
+$ nc -zvw 2 server 5432
+Connection to server (192.168.50.20) 5432 port [tcp/postgresql] succeeded!
+$ nc -zvw 2 -s 192.168.50.11 server 5432
+nc: connect to server (192.168.50.20) port 5432 (tcp) failed: No route to host
 ```
 
-Remove HTTP:
+`ssh` and `http` had to be repeated. A packet from 192.168.50.10 is now in the zone `office`, and what `public` allows no longer counts for it.
 
-```bash
-sudo firewall-cmd --permanent --remove-service=http
-sudo firewall-cmd --reload
+For a single exception, a *rich rule* is shorter: `--add-rich-rule='rule family="ipv4" source address="10.0.0.0/8" service name="https" accept'`. Such a rule only adds a permission. If the zone also has the service `https`, everybody can still get in, so you must remove the service there.
+
+The predefined zones go from `drop` (no answer to anybody) and `block` (rejects everything) through `public`, `external`, `dmz`, `work`, `home` and `internal` to `trusted` (everything is allowed). `external` also does the masquerading for a router. With `--zone=internal --change-interface=eth1` you put a card into a zone.
+
+### iptables
+
+For many years, the command for all this was `iptables`, and you will find it in countless instructions and scripts. The ideas are the same: chains, rules, first match decides. The chains are called `INPUT`, `FORWARD` and `OUTPUT`, and they exist from the start.
+
+```console
+server$ sudo systemctl stop firewalld; sudo nft flush ruleset
+server$ sudo iptables -V
+iptables v1.8.11 (nf_tables)
+server$ sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+server$ sudo iptables -A INPUT -p tcp --dport 5432 -j DROP
+server$ sudo iptables -I INPUT 2 -p tcp -s 192.168.50.10 --dport 5432 -j ACCEPT
+server$ sudo iptables -L INPUT -n --line-numbers
+Chain INPUT (policy ACCEPT)
+num  target     prot opt source               destination
+1    ACCEPT     all  --  0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+2    ACCEPT     tcp  --  192.168.50.10        0.0.0.0/0            tcp dpt:5432
+3    DROP       tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:5432
 ```
 
-List again:
+`-A` appends a rule, `-I INPUT 2` inserts it as the second one, `-D INPUT 2` deletes it, and `-P INPUT DROP` sets the policy. `-p` is the protocol, `-s` the source, `--dport` the port of the destination, and `-j` the *target*, which is what we have called the verdict. `-L -v` also shows the counters. `LOG` is a target after which the packet moves on to the next rule, as with `log` in nftables.
 
-```bash
-sudo firewall-cmd --list-all
+Look at the version, `nf_tables`. On current systems, `iptables` is only a translator, and its rules end up in nftables:
+
+```console
+server$ sudo nft list ruleset
+# Warning: table ip filter is managed by iptables-nft, do not touch!
+table ip filter {
+        chain INPUT {
+                type filter hook input priority filter; policy accept;
+                ct state related,established counter packets 5 bytes 536 accept
+                ip saddr 192.168.50.10 tcp dport 5432 counter packets 0 bytes 0 accept
+                tcp dport 5432 counter packets 0 bytes 0 drop
+        }
+}
+server$ sudo iptables-translate -t nat -A PREROUTING -p tcp --dport 8080 -j DNAT --to-destination 10.30.0.5:80
+nft 'add rule ip nat PREROUTING tcp dport 8080 counter dnat to 10.30.0.5:80'
 ```
 
-### firewalld Zones and Interfaces
+`iptables-translate` is a good help if you want to move old rules to a new system. Two things to remember with old instructions. `iptables` only covers IPv4, and everything has to be repeated with `ip6tables`. And the rules are gone after a reboot unless you save them, on Debian with the package `iptables-persistent`, which loads what `iptables-save` has written to `/etc/iptables/rules.v4`.
 
-Move an interface to the internal zone:
+Which one should you use? Take what your distribution comes with: `ufw` on Ubuntu, `firewalld` on Red Hat's family. Both are enough for a normal server. Take `nft` with a file if you want to see and control every rule, on a router for example. Do not mix them. Each one is unaware of the others, and a packet has to be accepted by all of them.
 
-```bash
-sudo firewall-cmd --permanent --zone=internal --change-interface=eth1
-sudo firewall-cmd --reload
-sudo firewall-cmd --zone=internal --list-all
+### Is it the firewall?
+
+A service runs, and nobody can reach it. Before you change rules, find out whether they are to blame.
+
+First, does the program listen, and on which address? `sudo ss -tlnp` tells you. With 127.0.0.1 the firewall is innocent. Second, what does the client see? "Connection refused" mostly means that nobody listens, and a timeout speaks for a firewall. Third, does the packet arrive at all? `sudo tcpdump -ni any port 5432` sees packets before the firewall does. If nothing appears there, the obstacle is on the way, perhaps the firewall of the cloud provider (a *security group*), which none of the tools on your machine can show.
+
+If it arrives and vanishes, let the packet itself tell you what happened. nftables can *trace* it:
+
+```console
+server$ sudo nft -f /etc/nftables.conf
+server$ sudo nft add chain inet filter spy '{ type filter hook prerouting priority -350; }'
+server$ sudo nft add rule inet filter spy tcp dport 5432 meta nftrace set 1
+server$ sudo timeout 4 nft monitor trace > /tmp/trace.txt &
+$ sleep 1; nc -zw 1 -s 192.168.50.11 server 5432
+server$ wait; grep -E 'rule|policy' /tmp/trace.txt | cut -d' ' -f4-
+inet filter spy rule tcp dport 5432 meta nftrace set 1 (verdict continue)
+inet filter spy policy accept
+inet filter input rule limit rate 10/minute burst 5 packets log prefix "denied: " (verdict continue)
+inet filter input policy drop
 ```
 
-Create a custom zone:
+Read it from top to bottom. The packet was marked by our own rule, passed the chain `input` where only the rule with `log` matched, and ended at the policy `drop`. So no rule accepts it, and now you know in which chain something is missing. This also works with the rules of `ufw`, `firewalld` and Docker, however many there are.
 
-```bash
-sudo firewall-cmd --permanent --new-zone=web-admin
-sudo firewall-cmd --permanent --zone=web-admin --add-service=https
-sudo firewall-cmd --permanent --zone=web-admin --add-source=192.168.50.0/24
-sudo firewall-cmd --reload
-```
+If SELinux is active, it can also keep a service from opening a port or a connection. That has nothing to do with the firewall and is described in [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md).
 
-Interpretation:
+### Exercises
 
-- A new zone called web-admin is created.
-- HTTPS is allowed in that zone.
-- Only traffic from 192.168.50.0/24 is associated with it.
-
-### firewalld Rich Rules
-
-Rich rules allow more specific matching.
-
-Allow HTTPS only from `10.0.0.0/8`:
-
-```bash
-sudo firewall-cmd --permanent \
-  --add-rich-rule='rule family="ipv4" source address="10.0.0.0/8" service name="https" accept'
-
-sudo firewall-cmd --reload
-```
-
-List rich rules:
-
-```bash
-sudo firewall-cmd --list-rich-rules
-```
-
-Example output:
+**1.** `sudo ufw status numbered` shows this. Can 203.0.113.25 connect with SSH? How do you repair it?
 
 ```text
-rule family="ipv4" source address="10.0.0.0/8" service name="https" accept
-```
-
-Interpretation:
-
-```text
-Only clients from 10.0.0.0/8 match this HTTPS allow rule.
-```
-
-### Choosing Between `iptables`, `ufw`, and `firewalld`
-
-Use ufw:
-
-- simple host firewall
-- small servers
-- desktops
-- Ubuntu-style systems
-
-Use firewalld:
-
-- zone-based firewalling
-- multiple interfaces
-- enterprise distributions
-- runtime and permanent rule management
-
-Use iptables:
-
-- low-level control
-- legacy systems
-- advanced packet filtering
-- systems without a higher-level firewall manager
-
-Rule of thumb:
-
-- ufw is easiest.
-- firewalld is better for zones.
-- iptables is powerful but easier to misconfigure.
-
-### Scenario 1: Allow SSH but Block HTTP with UFW
-
-Allow remote administration through SSH while blocking web traffic on HTTP port 80.
-
-#### Simulate
-
-Check current status:
-
-```bash
-sudo ufw status numbered
-```
-
-Allow SSH:
-
-```bash
-sudo ufw allow 22/tcp
-```
-
-Deny HTTP:
-
-```bash
-sudo ufw deny 80/tcp
-```
-
-Enable UFW if not already enabled:
-
-```bash
-sudo ufw enable
-```
-
-#### Check
-
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
-Status: active
-
      To        Action      From
      --        ------      ----
-[ 1] 22/tcp    ALLOW IN    Anywhere
-[ 2] 80/tcp    DENY IN     Anywhere
+[ 1] 22/tcp    DENY IN     Anywhere
+[ 2] 22/tcp    ALLOW IN    203.0.113.25
 ```
 
-#### Test
+<details>
+<summary>Answer</summary>
 
-From another machine:
+No, the first rule matches everybody. Delete it with `sudo ufw delete 1`. If the default is to deny, it is not needed at all. Otherwise put the exception first, with `sudo ufw insert 1 allow from 203.0.113.25 to any port 22 proto tcp`. And think about what happens when your provider gives you another address tomorrow.
 
-```bash
-ssh user@SERVER_IP
-curl -I http://SERVER_IP
-```
+</details>
 
-Example SSH result:
+**2.** After `sudo ufw deny 631/tcp`, `ss -tln` still shows `0.0.0.0:631` in the state `LISTEN`. Is the firewall broken? How do you test it?
 
-```text
-user@SERVER_IP's password:
-```
+<details>
+<summary>Answer</summary>
 
-Example HTTP result:
+No. The program listens as before, and the firewall only decides which packets reach it. A test on the server itself also proves nothing, since packets over `lo` are always allowed. Test from another machine with `nc -zvw 2 server 631`. If nobody needs the service, stop it with `systemctl disable --now` in place of the rule.
 
-```text
-curl: (7) Failed to connect to SERVER_IP port 80: Connection refused
-```
+</details>
 
-or:
+**3.** Write the rule for nftables that lets the whole network 192.168.50.0/24, except 192.168.50.99, use NFS (TCP port 2049). Where in our list does it go?
+
+<details>
+<summary>Answer</summary>
 
 ```text
-curl: (28) Connection timed out
+ip saddr 192.168.50.0/24 ip saddr != 192.168.50.99 tcp dport 2049 accept
 ```
 
-Interpretation:
+Several conditions in one rule must all be true. It can go anywhere after the line with `established` and before the line with `log`. The policy takes care of 192.168.50.99 and all the others.
 
-- SSH is allowed, so remote administration works.
-- HTTP is blocked, so web traffic cannot reach port 80.
-- A timeout usually suggests DROP-like behavior.
-- Connection refused may mean no service is listening or the firewall rejected it.
+</details>
 
-### Scenario 2: Deny Incoming by Default and Allow Outgoing
+**4.** With `limit rate 10/second burst 20 packets`, a client sends 15 packets per second for one minute. How many get through? After what time is the first one dropped?
 
-Create a secure default host firewall posture.
+<details>
+<summary>Answer</summary>
 
-#### Simulate
+The bucket loses 15 − 10 = 5 tokens per second, so it is empty after 20 / 5 = 4 seconds. Until then all 60 packets have passed. In the remaining 56 seconds 10 per second pass, 560 in total. Altogether that makes 620 of 900. Or, faster: 20 + 10 · 60 = 620.
 
-```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow ssh
-sudo ufw enable
-```
-
-#### Check
-
-```bash
-sudo ufw status verbose
-```
-
-Example output:
-
-```text
-Status: active
-Logging: on
-Default: deny (incoming), allow (outgoing), disabled (routed)
-New profiles: skip
-
-To                         Action      From
---                         ------      ----
-22/tcp                     ALLOW IN    Anywhere
-```
-
-Interpretation:
-
-- Unsolicited inbound traffic is blocked.
-- Outbound traffic from the server is allowed.
-- SSH remains reachable.
-- This is a common baseline for servers.
-
-### Scenario 3: Block ICMP Echo Requests
-
-Prevent the system from replying to ping requests.
-
-#### iptables Simulation
-
-```bash
-sudo iptables -A INPUT -p icmp --icmp-type echo-request -j DROP
-```
-
-#### Check
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-Example output:
-
-```text
-num  pkts bytes target prot opt source      destination
-1       3   252 DROP   icmp --  0.0.0.0/0   0.0.0.0/0   icmp echo-request
-```
-
-#### Test
-
-From another host:
-
-```bash
-ping SERVER_IP
-```
-
-Example output:
-
-```text
-PING SERVER_IP 56(84) bytes of data.
-Request timeout for icmp_seq 1
-Request timeout for icmp_seq 2
-```
-
-Interpretation:
-
-- The server is not replying to ICMP echo requests.
-- This can reduce casual network discovery.
-- However, blocking all ICMP can also make troubleshooting harder.
-
-#### Remove the Rule
-
-List line numbers:
-
-```bash
-sudo iptables -L INPUT --line-numbers
-```
-
-Delete the matching rule number:
-
-```bash
-sudo iptables -D INPUT 1
-```
-
-### Scenario 4: Allow HTTP Only from One IP Address
-
-Restrict access to a web service so only one trusted client can connect.
-
-#### UFW Simulation
-
-Allow HTTP from one IP:
-
-```bash
-sudo ufw allow from 192.168.1.50 to any port 80 proto tcp
-```
-
-Deny other HTTP traffic:
-
-```bash
-sudo ufw deny 80/tcp
-```
-
-#### Check
-
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
-Status: active
-
-     To        Action      From
-     --        ------      ----
-[ 1] 80/tcp    ALLOW IN    192.168.1.50
-[ 2] 80/tcp    DENY IN     Anywhere
-```
-
-#### Test
-
-From allowed host:
-
-```bash
-curl -I http://SERVER_IP
-```
-
-Example output:
-
-```text
-HTTP/1.1 200 OK
-```
-
-From blocked host:
-
-```bash
-curl -I http://SERVER_IP
-```
-
-Example output:
-
-```text
-curl: (28) Failed to connect: Connection timed out
-```
-
-Interpretation:
-
-- The trusted IP can access HTTP.
-- Other sources are blocked.
-- This is useful for admin panels, staging sites, or private dashboards.
-
-### Scenario 5: Safely Change Firewall Rules on a Remote Server
-
-Avoid locking yourself out while changing firewall rules over SSH.
-
-#### Safe Pattern with UFW
-
-First, find your client IP from the server side:
-
-```bash
-echo "$SSH_CLIENT"
-```
-
-Example output:
-
-```text
-203.0.113.25 53244 22
-```
-
-Allow SSH from your IP:
-
-```bash
-sudo ufw allow from 203.0.113.25 to any port 22 proto tcp
-```
-
-Allow fallback SSH generally if needed:
-
-```bash
-sudo ufw allow 22/tcp
-```
-
-Then set defaults:
-
-```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-```
-
-Enable:
-
-```bash
-sudo ufw enable
-```
-
-Open a new terminal and test a second SSH connection before closing the first.
-
-#### Optional Rollback Timer
-
-Before risky changes, schedule a rollback:
-
-```bash
-echo "sudo ufw disable" | at now + 5 minutes
-```
-
-If the firewall works, cancel the job:
-
-```bash
-atq
-atrm JOB_ID
-```
-
-Interpretation:
-
-- The rollback timer protects against accidental lockout.
-- If you lose SSH access, UFW disables itself after 5 minutes.
-- If everything works, cancel the rollback job.
-
-### Scenario 6: Allow SSH Only from Trusted IPs
-
-Reduce SSH attack surface by allowing only known source addresses.
-
-#### UFW Simulation
-
-Allow trusted IP:
-
-```bash
-sudo ufw allow from 203.0.113.25 to any port 22 proto tcp
-```
-
-Deny other SSH:
-
-```bash
-sudo ufw deny 22/tcp
-```
-
-#### Check
-
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
-Status: active
-
-     To        Action      From
-     --        ------      ----
-[ 1] 22/tcp    ALLOW IN    203.0.113.25
-[ 2] 22/tcp    DENY IN     Anywhere
-```
-
-Interpretation:
-
-- Only 203.0.113.25 can connect to SSH.
-- Other IP addresses are denied.
-- This reduces brute-force exposure.
-
-#### Important Warning
-
-- Do not do this unless you know your trusted IP is stable.
-- If your IP changes, you may lock yourself out.
-
-### Scenario 7: Rate-Limit Incoming Connections
-
-Limit repeated connection attempts to reduce brute-force or abuse.
-
-#### UFW SSH Rate Limit
-
-UFW has a simple built-in rate limit:
-
-```bash
-sudo ufw limit ssh
-```
-
-Check:
-
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
-Status: active
-
-     To        Action      From
-     --        ------      ----
-[ 1] 22/tcp    LIMIT IN    Anywhere
-```
-
-Interpretation:
-
-- UFW allows SSH but rate-limits repeated connection attempts.
-- This can help reduce brute-force attempts.
-
-#### iptables Example
-
-Limit new TCP connections to port 8080:
-
-```bash
-sudo iptables -A INPUT -p tcp --dport 8080 -m conntrack --ctstate NEW \
-  -m limit --limit 100/minute --limit-burst 20 -j ACCEPT
-
-sudo iptables -A INPUT -p tcp --dport 8080 -j DROP
-```
-
-Check:
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-Example output:
-
-```text
-num  pkts bytes target prot source      destination
-1    1000  60K ACCEPT tcp  0.0.0.0/0   0.0.0.0/0 tcp dpt:8080 ctstate NEW limit: avg 100/min burst 20
-2     200  12K DROP   tcp  0.0.0.0/0   0.0.0.0/0 tcp dpt:8080
-```
-
-Interpretation:
-
-- New connections to port 8080 are allowed up to the rate limit.
-- Excess traffic is dropped.
-- This can reduce simple connection floods, but it is not a full DDoS solution.
-
-### Scenario 8: Log Dropped Packets
-
-Record blocked packets for investigation.
-
-#### iptables Simulation
-
-Add a logging rule before a drop rule:
-
-```bash
-sudo iptables -A INPUT -m limit --limit 10/min --limit-burst 5 \
-  -j LOG --log-prefix "iptables denied: " --log-level 4
-
-sudo iptables -A INPUT -j DROP
-```
-
-#### Check Logs
-
-On many systems:
-
-```bash
-sudo journalctl -k | grep "iptables denied"
-```
-
-or:
-
-```bash
-sudo dmesg | grep "iptables denied"
-```
-
-Example log:
-
-```text
-kernel: iptables denied: IN=eth0 OUT= MAC=... SRC=198.51.100.20 DST=203.0.113.10 LEN=60 PROTO=TCP SPT=51512 DPT=23
-```
-
-Interpretation:
-
-- A packet from 198.51.100.20 tried to reach port 23.
-- Port 23 is Telnet, which is usually unsafe.
-- The packet was logged and then dropped.
-
-#### Important Warning
-
-- Always rate-limit firewall logging.
-- Logging every dropped packet can flood logs and hurt performance.
-
-### Scenario 9: Forward Port 8080 to Port 80
-
-Redirect traffic arriving on port 8080 to a service listening on port 80.
-
-#### Local Redirect with iptables
-
-This redirects local incoming TCP port 8080 to port 80:
-
-```bash
-sudo iptables -t nat -A PREROUTING -p tcp --dport 8080 -j REDIRECT --to-port 80
-```
-
-If testing from the same host, also use OUTPUT redirect:
-
-```bash
-sudo iptables -t nat -A OUTPUT -p tcp -o lo --dport 8080 -j REDIRECT --to-port 80
-```
-
-#### Check NAT Rules
-
-```bash
-sudo iptables -t nat -L -n -v --line-numbers
-```
-
-Example output:
-
-```text
-Chain PREROUTING (policy ACCEPT)
-num  pkts bytes target   prot source      destination
-1      10   600 REDIRECT tcp  0.0.0.0/0   0.0.0.0/0 tcp dpt:8080 redir ports 80
-```
-
-#### Test
-
-Run a web server on port 80, then from another host:
-
-```bash
-curl -I http://SERVER_IP:8080
-```
-
-Example output:
-
-```text
-HTTP/1.1 200 OK
-```
-
-Interpretation:
-
-- The client connects to port 8080.
-- iptables redirects the connection to local port 80.
-- The web server responds successfully.
-
-### Scenario 10: Block Outgoing Traffic to a Specific IP
-
-Prevent the server from connecting to a known unwanted destination.
-
-#### UFW Simulation
-
-Block outgoing traffic to a specific IP:
-
-```bash
-sudo ufw deny out to 203.0.113.200
-```
-
-#### Check
+</details>
 
-```bash
-sudo ufw status numbered
-```
-
-Example output:
-
-```text
-Status: active
-
-     To              Action      From
-     --              ------      ----
-[ 1] 203.0.113.200   DENY OUT    Anywhere
-```
-
-#### Test
-
-```bash
-curl http://203.0.113.200
-```
-
-Example output:
-
-```text
-curl: (7) Failed to connect to 203.0.113.200 port 80
-```
-
-Interpretation:
-
-- The local system is blocked from connecting to that IP.
-- Outbound filtering can help prevent compromised systems from calling known malicious infrastructure.
-
-#### Note About Domains
-
-Firewalls usually filter IP addresses, ports, protocols, and interfaces.
-
-Blocking domains is more complicated because domain names can resolve to changing IP addresses.
-
-For domain-based blocking, consider:
-
-- DNS filtering
-- proxy filtering
-- application-layer controls
-- regularly updated IP sets
-
-### Scenario 11: firewalld Public Zone with HTTP and HTTPS
-
-Allow web traffic using firewalld.
-
-#### Simulate
-
-```bash
-sudo firewall-cmd --permanent --add-service=http
-sudo firewall-cmd --permanent --add-service=https
-sudo firewall-cmd --reload
-```
-
-#### Check
-
-```bash
-sudo firewall-cmd --list-all
-```
-
-Example output:
-
-```text
-public (active)
-  services: ssh http https
-  ports:
-```
-
-Interpretation:
-
-- The public zone allows SSH, HTTP, and HTTPS.
-- Web clients should be able to connect if services are listening.
-
-Check listening services:
-
-```bash
-sudo ss -tulnp | grep -E ':80|:443'
-```
-
-### Scenario 12: firewalld Custom Port
-
-Allow a custom TCP port, such as 8443.
-
-#### Simulate
-
-```bash
-sudo firewall-cmd --permanent --add-port=8443/tcp
-sudo firewall-cmd --reload
-```
-
-#### Check
-
-```bash
-sudo firewall-cmd --list-ports
-```
-
-Example output:
-
-```text
-8443/tcp
-```
-
-Interpretation:
-
-- TCP port 8443 is open in the active zone.
-- A service still must be listening on that port for clients to connect.
-
-### Scenario 13: firewalld Runtime vs Permanent Rule
-
-Understand why a rule may disappear after reload.
-
-#### Add Runtime Rule Only
-
-```bash
-sudo firewall-cmd --add-port=9090/tcp
-```
-
-Check:
-
-```bash
-sudo firewall-cmd --list-ports
-```
-
-Example:
-
-```text
-9090/tcp
-```
-
-Reload:
-
-```bash
-sudo firewall-cmd --reload
-```
-
-Check again:
-
-```bash
-sudo firewall-cmd --list-ports
-```
-
-Example:
-
-```text
-```
-
-No output.
-
-Interpretation:
-
-- The rule was runtime-only.
-- It disappeared after reload.
-- Use --permanent for persistent rules.
-
-#### Permanent Fix
-
-```bash
-sudo firewall-cmd --permanent --add-port=9090/tcp
-sudo firewall-cmd --reload
-```
-
-### Scenario 14: Diagnose “Service Is Running but Not Reachable”
-
-Use firewall tools to separate service problems from firewall problems.
-
-#### Symptom
-
-A web service should be reachable, but clients cannot connect.
-
-#### Step 1: Check Service
-
-```bash
-sudo systemctl status nginx
-```
-
-Example:
-
-```text
-Active: active (running)
-```
-
-#### Step 2: Check Listening Port
-
-```bash
-sudo ss -tulnp | grep ':80'
-```
-
-Example:
-
-```text
-tcp LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=2200,fd=6))
-```
-
-Interpretation:
-
-- nginx is running and listening on port 80.
-- If remote clients cannot connect, firewall or network path may be the issue.
-
-#### Step 3: Check Firewall
-
-UFW:
-
-```bash
-sudo ufw status numbered
-```
-
-firewalld:
-
-```bash
-sudo firewall-cmd --list-all
-```
-
-iptables:
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-#### Example Firewall Output
-
-```text
-Status: active
-
-To        Action      From
---        ------      ----
-22/tcp    ALLOW IN    Anywhere
-80/tcp    DENY IN     Anywhere
-```
-
-Interpretation:
-
-- The service is running.
-- The firewall blocks port 80.
-- Allow HTTP or remove the deny rule.
-
-#### Fix with UFW
-
-```bash
-sudo ufw allow 80/tcp
-```
-
-### Scenario 15: Diagnose “Firewall Rule Exists but Still Cannot Connect”
-
-Understand that firewall rules are only one part of connectivity.
-
-#### Checklist
-
-1. Is the service running?
-2. Is the service listening on the expected port?
-3. Is it listening on the correct address?
-4. Does the firewall allow the traffic?
-5. Is the cloud firewall/security group open?
-6. Is the client using the correct IP and port?
-7. Is routing correct?
-8. Is SELinux blocking the service?
-
-Commands:
-
-```bash
-sudo systemctl status SERVICE
-sudo ss -tulnp
-ip addr
-ip route
-sudo ufw status numbered
-sudo firewall-cmd --list-all
-sudo iptables -L -n -v
-```
-
-Example issue:
-
-- Firewall allows port 80.
-- Service listens only on 127.0.0.1:80.
-- Remote clients still cannot connect.
-
-Check:
-
-```bash
-sudo ss -tulnp | grep ':80'
-```
-
-Output:
-
-```text
-tcp LISTEN 0 511 127.0.0.1:80 0.0.0.0:* users:(("nginx",pid=2200,fd=6))
-```
-
-Interpretation:
-
-- The service listens only on localhost.
-- The firewall is not the main problem.
-- Configure the service to listen on the external interface or 0.0.0.0 if appropriate.
-
-### Common Firewall Troubleshooting Workflow
-
-When a connection fails:
-
-1. Identify source IP, destination IP, protocol, and port.
-2. Check whether the service is listening.
-3. Check local firewall rules.
-4. Check cloud or upstream firewall rules.
-5. Test from the client.
-6. Check logs and packet counters.
-7. Confirm rule order.
-8. Confirm persistence after reboot or reload.
-
-### Step 1: Identify the Traffic
-
-Example:
-
-| Field         | Value          |
-| ------------- | -------------- |
-| **Client IP** | `192.168.1.50` |
-| **Server IP** | `192.168.1.10` |
-| **Protocol**  | TCP            |
-| **Port**      | 443            |
-| **Direction** | Incoming       |
-
-This prevents vague troubleshooting.
-
-### Step 2: Check Service Listening
-
-```bash
-sudo ss -tulnp | grep ':443'
-```
-
-If there is no listener, the firewall is not the only issue.
-
-### Step 3: Check Firewall Rules
-
-UFW:
-
-```bash
-sudo ufw status numbered
-```
-
-firewalld:
-
-```bash
-sudo firewall-cmd --list-all
-```
-
-iptables:
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-### Step 4: Check Packet Counters
-
-iptables counters can show whether traffic is matching rules.
+**5.** On a server with firewalld you run `sudo firewall-cmd --permanent --add-port=8443/tcp`. The command says `success`, but the port stays closed. Your colleague runs it without `--permanent`, and it works, until the next morning. Explain both.
 
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-Example:
-
-```text
-num  pkts bytes target prot source      destination
-1       0     0 ACCEPT tcp  0.0.0.0/0   0.0.0.0/0 tcp dpt:443
-2     150  9K DROP   all  0.0.0.0/0   0.0.0.0/0
-```
-
-Interpretation:
-
-- The HTTPS allow rule has 0 packet matches.
-- The traffic may not be reaching this host, or another firewall is blocking it earlier.
-
-### Step 5: Test from Client
-
-Use:
-
-```bash
-curl -I http://SERVER_IP
-nc -vz SERVER_IP 22
-nc -vz SERVER_IP 443
-```
-
-Example:
-
-```text
-Connection to SERVER_IP 22 port [tcp/ssh] succeeded!
-```
-
-Interpretation:
-
-- The TCP connection to port 22 succeeded.
-- The service is reachable from this client.
-
-### Useful Command Summary
-
-Check listening services:
-
-```bash
-sudo ss -tulnp
-```
-
-iptables:
-
-```bash
-sudo iptables -L -n -v --line-numbers
-sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
-sudo iptables -D INPUT RULE_NUMBER
-sudo iptables-save
-```
-
-UFW:
-
-```bash
-sudo ufw status numbered
-sudo ufw status verbose
-sudo ufw allow ssh
-sudo ufw allow 80/tcp
-sudo ufw deny 80/tcp
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw enable
-sudo ufw delete RULE_NUMBER
-```
-
-firewalld:
-
-```bash
-sudo firewall-cmd --list-all
-sudo firewall-cmd --get-zones
-sudo firewall-cmd --get-default-zone
-sudo firewall-cmd --get-active-zones
-sudo firewall-cmd --permanent --add-service=http
-sudo firewall-cmd --permanent --remove-service=http
-sudo firewall-cmd --permanent --add-port=8443/tcp
-sudo firewall-cmd --reload
-sudo firewall-cmd --list-rich-rules
-```
-
-Testing:
-
-```bash
-curl -I http://SERVER_IP
-nc -vz SERVER_IP PORT
-ping SERVER_IP
-traceroute SERVER_IP
-```
-
-Logs:
-
-```bash
-sudo journalctl -k
-sudo dmesg
-sudo journalctl -u firewalld
-sudo tail -f /var/log/ufw.log
-```
-
-### Safe Lab Cleanup
-
-If you added temporary iptables rules, list them first:
-
-```bash
-sudo iptables -L INPUT -n -v --line-numbers
-```
-
-Delete only the test rules by number:
-
-```bash
-sudo iptables -D INPUT RULE_NUMBER
-```
-
-For UFW, list and delete numbered rules:
-
-```bash
-sudo ufw status numbered
-sudo ufw delete RULE_NUMBER
-```
-
-For firewalld test ports:
-
-```bash
-sudo firewall-cmd --permanent --remove-port=8443/tcp
-sudo firewall-cmd --permanent --remove-port=9090/tcp
-sudo firewall-cmd --reload
-```
-
-If you created a custom firewalld zone:
-
-```bash
-sudo firewall-cmd --permanent --delete-zone=web-admin
-sudo firewall-cmd --reload
-```
+<details>
+<summary>Answer</summary>
 
-### Practical Challenges
+With `--permanent`, only the file on the disk was changed, and `--reload` is missing. Your colleague changed only the runtime list. During the night the server was restarted or something reloaded the rules, and the permanent list, without the port, was loaded. `--permanent` followed by `--reload` is right, or without it and then `--runtime-to-permanent`.
 
-1. Configure the firewall to allow SSH on port 22 but block HTTP on port 80. Test both from another machine.
-2. Set the default policy to deny incoming traffic and allow outgoing traffic. Explain why SSH must be allowed before enabling this policy remotely.
-3. Block ICMP echo requests and confirm that another host cannot ping the machine. Then remove the rule and test again.
-4. Allow HTTP only from a specific IP address. Test from the allowed IP and from a blocked IP.
-5. Create a safe rollback plan before changing firewall rules on a remote server.
-6. Restrict SSH to a trusted source IP. Explain the risk if your source IP changes.
-7. Rate-limit SSH or another TCP service and explain what kind of abuse this helps reduce.
-8. Add logging for dropped packets with rate limiting. Review logs and interpret one dropped packet entry.
-9. Forward local port 8080 to port 80 and verify that traffic to 8080 reaches the web service.
-10. Block outgoing traffic to a specific IP address and test the result with `curl` or `nc`.
-11. With firewalld, add a runtime-only port rule, reload firewalld, and observe that the rule disappears.
-12. With firewalld, create a permanent custom port rule and verify it survives reload.
-13. Diagnose a service that is running but unreachable. Check the service, listening port, firewall rules, and client test output.
-14. Compare the same rule implemented with `iptables`, `ufw`, and `firewalld`.
-15. Write a short firewall troubleshooting report including source IP, destination IP, protocol, port, rule checked, test command, output, and interpretation.
+</details>

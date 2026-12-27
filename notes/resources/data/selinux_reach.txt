@@ -1,0 +1,6 @@
+all,1351,30599
+httpd_t,36,2
+named_t,32,0
+mysqld_t,34,3
+chronyd_t,32,1
+sshd_session_t,41,7

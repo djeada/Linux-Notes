@@ -1,0 +1,6 @@
+pkill: invalid user name: ben
+nothing done yet|yes|yes|yes|yes
+usermod -L ben|no|yes|yes|yes
+usermod -s /usr/sbin/nologin ben|no|no|yes|yes
+usermod -e 1 ben|no|no|no|yes
+userdel -f ben|no|no|no|yes

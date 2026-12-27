@@ -1,296 +1,373 @@
-## File Compression and Archiving Commands
+## Archives and Compression: tar and gzip
 
-Working with files on Unix-based systems often involves managing multiple files and directories, especially when it comes to storage or transferring data. Tools like `tar` and `gzip` are invaluable for packaging and compressing files efficiently. Understanding how to use these commands can simplify tasks like backing up data, sharing files, or deploying applications.
+The bakery's web site is a directory with pages, a photo, a log, and a link. It has to go to another computer, exactly as it is, with its permissions, times and links. Copied file by file, that is slow and something always gets lost. It would be easier to send a single file.
 
-Imagine you have a collection of files and folders that you want to bundle together into a single package. Think of it as packing items into a suitcase for a trip—`tar` acts as the suitcase that holds everything together.
+This takes two different jobs. The first is to put many files into one, so that they can be taken out again unchanged. The result is called an *archive*, and the program for it is `tar`. The second is to make the result smaller, which is called *compression*, and `gzip` is one of several programs that do it. On Windows, `zip` does both at once. On Linux they are two steps, and this explains the double ending of `site.tar.gz` and much of what follows.
 
-```
-Files and Directories:
-
-+-----------+    +-----------+    +-----------+
-|  Folder1  |    |  Folder2  |    |   File1   |
-+-----------+    +-----------+    +-----------+
-       \               |                /
-        \              |               /
-         \             |              /
-          \            |             /
-           \           |            /
-            \          |           /
-             \         |          /
-              \        |         /
-               \       |        /
-                \      |       /
-                 \     |      /
-                  \    |     /
-                   \   |    /
-                    \  |   /
-                     \ |  /
-                      \| /
-                 +-----------------+
-                 |   Tar Archive   |
-                 +-----------------+
+```console
+$ find site | sort
+site
+site/access.log
+site/cache
+site/cache/0.tmp
+site/cache/1.tmp
+site/cache/2.tmp
+site/pages
+site/pages/bread.html
+site/pages/index.html
+site/photo.jpg
+site/publish.sh
+site/start.html
+$ du -sh site
+1.3M    site
 ```
 
-In this diagram, multiple folders and files are combined into a single tar archive. Now, to make this package even more manageable, especially for transferring over networks or saving space, we can compress it using `gzip`. This is akin to vacuum-sealing your suitcase to make it as compact as possible.
+### Pack, look, unpack
 
-```
-Tar Archive:
-
-+-----------------+
-|   Tar Archive   |
-+-----------------+
-          |
-          v
-+----------------------+
-| Gzipped Tar Archive |
-+----------------------+
-```
-
-By compressing the tar archive, we reduce its size, making it faster to transfer and requiring less storage space.
-
-### Tar
-
-The `tar` command stands for "tape archive," a name that harks back to when data was stored on magnetic tapes. Despite its historical name, `tar` remains a powerful utility for creating and manipulating archive files on modern systems. It consolidates multiple files and directories into a single archive file while preserving important metadata like file permissions, ownership, and timestamps.
-
-Some common options used with the `tar` command include:
-
-| Option | Description                                    |
-|--------|------------------------------------------------|
-| `-c`   | Create a new archive                           |
-| `-v`   | Verbosely list files processed                 |
-| `-f`   | Specify the filename of the archive            |
-| `-x`   | Extract files from an archive                  |
-| `-t`   | List the contents of an archive                |
-| `-z`   | Compress or decompress the archive using gzip  |
-| `-j`   | Compress or decompress the archive using bzip2 |
-| `-C`   | Change to a directory before performing actions|
-
-For example, to create a tar archive named `archive.tar` containing the directories `dir1`, `dir2`, and the file `file1.txt`, you would use:
-
-```bash
-tar -cvf archive.tar dir1 dir2 file1.txt
+```console
+$ tar -cf site.tar site
+$ tar -tvf site.tar
+drwxr-xr-x ada/ada           0 2026-12-24 18:00 site/
+-rw-r--r-- ada/ada      938936 2026-12-24 18:00 site/access.log
+drwxr-xr-x ada/ada           0 2026-12-24 18:00 site/cache/
+-rw-r--r-- ada/ada       20000 2026-12-24 18:00 site/cache/0.tmp
+-rw-r--r-- ada/ada       20000 2026-12-24 18:00 site/cache/1.tmp
+-rw-r--r-- ada/ada       20000 2026-12-24 18:00 site/cache/2.tmp
+drwxr-xr-x ada/ada           0 2026-12-24 18:00 site/pages/
+-rw-r--r-- ada/ada          61 2026-12-24 18:00 site/pages/bread.html
+-rw-r--r-- ada/ada          51 2026-12-24 18:00 site/pages/index.html
+-rw-r--r-- ada/ada      300000 2026-12-24 18:00 site/photo.jpg
+-rwxr-xr-x ada/ada          42 2026-12-24 18:00 site/publish.sh
+lrwxrwxrwx ada/ada           0 2026-12-24 18:00 site/start.html -> pages/index.html
+$ mkdir copy
+$ tar -xf site.tar -C copy
+$ diff -r site copy/site && echo "no difference"
+no difference
 ```
 
-Breaking down this command:
+Each command has exactly one letter for the action: `-c` creates an archive, `-t` lists its contents (*table*), `-x` extracts. `-f` is followed by the name of the archive, and `-C` changes to a directory first, here the one in which the files should appear. `-v` (*verbose*) shows more: in a list the permissions, owner, size and time, as `ls -l` does, and while packing or unpacking the name of each file. (Normally `tar` takes the files in the order in which the directory has them. For these examples we told it to sort them.)
 
-- `-c` tells `tar` to create a new archive.
-- `-v` enables verbose mode, so it lists the files being processed.
-- `-f archive.tar` specifies the name of the archive file to create.
+`-f` takes the next word as the name, whatever it is. When letters are combined, it must therefore be the last one. Let us do it wrong:
 
-Upon running this command, you might see output like:
-
-```
-dir1/
-dir1/file2.txt
-dir2/
-dir2/file3.txt
-file1.txt
+```console
+$ tar -cfz site.tar.gz site
+tar: site.tar.gz: Cannot stat: No such file or directory
+tar: Exiting with failure status due to previous errors
+$ ls -l z
+-rw-rw-r-- 1 ada ada 1310720 Dec 28 09:00 z
+$ rm z
 ```
 
-This output shows that `tar` is including each specified file and directory into the archive.
+Now `z` was the name. `tar` made an uncompressed archive called `z` and looked in vain for a file `site.tar.gz` to put into it.
 
-### Compressing the Archive with `gzip`
+### What is in the archive
 
-While `tar` itself does not compress files, it can be combined with compression utilities like `gzip` to reduce the size of the archive. This is often done by adding the `-z` option to the `tar` command.
+The name means *tape archive*. In the 1970s it was made for magnetic tapes, which are written from start to end, and it still looks that way. For each file there is a header of 512 bytes, then the content, filled up to a multiple of 512:
 
-To create a compressed tar archive (often called a "tarball") using gzip, you would run:
+![An archive with two directories, two files and a link: one header block for each, and after it the content of the file](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/tar_layout.svg)
 
-```bash
-tar -czvf archive.tar.gz dir1 dir2 file1.txt
+The header is readable text. This is the one of the first page:
+
+```console
+$ tar -cf page.tar site/pages/index.html
+$ head -c 512 page.tar | tr -s '\0' '\n'
+site/pages/index.html
+0000644
+0001750
+0001750
+00000000063
+15313256640
+013156
+ 0
+ustar
+ada
+ada
 ```
 
-Here, the `-z` option tells `tar` to compress the archive using gzip. The resulting file `archive.tar.gz` is both an archive and compressed.
+After the name come the mode, the user and group ID, the size, the time and a checksum, all as octal numbers. (63 in octal is 51, the size in bytes.) A link has only a header, because its target fits into it.
 
-### Extracting Files from an Archive
+There is no list of contents anywhere. To show one, `tar` has to go through the whole archive, and to take out one file it reads until it has found it. In exchange, archives can be written into a pipe and read from one, and it is easy to add something at the end (`tar -rf`), as long as the archive is not compressed.
 
-To extract files from a tar archive, you use the `-x` option. For example:
+### Smaller
 
-```bash
-tar -xvf archive.tar
+`tar` does not compress, rather the opposite, as the blocks show. For this there is `gzip`, which works on a single file and replaces it:
+
+```console
+$ cp site/access.log site/photo.jpg .
+$ gzip access.log photo.jpg
+$ gzip -l access.log.gz photo.jpg.gz
+         compressed        uncompressed  ratio uncompressed_name
+              72626              938936  92.3% access.log
+             300078              300000  -0.0% photo.jpg
+             372704             1238936  69.9% (totals)
+$ gunzip photo.jpg.gz
+$ zcat access.log.gz | head -1
+198.51.100.16 - - [24/Dec/2026:06:00:03 +0000] "GET /photo.jpg HTTP/1.1" 200
 ```
 
-This command extracts all files from `archive.tar` into the current directory. If the archive was compressed with gzip, you can still extract it in one step:
+`gzip` puts the ending `.gz` on the name, and `gunzip` (or `gzip -d`) takes it off and restores the file. With `-k` the original is kept. `gzip -l` shows the sizes. `zcat`, `zless` and `zgrep` read a compressed file without unpacking it on the disk.
 
-```bash
-tar -xzvf archive.tar.gz
+The log has shrunk to 8 percent of its size, and the photo has even grown by 78 bytes. Compression uses two kinds of waste. The first is repetition. If a piece of text has occurred before, `gzip` writes something like "go back 78 bytes and copy 40" instead. The second is uneven use of characters: frequent ones get short codes, rare ones long codes. A log has plenty of both. A JPEG photo, a video, an encrypted file or another `.gz` has none left, so compressing it only costs time.
+
+How far back may the repetition be? `gzip` remembers the last 32 kB, which was much when it appeared in 1992. We made files that contain the same 20 kB of random data twice, with more and more zeros in between:
+
+![Up to a distance of 32 kB gzip needs 20 kB, beyond it 40 kB; xz needs 20 kB at all distances](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/tar_window.svg)
+
+As soon as the first copy is too far away, `gzip` does not recognise the second one. `xz` looks back 8 MB with its normal settings. This is the main reason why it compresses large archives better, for example when many files begin with the same licence text.
+
+Now both steps together. With `-z`, `tar` sends the archive through `gzip`:
+
+```console
+$ tar -czf site.tar.gz site
+$ ls -l site.tar site.tar.gz
+-rw-rw-r-- 1 ada ada 1310720 Dec 28 09:00 site.tar
+-rw-rw-r-- 1 ada ada  434130 Dec 28 09:00 site.tar.gz
+$ tar -tf site.tar.gz | head -3
+site/
+site/access.log
+site/cache/
 ```
 
-Again, the `-z` option is used to indicate that the archive is compressed with gzip.
+When reading, `tar` recognises the compression by itself, so `tar -xf` is enough for any archive. Only when the archive comes out of a pipe do you have to say it, for example `tar -xzf -`.
 
-### Listing the Contents of an Archive
+### Which compressor?
 
-Before extracting files, you might want to see what's inside an archive. You can do this with the `-t` option:
+`gzip` is understood everywhere, but it is no longer the best. `tar` can also use bzip2 (`-j`, ending `.tar.bz2`), xz (`-J`, `.tar.xz`) and Zstandard (`--zstd`, `.tar.zst`). With `-a` it chooses by the ending, as in `tar -caf site.tar.zst site`. We packed 50 MB of source text and programs with several levels of each, on one processor:
 
-```bash
-tar -tvf archive.tar
+![Size against time for packing and unpacking: zstd is faster than gzip at the same size, xz gives the smallest files, bzip2 is slow to unpack](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/tar_compressors.svg)
+
+Further left is faster and further down is smaller. The picture gives simple advice. For daily work take zstd. With its default level 3 it needed 0.2 seconds where `gzip` needed 1.3, the result was a little smaller, and it unpacks five times faster. Take xz if a file is packed once and downloaded a thousand times. It took 13 seconds, but the result has 22 percent of the original size instead of 32, and nobody but you has to wait for it. Take gzip if you do not know what the other side has installed. There is hardly a reason left for bzip2, since `zstd -9` reaches the same size in less time.
+
+The digit after the minus sign is the level, from fast to thorough. Note how little `gzip -9` gains over the default, which is 6. For large files, several processors help more: `tar -I 'zstd -T0' -cf site.tar.zst site` uses all of them (`-I` names any program to compress with).
+
+### Only a part
+
+`--exclude` leaves out files that match a pattern. It has to come *before* the directory:
+
+```console
+$ tar --exclude='site/cache/*' -czf small.tar.gz site
+$ tar -tzf small.tar.gz | grep cache
+site/cache/
+$ tar -czf small.tar.gz site --exclude='site/cache/*'
+tar: The following options were used after non-option arguments.  These options are positional and affect only arguments that follow them.  Please, rearrange them properly.
+tar: --exclude ‘site/cache/*’ has no effect
+tar: Exiting with failure status due to previous errors
 ```
 
-Or for a compressed archive:
+The second attempt has an error message, and the archive contains the cache. The quotes keep the shell from filling in the names itself.
 
-```bash
-tar -tzvf archive.tar.gz
+To take out a single file, name it exactly as it appears in the list. `-O` prints it instead of writing a file:
+
+```console
+$ tar -xf site.tar.gz site/pages/bread.html -O
+<h1>Bread</h1>
+<p>Rye, wheat and spelt, fresh from 6 am.</p>
+$ tar -xf site.tar.gz --strip-components=1 -C copy site/pages
+$ ls copy
+pages
+site
 ```
 
-This command lists all the files contained in the archive without extracting them. The output might look like:
+`--strip-components=1` cuts off the first part of each path. This is useful for source packages in which everything is in a directory like `program-2.4.1/`.
 
-```
--rw-r--r-- user/group  1024 2024-10-10 12:00 dir1/file2.txt
--rw-r--r-- user/group  2048 2024-10-10 12:01 dir2/file3.txt
--rw-r--r-- user/group   512 2024-10-10 12:02 file1.txt
-```
+### Unpacking what others have packed
 
-### Using `gzip` Independently
+Look first, with `tar -tf`. A polite archive has one directory at the top. An impolite one throws a hundred files into the directory where you happen to be. The best habit is a new, empty directory for each unknown archive.
 
-The `gzip` command can also be used on its own to compress individual files. For example, to compress a file named `largefile.txt`, you can use:
+`tar` overwrites existing files without asking:
 
-```bash
-gzip largefile.txt
-```
-
-This command replaces `largefile.txt` with a compressed file named `largefile.txt.gz`.
-
-To decompress the file, you can use:
-
-```bash
-gzip -d largefile.txt.gz
+```console
+$ echo "my changes" > copy/site/pages/bread.html
+$ tar -xkf site.tar -C copy site/pages/bread.html
+tar: site/pages/bread.html: Cannot open: File exists
+tar: Exiting with failure status due to previous errors
+$ cat copy/site/pages/bread.html
+my changes
+$ tar -xf site.tar -C copy site/pages/bread.html
+$ head -1 copy/site/pages/bread.html
+<h1>Bread</h1>
 ```
 
-Or equivalently:
+`-k` (`--keep-old-files`) refuses to do so and reports an error, and `--skip-old-files` leaves existing files alone without an error.
 
-```bash
-gunzip largefile.txt.gz
+Against malicious archives GNU tar has some protection. It removes the slash at the start of `/etc/passwd`, so that the file lands below the current directory, and it refuses names with `..` in them. Many other programs and libraries that unpack archives have had security holes at this point. Unpack foreign archives as an ordinary user, never as root.
+
+### Owners and permissions
+
+The archive contains the owner, the group and the permissions of each file. What you get back depends on who you are. Only root may give files to somebody else, so if you unpack an archive as an ordinary user, all files belong to you, whoever owned them before. The permissions are restored minus the *umask*, the ones that you do not want to give to new files:
+
+```console
+$ sudo tar -czf hosts.tar.gz -C /etc hosts shadow
+$ tar -tvf hosts.tar.gz
+-rw-r--r-- root/root       148 2026-12-28 09:00 hosts
+-rw-r----- root/shadow     728 2026-12-27 13:24 shadow
+$ tar -xf hosts.tar.gz -C copy
+$ ls -l copy/hosts copy/shadow | cut -d' ' -f1,3,4
+-rw-r--r-- ada ada
+-rw-r----- ada ada
 ```
 
-### Practical Examples
+With `-p` the umask is ignored. If root unpacks, owners and permissions are restored exactly. That is right for a backup of a system, and wrong for something from the internet. For such backups add `--acls --xattrs` (and `--selinux` where it is used), both when packing and when unpacking, because `tar` does not store these by default. See [Permissions](https://github.com/djeada/Linux-Notes/blob/main/notes/permissions.md).
 
-#### Backing Up a Directory
+By the way, look at the last archive again. It contains the password hashes of the system, and any user of the computer who can read the archive can now read them. An archive gets the permissions of a new file, not those of its contents.
 
-Suppose you have a directory called `project` that you want to back up. You can create a compressed archive of the directory with:
+### Through a pipe
 
-```bash
-tar -czvf project_backup.tar.gz project
+If the name after `-f` is `-`, the archive goes to standard output or comes from standard input. Together with `ssh` this copies a directory from another computer, and one to it, without a temporary file on either side. (In our test, `server` was a second user on the same machine.)
+
+```console
+$ ssh server 'tar -czf - -C /srv site' > server.tar.gz
+$ tar -tzf server.tar.gz | sort
+site/
+site/hours.txt
+site/index.html
+$ tar -czf - site | ssh server 'mkdir backup && tar -xzf - -C backup'
+$ ssh server ls backup/site
+access.log
+cache
+pages
+photo.jpg
+publish.sh
+start.html
 ```
 
-This command creates a compressed tarball named `project_backup.tar.gz` containing the entire `project` directory.
+For a directory that you copy again and again, `rsync` is the better tool, because it sends only what has changed (see [SSH and SCP](https://github.com/djeada/Linux-Notes/blob/main/notes/ssh_and_scp.md)).
 
-#### Extracting to a Specific Directory
+Sometimes a file is too large for a mail or a USB stick. `split` cuts it into pieces, and `cat` puts them together:
 
-If you want to extract the contents of an archive to a specific directory, you can use the `-C` option. For example:
-
-```bash
-tar -xzvf project_backup.tar.gz -C /path/to/destination
+```console
+$ split -b 200K site.tar.gz part_
+$ ls -s part_*
+200 part_aa
+200 part_ab
+ 24 part_ac
+$ cat part_* | cmp - site.tar.gz && echo "the same"
+the same
+$ cat part_* | tar -tzf - | tail -1
+site/start.html
 ```
 
-This command extracts the contents of `project_backup.tar.gz` into `/path/to/destination`.
+The pieces are called `part_aa`, `part_ab` and so on, so the shell puts them into the right order. Send a checksum along (`sha256sum site.tar.gz`), so that the receiver can see whether something is missing.
 
-### Understanding File Permissions and Ownership
+### Backups
 
-`tar` records permissions and ownership in the archive. Restoration depends on the extracting user's privileges and options; recording metadata does not guarantee it can all be restored.
+With `-g` and the name of a small file, `tar` remembers what it has seen, and the next time it packs only what is new. This is an *incremental* backup:
 
-For GNU tar, an ordinary user normally owns the extracted files, and the umask limits restored permissions. Root normally restores archived ownership and permissions. Use `--same-permissions` (`-p`) deliberately when exact permissions are needed; ACLs and extended attributes need options such as `--acls` and `--xattrs` on both creation and extraction. Extract unfamiliar archives into a separate directory as an ordinary user.
-
-### Excluding Files from an Archive
-
-Sometimes, you might want to exclude certain files or directories when creating an archive. You can use the `--exclude` option to do this.
-
-For example:
-
-```bash
-tar --exclude='dir1/tmp/*' -czvf archive.tar.gz dir1
+```console
+$ tar -czf full.tar.gz -g state site
+$ sleep 1
+$ echo "<h1>Rolls</h1>" > site/pages/rolls.html
+$ rm site/pages/bread.html
+$ tar -czf monday.tar.gz -g state site
+$ tar -tzf monday.tar.gz
+site/
+site/cache/
+site/pages/
+site/pages/rolls.html
 ```
 
-This command archives `dir1` but excludes all files in the `dir1/tmp` directory.
+The second archive contains all directories, but only one file. To restore, unpack the full one and then each increment, in order:
 
-Place GNU tar's position-sensitive exclusion options before the file operands they should affect. An exclusion after `dir1` may be ineffective and produce an error. The quotes keep the shell from expanding the pattern first. See [GNU tar's option ordering](https://www.gnu.org/software/tar/manual/html_node/Position_002dSensitive-Options.html).
-
-### Archiving Over SSH
-
-You can create an archive and transfer it over SSH in one step. This is useful for backing up data from a remote server.
-
-```bash
-ssh user@remotehost "tar -czvf - /path/to/dir" > archive.tar.gz
+```console
+$ mkdir back
+$ tar -xzf full.tar.gz -g /dev/null -C back
+$ tar -xzf monday.tar.gz -g /dev/null -C back
+$ ls back/site/pages
+index.html
+rolls.html
 ```
 
-In this command:
+The deleted page is gone too, since each directory in the archive has a list of what belongs in it. (The simpler option `--newer=2026-12-27` packs what has changed since a date, but it knows nothing about deleted files.) `tar` works with `-g /dev/null` here because it needs the option, but no memory.
 
-- `ssh user@remotehost` connects to the remote host.
-- `"tar -czvf - /path/to/dir"` runs the `tar` command on the remote host, with `-` as the filename, which means the output is sent to stdout.
-- `> archive.tar.gz` redirects the output to a file on the local machine.
+A backup that nobody has tested is a hope. `tar -d` compares an archive with the files on the disk, and `gzip -t` checks whether the compressed file is intact. The second matters more than you may think. We change a single byte in the middle:
 
-### Splitting Large Archives
-
-For very large archives, you might need to split the archive into smaller pieces. You can do this using the `split` command.
-
-First, create the archive without compression:
-
-```bash
-tar -cvf large_archive.tar dir_to_archive
+```console
+$ cp site.tar.gz damaged.tar.gz
+$ printf X | dd of=damaged.tar.gz bs=1 seek=50000 conv=notrunc status=none
+$ gzip -t damaged.tar.gz
+gzip: damaged.tar.gz: invalid compressed data--crc error
+$ mkdir rest
+$ tar -xf damaged.tar.gz -C rest
+gzip: stdin: invalid compressed data--crc error
+tar: Child returned status 1
+tar: Error is not recoverable: exiting now
+$ cmp -l site/access.log rest/site/access.log | wc -l
+3275
 ```
 
-Then split the archive into pieces of 100MB:
+One changed byte has become thousands of wrong bytes in the log, because later pieces were copied from the damaged one. And `tar` has not said which file is wrong. The only sign is the checksum error at the end, so do not overlook it. (In an uncompressed archive only that one byte would be wrong, but nobody would tell you, because `tar` has checksums for its headers only.) If the end of a compressed archive is missing, after a broken download for instance, everything from that point on is lost.
 
-```bash
-split -b 100M large_archive.tar "archive_part_"
+So for one directory, now and then, `tar` is a good backup. For a daily one of a whole computer, use a program that was made for it, such as `restic` or `borg`. They store equal pieces only once, encrypt, verify, and can show you any single day. `tar` itself does not encrypt at all, see [Encryption](https://github.com/djeada/Linux-Notes/blob/main/notes/encryption.md).
+
+### Exercises
+
+**1.** Pack `site` three times: as it is, with `-z`, and with `-J`. Compare the sizes with `du -sb site`. Why is the uncompressed archive larger than the sum of the files, and why do the compressed ones hardly differ?
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ tar -cf a.tar site; tar -czf a.tar.gz site; tar -cJf a.tar.xz site
+$ stat -c '%s %n' a.tar a.tar.gz a.tar.xz
+1310720 a.tar
+434115 a.tar.gz
+413260 a.tar.xz
 ```
 
-This command creates files named `archive_part_aa`, `archive_part_ab`, etc.
+The archive has a header for each file, fills up the last block, and ends with zeros. Most of the compressed size is the photo and the cache, which no compressor can make smaller.
 
-To reconstruct the original archive, you can concatenate the parts:
+</details>
 
-```bash
-cat archive_part_* > large_archive.tar
+**2.** `gzip -r logs` and `tar -czf logs.tar.gz logs` both compress a directory. What is the difference, and when would you want the first?
+
+<details>
+<summary>Answer</summary>
+
+`gzip -r` goes through the directory and replaces every file in it by its own `.gz`. There is no archive. This is what you want for old logs that should stay where they are and be searched with `zgrep`. For a thousand tiny files it brings little, because each one is compressed without knowledge of the others.
+
+</details>
+
+**3.** You see `tar czf - /data | ssh backup 'cat > data.tar.gz'` in a script. The disk of the backup server was full last night. Does the script notice?
+
+<details>
+<summary>Answer</summary>
+
+Yes, `cat` fails on the server, `ssh` passes on its exit status, and it is the last command in the pipeline. The other way round it would not: if `tar` cannot read some files, only `set -o pipefail` shows it, see [Pipes and Redirection](https://github.com/djeada/Linux-Notes/blob/main/notes/pipe_and_redirect.md).
+
+</details>
+
+**4.** Write a loop that makes one archive for each subdirectory of `site`, named after it.
+
+<details>
+<summary>Answer</summary>
+
+```console
+$ for dir in site/*/; do name=$(basename "$dir"); tar -czf "$name.tar.gz" -C site "$name"; done
+$ ls cache.tar.gz pages.tar.gz
+cache.tar.gz
+pages.tar.gz
+$ tar -tzf pages.tar.gz
+pages/
+pages/index.html
+pages/rolls.html
 ```
 
-Then extract the archive as usual.
+`site/*/` fits only directories. Thanks to `-C site`, the paths in the archive start at `pages/` and not at `site/`.
 
-### Using Other Compression Tools with `tar`
+</details>
 
-While `gzip` is commonly used, `tar` can work with other compression tools like `bzip2` and `xz` for better compression ratios.
+**5.** Two archives of the same unchanged directory, made on two computers, have different checksums. Name some reasons.
 
-#### Using `bzip2`
+<details>
+<summary>Answer</summary>
 
-To create a tar archive compressed with `bzip2`, use the `-j` option:
+The archive contains more than the contents: times, names and IDs of the owners, and the order of the files, which is that of the directory on the disk. The version and level of the compressor matter too. For archives that anyone can reproduce, fix all of it:
 
-```bash
-tar -cjvf archive.tar.bz2 dir1 dir2 file1.txt
+```console
+$ tar --sort=name --mtime='2026-01-01' --owner=0 --group=0 --numeric-owner -cf same.tar site
+$ tar -tvf same.tar | head -2
+drwxr-xr-x 0/0               0 2026-01-01 00:00 site/
+-rw-r--r-- 0/0          938936 2026-01-01 00:00 site/access.log
 ```
 
-To extract:
-
-```bash
-tar -xjvf archive.tar.bz2
-```
-
-#### Using `xz`
-
-For `xz` compression, use the `-J` option:
-
-```bash
-tar -cJvf archive.tar.xz dir1 dir2 file1.txt
-```
-
-To extract:
-
-```bash
-tar -xJvf archive.tar.xz
-```
-
-### Common Pitfalls and Tips
-
-- The order of options matters. For example, `-czvf` is not the same as `-cfvz`. Typically, you should specify the action (`-c`, `-x`, `-t`) first, followed by other options.
-- While it's common to use `.tar.gz` for gzip-compressed archives, the extension does not affect how the file is processed. However, using standard extensions helps others understand the file format.
-- When extracting archives as a different user, you might encounter permission issues. Running `tar` with `sudo` can help preserve ownership.
-- By default, `tar` will overwrite existing files when extracting. Use the `--keep-old-files` option to prevent this.
-
-### Challenges
-
-1. Make an archive of your home folder using `tar`. To check that everything was included, copy your archives to the `/tmp` folder and extract the files there. Delete the copies from `/tmp` when done.
-2. Use `tar` with and without the `-z` option to create an archive of any folder. Compare the sizes of your original folder, the archive, and the compressed archive.
-3. Create a script that compresses all `.txt` files in a given folder using `gzip`. The script should skip already compressed files (with `.gz` extension).
-4. Use a combination of `tar` and `gzip` commands to create a compressed archive of a folder. Then, extract the archive to a new location and compare the contents of the original folder and the extracted folder to ensure they are identical.
-5. Create a compressed archive using tar and gzip. Then, use the `gzip -l` command to view the compression ratio and other details about the compressed archive.
-6. Write a script that takes a folder as input and creates an archive for each subfolder within that folder. The script should name the archives based on the subfolder names.
-7. Compress a folder using tar and `gzip`, then decompress it using the same tools. Time how long each operation takes and compare the results.
-8. Create a compressed archive of a folder containing various file types (e.g., text files, images, audio files). Use the `file` command to determine the types of files in the compressed archive without extracting it.
-9. Write a script that finds the largest file in a directory and compresses it using `gzip`. The script should display the file name and its size before and after compression.
-10. Create an incremental backup strategy using `tar` with the `--newer` or `--listed-incremental` option. Perform a full backup of a test directory, add and modify some files, then create an incremental backup containing only the changes. Restore both backups in sequence to a new location and verify that the final state matches the original directory.
+</details>

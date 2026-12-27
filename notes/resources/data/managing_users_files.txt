@@ -1,0 +1,4 @@
+ben:x:1001:1001:Ben:/home/ben:/bin/bash
+ben:x:1001:
+bakers:x:2000:ben
+ben:$y$j9T$YB2ygv3OuJ0wNVqOpRLZe/$vMSC7j6l2/uGGskItIAdZ7FSte38oYLDDAmGrDyimi9:20815:0:99999:7:::

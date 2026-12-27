@@ -1,0 +1,6 @@
+login|V_PROFILED V_EXPORT V_BASHRC V_PROFILE V_ETC
+command|V_ETC
+cron|V_ETC
+user|V_ETC V_ENVD
+system|
+sudo|

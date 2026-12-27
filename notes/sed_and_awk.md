@@ -1,1298 +1,422 @@
-## Command-Line Stream Editors
+## Sed and Awk
 
-`sed` (Stream Editor) and `awk` are powerful command-line utilities that originated from Unix and have become indispensable tools in Unix-like operating systems, including Linux and macOS. They are designed for processing and transforming text, allowing users to perform complex text manipulations with simple commands.
+The bakery writes its orders into a text file:
 
-### `sed`
-
-`sed` is a **stream editor** used to transform text from files or pipelines without opening an interactive editor.
-
-It works **line by line**:
-
-1. read a line
-2. apply the command(s)
-3. print the result
-
-This makes it fast and useful for automation, scripting, filtering, and bulk text edits.
-
-Originally developed in the 1970s at Bell Labs by **Lee E. McMahon**, `sed` is one of the standard Unix text-processing tools.
-
-#### Basic syntax
-
-`sed` takes a set of options, a script describing the edits to perform, and one or more input sources. It processes the input line by line, applies the script, and prints the result (unless told otherwise).
-
-```bash
-sed [OPTIONS] 'SCRIPT' file...
-```
-
-* **`OPTIONS`** change how `sed` behaves
-* **`SCRIPT`** contains the editing command(s)
-* **`file...`** is one or more input files
-
-If no file is given, `sed` reads from **standard input**.
-
-#### Mental model
-
-`sed` works as a simple pipeline: it reads one line at a time, applies the given commands, and outputs the result. Each line is processed independently unless you explicitly use multi-line features.
-
-```text
-input -> sed reads one line -> applies commands -> prints result
-```
-
-By default, `sed` does **not** modify the original file. It prints the transformed output to the terminal.
-
-#### Common options
-
-These options control how `sed` reads input, applies commands, and produces output. You’ll mainly use them to suppress default behavior, combine scripts, or modify files directly.
-
-| Option          | Meaning                                |
-| --------------- | -------------------------------------- |
-| `-n`            | Suppress automatic printing            |
-| `-e 'script'`   | Add a script/command                   |
-| `-f script.sed` | Read commands from a script file       |
-| `-i`            | Edit file in place                     |
-| `-i.bak`        | Edit file in place and create a backup |
-| `-E`            | Use extended regular expressions       |
-
-#### Command structure
-
-A `sed` script often looks like this:
-
-```bash
-sed 'address command' file
-```
-
-* **address** decides **where** the command applies
-* **command** decides **what** to do
-
-Example:
-
-```bash
-sed '5d' file.txt
-```
-
-* `5` selects line 5
-* `d` deletes that line
-* all other lines are printed normally
-
-This is useful when you know the exact line number you want to remove.
-
-**Before — `file.txt`**
-
-```txt
-line one
-line two
-line three
-line four
-line five
-line six
-line seven
-```
-
-**After**
-
-```txt
-line one
-line two
-line three
-line four
-line six
-line seven
-```
-
-#### Addresses
-
-Addresses tell `sed` **which lines** a command should apply to. They can target specific line numbers, ranges, or patterns, making it easy to operate on only part of the input.
-
-| Address         | Meaning                    | Example                         |
-| --------------- | -------------------------- | ------------------------------- |
-| `5`             | line 5 only                | `sed '5d' file.txt`             |
-| `2,4`           | lines 2 through 4          | `sed '2,4d' file.txt`           |
-| `/pattern/`     | lines matching a pattern   | `sed '/error/d' log.txt`        |
-| `/start/,/end/` | range between two patterns | `sed '/start/,/end/d' file.txt` |
-| `$`             | last line                  | `sed '$d' file.txt`             |
-
-#### Operations and flags
-
-This table combines the most useful commands and the most common substitution flags in one place.
-
-| Form          | What it does                          | Notes / Example                               |
-| ------------- | ------------------------------------- | --------------------------------------------- |
-| `s/old/new/`  | Replace first match on a line         | `sed 's/apple/orange/' file.txt`              |
-| `s/old/new/g` | Replace all matches on a line         | `sed 's/apple/orange/g' file.txt`             |
-| `s/old/new/i` | Case-insensitive match                | GNU `sed` commonly supports this              |
-| `s/old/new/p` | Print line if substitution happened   | Usually paired with `-n`                      |
-| `d`           | Delete line                           | `sed '/^$/d' file.txt` removes empty lines    |
-| `p`           | Print line                            | `sed -n '/error/p' log.txt`                   |
-| `i\text`      | Insert text before line               | `sed '1i\Header' file.txt`                    |
-| `a\text`      | Append text after line                | `sed '/pattern/a\extra line' file.txt`        |
-| `c\text`      | Change matched line(s) to new text    | Replaces the whole addressed line             |
-| `y/abc/ABC/`  | Translate characters                  | Like `tr`; character-by-character replacement |
-| `q`           | Quit early                            | Useful when you only need first match/range   |
-| `n`           | Read next line                        | Often used in advanced scripts                |
-| `N`           | Append next line to pattern space     | Useful for multi-line processing              |
-| `h`           | Copy pattern space to hold space      | Advanced use                                  |
-| `H`           | Append pattern space to hold space    | Advanced use                                  |
-| `g`           | Copy hold space back to pattern space | Advanced use                                  |
-| `G`           | Append hold space to pattern space    | Advanced use                                  |
-| `x`           | Swap pattern and hold space           | Advanced use                                  |
-
-Example:
-
-```bash
-sed '/^$/d' file.txt
-```
-
-* `^$` matches an empty line
-* `d` deletes it
-
-So this removes all empty lines.
-
-#### Substitution command
-
-The most common `sed` command is substitution:
-
-```bash
-sed 's/pattern/replacement/flags' file
-```
-
-* **`s`** = substitute
-* **`pattern`** = text or regex to search for
-* **`replacement`** = replacement text
-* **`flags`** = optional modifiers
-
-Common substitution flags:
-
-| Flag | Meaning                            |
-| ---- | ---------------------------------- |
-| `g`  | replace all matches in the line    |
-| `p`  | print line if replacement happened |
-| `i`  | case-insensitive matching          |
-
-Example:
-
-```bash
-sed 's/apple/orange/g' fruits.txt
-```
-
-* `s/.../.../` is the substitution command
-* `apple` is the text to search for
-* `orange` is the replacement text
-* `g` means replace all matches on each line, not just the first one
-
-This is useful when the same word may appear multiple times in a line and you want to replace every occurrence.
-
-**Before — `fruits.txt`**
-
-```txt
-apple pie
-green apple and red apple
-pineapple apple
-banana grape
-```
-
-**After**
-
-```txt
-orange pie
-green orange and red orange
-pineorange orange
-banana grape
-```
-
-Notice that `sed` replaces the text wherever it appears, so `pineapple` becomes `pineorange` too.
-
-#### Regular expressions
-
-`sed` supports regular expressions for matching text.
-
-| Symbol    | Meaning                            |
-| --------- | ---------------------------------- |
-| `.`       | any single character               |
-| `*`       | zero or more of previous character |
-| `[]`      | character class                    |
-| `^`       | start of line                      |
-| `$`       | end of line                        |
-| `\`       | escape special character           |
-| `\(` `\)` | capture group in basic regex       |
-| `\{m,n\}` | repetition in basic regex          |
-
-Example:
-
-```bash
-sed '/^Error/s/^Error/Warning/' logs.txt
-```
-
-* `/^Error/` limits the substitution to lines that start with `Error`
-* `s/^Error/Warning/` replaces `Error` only at the beginning of the line
-* lines that do not start with `Error` are left unchanged
-
-This is useful when you want to change only leading status words without affecting the same word later in the line.
-
-**Before — `logs.txt`**
-
-```txt
-Error disk full on /dev/sda1
-Info service started
-Error timeout while connecting
-Warning retry scheduled
-Critical Error in module loader
-```
-
-**After**
-
-```txt
-Warning disk full on /dev/sda1
-Info service started
-Warning timeout while connecting
-Warning retry scheduled
-Critical Error in module loader
-```
-
-Notice:
-
-* `Error disk full on /dev/sda1` changed because the line starts with `Error`
-* `Critical Error in module loader` did not change because `Error` is not at the start of the line
-
-#### Extended regex
-
-With `-E`, patterns are easier to read because you usually do not need escaped grouping and repetition syntax.
-```bash
-sed -E 's/([0-9]{3})-([0-9]{2})-([0-9]{4})/XXX-XX-\3/' ssn.txt
-```
-
-* `-E` enables extended regular expressions
-* `([0-9]{3})` matches the first 3 digits
-* `([0-9]{2})` matches the next 2 digits
-* `([0-9]{4})` matches the last 4 digits
-* `\3` reuses only the 3rd captured group
-* the replacement changes the first five digits to `XXX-XX-`
-
-This is useful when you want to hide sensitive data while keeping the last 4 digits visible.
-
-**Before — `ssn.txt`**
-
-```txt
-Alice 123-45-6789
-Bob 987-65-4321
-Cara 555-11-2222
-NoSSN here
-```
-
-**After**
-
-```txt
-Alice XXX-XX-6789
-Bob XXX-XX-4321
-Cara XXX-XX-2222
-NoSSN here
-```
-
-Only text matching the `123-45-6789` style pattern is changed. Lines without that pattern stay the same.
-
-#### Common examples
-
-These are typical `sed` one-liners for replacing text, filtering lines, and making simple edits to files or streams. Each example below shows what the input file might look like before running the command, and what the output would look like after.
-
-**Replace first match on each line**
-
-```bash
-sed 's/old/new/' file.txt
-```
-
-Replaces only the first occurrence of `old` on each line.
-
-**Before — `file.txt`**
-
-```txt
-old value here
-this old item has old twice
-nothing to change
-old old old
-```
-
-**After**
-
-```txt
-new value here
-this new item has old twice
-nothing to change
-new old old
-```
-
-**Replace all matches**
-
-```bash
-sed 's/old/new/g' file.txt
-```
-
-Replaces every occurrence of `old` on each line. The `g` flag means “global” for that line.
-
-**Before — `file.txt`**
-
-```txt
-old value here
-this old item has old twice
-nothing to change
-old old old
-```
-
-**After**
-
-```txt
-new value here
-this new item has new twice
-nothing to change
-new new new
-```
-
-**Delete lines containing a word**
-
-```bash
-sed '/unwanted/d' file.txt
-```
-
-Deletes every line that contains the text `unwanted`.
-
-**Before — `file.txt`**
-
-```txt
-keep this line
-this line is unwanted
-another good line
-unwanted content appears here too
-final line
-```
-
-**After**
-
-```txt
-keep this line
-another good line
-final line
-```
-
-**Delete empty lines**
-
-```bash
-sed '/^$/d' file.txt
-```
-
-Deletes blank lines. `^$` matches lines that begin and end immediately, with nothing in between.
-
-**Before — `file.txt`**
-
-```txt
-alpha
-
-beta
-
-
-gamma
-delta
-```
-
-**After**
-
-```txt
-alpha
-beta
-gamma
-delta
-```
-
-**Print only matching lines**
-
-```bash
-sed -n '/error/p' log.txt
-```
-
-Prints only lines containing `error`. The `-n` option suppresses normal output, and `p` prints only matched lines.
-
-**Before — `log.txt`**
-
-```txt
-info: service started
-warning: low memory
-error: failed to connect
-info: retrying
-error: timeout reached
-```
-
-**After**
-
-```txt
-error: failed to connect
-error: timeout reached
-```
-
-**Insert a line before line 1**
-
-```bash
-sed '1i\Header Text' file.txt
-```
-
-Inserts `Header Text` before the first line of the file.
-
-**Before — `file.txt`**
-
-```txt
-apple
-banana
-cherry
-```
-
-**After**
-
-```txt
-Header Text
-apple
-banana
-cherry
-```
-
-**Append text after matching lines**
-
-```bash
-sed '/pattern/a\New line of text' file.txt
-```
-
-Adds a new line immediately after every line that matches `pattern`.
-
-**Before — `file.txt`**
-
-```txt
-start section
-pattern found here
-middle line
-pattern appears again
-end section
-```
-
-**After**
-
-```txt
-start section
-pattern found here
-New line of text
-middle line
-pattern appears again
-New line of text
-end section
-```
-
-**Edit file in place with backup**
-
-```bash
-sed -i.bak 's/foo/bar/g' file.txt
-```
-
-Modifies `file.txt` directly and saves the original file as `file.txt.bak`.
-
-**Before — `file.txt`**
-
-```txt
-foo is here
-foo and foo again
-no match here
-```
-
-**After — `file.txt`**
-
-```txt
-bar is here
-bar and bar again
-no match here
-```
-
-**Backup — `file.txt.bak`**
-
-```txt
-foo is here
-foo and foo again
-no match here
-```
-
-This is useful when you want to change a file directly but still keep a copy of the original.
-
-**Convert commas to pipes**
-
-```bash
-sed 's/,/|/g' data.csv > data.psv
-```
-
-Replaces all commas with pipe characters and writes the result to a new file.
-
-**Before — `data.csv`**
-
-```txt
-name,age,city
-Alice,29,Berlin
-Bob,34,Paris
-Cara,41,Rome
-```
-
-**After — `data.psv`**
-
-```txt
-name|age|city
-Alice|29|Berlin
-Bob|34|Paris
-Cara|41|Rome
-```
-
-This is a simple way to convert comma-separated data into pipe-separated data without changing the original file.
-
-#### Multi-line and hold space
-
-`sed` normally works on one line at a time, but it also has:
-
-* **pattern space** = current working text
-* **hold space** = temporary storage
-
-Example: swap adjacent lines
-
-```bash
-sed 'N; s/\(.*\)\n\(.*\)/\2\n\1/' file.txt
-```
-
-* `N` reads the next line into the pattern space
-* now two lines are available together
-* the substitution swaps them
-
-This is more advanced, but useful for multi-line edits.
-
-**Before — `file.txt`**
-
-```txt
-first line
-second line
-third line
-fourth line
-fifth line
-sixth line
-```
-
-**After**
-
-```txt
-second line
-first line
-fourth line
-third line
-sixth line
-fifth line
-```
-
-#### Practical tips
-
-* Put scripts in **single quotes** to avoid shell interference
-* Test without `-i` first
-* Use `-i.bak` when editing files directly
-* Use `-E` when regex becomes hard to read
-* Escape `/`, `&`, and `\` when needed
-
-Example with another delimiter:
-
-```bash
-sed 's|/usr/local|/opt/tools|g' file.txt
-```
-
-Using `|` instead of `/` makes path replacements easier to read.
-
-### `awk`
-
-`awk` is a **text-processing language** designed for extracting, filtering, calculating, and formatting data.
-
-It is especially useful when your input is structured into **lines** and **fields**.
-
-`awk` was developed at Bell Labs in the 1970s by **Alfred Aho, Peter Weinberger, and Brian Kernighan**. The name comes from their surnames: **A-W-K**.
-
-#### Main idea
-
-`awk` treats input like a table:
-
-* each **line** is a **record**
-* each record is split into **fields**
-* you write **patterns** to choose lines
-* you write **actions** to say what to do with them
-
-```
-                INPUT FILE (text data)
-        -------------------------------------
-        line 1: field1 field2 field3 ...
-        line 2: field1 field2 field3 ...
-        line 3: field1 field2 field3 ...
-        -------------------------------------
-                     │
-                     ▼
-            awk reads line by line
-            (each line = RECORD)
-                     │
-                     ▼
-        -------------------------------------
-        RECORD (line)
-        ┌───────────────┬────────┬────────┐
-        │   field1      │ field2 │ field3 │
-        └───────────────┴────────┴────────┘
-           $1              $2        $3
-        -------------------------------------
-                     │
-                     ▼
-        ┌─────────────────────────────────┐
-        │        PATTERN (condition)      │
-        │   e.g. $2 > 10 or /error/       │
-        └─────────────────────────────────┘
-                     │
-          ┌──────────┴──────────┐
-          │                     │
-       MATCH                 NO MATCH
-          │                     │
-          ▼                     ▼
-┌───────────────────┐     (skip record)
-│   ACTION          │
-│ { print $1, $3 }  │
-│ { sum += $2 }     │
-└───────────────────┘
-          │
-          ▼
-     OUTPUT RESULT
-```
-
-This makes `awk` very good for:
-
-* selecting rows
-* printing columns
-* filtering by conditions
-* computing sums, counts, and averages
-* reformatting output
-
-#### Basic syntax
-
-`awk` programs are built from simple **pattern → action** rules: for each line of input, it checks the pattern and runs the action if it matches.
-
-```bash
-awk 'PATTERN { ACTION }' file
-```
-
-* **`PATTERN`** decides which lines to match
-* **`ACTION`** says what to do for matching lines
-* **`file`** is the input file
-
-If you omit the pattern, the action runs on **every line**.
-If you omit the action, `awk` prints the matching line by default.
-
-#### Common options
-
-These options control how `awk` reads input, initializes variables, and loads programs. They are commonly used when working with structured data or larger scripts.
-
-| Option          | Meaning                                      |
-| --------------- | -------------------------------------------- |
-| `-F ':'`        | Set input field separator                    |
-| `-v var=value`  | Set an awk variable before processing starts |
-| `-f script.awk` | Read program from a file                     |
-
-#### Main building blocks
-
-This table gives the most useful `awk` pieces in one place.
-
-| Form               | Meaning                            | Example                                   |
-| ------------------ | ---------------------------------- | ----------------------------------------- |
-| `$1`, `$2`, ...    | field 1, field 2, etc.             | `awk '{ print $1, $3 }' file`             |
-| `$0`               | entire current line                | `awk '{ print $0 }' file`                 |
-| `NF`               | number of fields in current line   | `awk '{ print NF }' file`                 |
-| `NR`               | current record number              | `awk '{ print NR, $0 }' file`             |
-| `BEGIN { ... }`    | run before input is read           | initialize variables, print header        |
-| `END { ... }`      | run after all input is processed   | print totals, summaries                   |
-| `pattern { ... }`  | run action only if pattern matches | `awk '$2=="Error" { print }' log.txt`     |
-| `/regex/ { ... }`  | match lines by regular expression  | `awk '/error/ { print }' file`            |
-| `condition`        | logical condition                  | `awk '$3 > 100' file`                     |
-| `print`            | print output with separators       | `awk '{ print $1, $2 }' file`             |
-| `printf`           | formatted output                   | `awk '{ printf "%s %d\n", $1, $2 }' file` |
-| `sum += $3`        | numeric accumulation               | used for totals                           |
-| `count[$1]++`      | associative array counter          | count repeated values                     |
-| `if (...)`         | conditional logic                  | choose between outputs                    |
-| `for (...)`        | loop                               | iterate through arrays or counters        |
-| `function name(x)` | user-defined function              | reusable logic                            |
-
-#### What `$1`, `$0`, `NR`, and `NF` mean
-
-These are the most important `awk` variables:
-
-| Variable | Meaning                          |
-| -------- | -------------------------------- |
-| `$0`     | whole current line               |
-| `$1`     | first field                      |
-| `$2`     | second field                     |
-| `$NF`    | last field                       |
-| `NR`     | current line number              |
-| `NF`     | number of fields in current line |
-
-Example:
-
-```bash
-awk '{ print $1, $3 }' data.txt
+```console
+$ cat orders.txt
+date       customer item  number price
+2026-12-21 Ben      rye        2  3.80
+2026-12-21 Mia      wheat      1  2.90
+2026-12-22 Ben      rolls     12  0.45
+2026-12-22 Zoe      rye        1  3.80
+2026-12-23 Mia      cake       1 24.00
+2026-12-24 Ben      cake       2 24.00
+2026-12-24 Zoe      rolls     30  0.45
 ```
-
-Print the first and third fields from each line.
 
-Useful for extracting only the columns you need from plain text data.
+Two requests arrive. The miller now delivers spelt instead of rye, so `rye` has to become `spelt`, here and in forty similar files. And the owner would like to know how much each customer has spent. An editor could do the first, and a spreadsheet the second, but both need a human who clicks. `sed` and `awk` do such work on the command line, and so also in scripts, at night, and for files with millions of lines.
 
-**Before — `data.txt`**
-
-```txt
-Alice Sales 5400 Berlin
-Bob HR 4200 Paris
-Cara IT 6100 Rome
-Dina Finance 5800 Madrid
-```
+Both read a text line by line and do something with each line. `sed`, the *stream editor*, changes text. `awk` splits each line into columns and calculates. Both come from Bell Labs in the 1970s. `sed` was written by Lee McMahon, and `awk` has its name from Alfred Aho, Peter Weinberger and Brian Kernighan.
 
-**After**
+### Sed: change every line
 
-```txt
-Alice 5400
-Bob 4200
-Cara 6100
-Dina 5800
+```console
+$ sed 's/rye/spelt/' orders.txt
+date       customer item  number price
+2026-12-21 Ben      spelt        2  3.80
+2026-12-21 Mia      wheat      1  2.90
+2026-12-22 Ben      rolls     12  0.45
+2026-12-22 Zoe      spelt        1  3.80
+2026-12-23 Mia      cake       1 24.00
+2026-12-24 Ben      cake       2 24.00
+2026-12-24 Zoe      rolls     30  0.45
+$ grep -c rye orders.txt
+2
 ```
 
-#### Patterns and actions
+The file itself is unchanged, as `grep` shows. `sed` prints the edited text, and you can look at it before you decide to keep it.
 
-The usual shape of an `awk` command is:
+It works in a fixed cycle. It reads a line into its working memory, called the *pattern space*, runs all commands on it, prints what is left, and goes on with the next line. Several commands are separated by a semicolon:
 
-```bash
-awk 'pattern { action }' file
-```
+![Four lines pass through the script s/rye/spelt/ and /Mia/d; the line of Mia is deleted before it can be printed](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/sed_awk_cycle.svg)
 
-Example:
+The command `s/old/new/` (substitute) is the one you will use most. It replaces the *first* match in each line. Letters after the last slash change that: `g` replaces all matches, a number only that one, and `I` ignores case.
 
-```bash
-awk '$2 == "Error" { print }' logs.txt
+```console
+$ echo 'rye rolls and Rye bread and rye flour' | sed 's/rye/spelt/'
+spelt rolls and Rye bread and rye flour
+$ echo 'rye rolls and Rye bread and rye flour' | sed 's/rye/spelt/gI'
+spelt rolls and spelt bread and spelt flour
+$ echo 'concatenate cat' | sed 's/cat/dog/g; s/dog$/bird/'
+condogenate bird
 ```
-
-* `$2 == "Error"` = match lines where field 2 is `Error`
-* `{ print }` = print those lines
-
-Useful for filtering log files or structured text by status, level, or category.
-
-**Before — `logs.txt`**
 
-```txt
-2026-04-01 Info Started
-2026-04-01 Error DiskFull
-2026-04-02 Warning Retry
-2026-04-02 Error Timeout
-2026-04-03 Info Recovered
-```
+The last example is a warning. `sed` looks for characters, not for words, so `concatenate` was changed too. With `\bcat\b` only the whole word fits. The left side is a regular expression, in the same dialects as in [grep](https://github.com/djeada/Linux-Notes/blob/main/notes/grep.md), and here too `-E` chooses the extended one.
 
-**After**
+On the right side, `&` stands for what was matched, and `\1`, `\2` for what the first and second pair of parentheses matched. This hides all but the last digits of a phone number, and turns a date around:
 
-```txt
-2026-04-01 Error DiskFull
-2026-04-02 Error Timeout
+```console
+$ sed -nE 's/[0-9]{3}-[0-9]{3}-([0-9]{4})/xxx-xxx-\1/p' shop.conf
+phone = xxx-xxx-1234
+$ echo 2026-12-24 | sed -E 's/(.*)-(.*)-(.*)/\3.\2.\1/'
+24.12.2026
+$ echo 'open 6:00' | sed -E 's/[0-9:]+/<&>/'
+open <6:00>
 ```
-
-#### Field separators
-
-By default, `awk` splits fields on spaces and tabs.
-
-To use a different separator, use **`-F`**.
 
-Example:
+If you need a real `&` or a backslash there, write `\&` or `\\`. And if the text is full of slashes, take another character as the delimiter. `sed` accepts whatever follows the `s`:
 
-```bash
-awk -F ':' '{ print $1, $3 }' /etc/passwd
+```console
+$ sed 's|/usr/local|/opt|' shop.conf | head -3
+# settings of the shop
+data = /opt/shop/data
+logs = /opt/shop/logs
 ```
 
-* `-F ':'` = fields are separated by `:`
-* `$1` = first field
-* `$3` = third field
+Always put the script in single quotes, so that the shell does not touch `$`, `*` or `\`. To use a shell variable you need double quotes, `sed "s/rye/$new/"`, and this breaks as soon as the variable contains a slash or an `&`.
 
-**Before — sample `/etc/passwd` content**
+### Sed: choose lines
 
-```txt
-root:x:0:0:root:/root:/bin/bash
-daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
-nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
-```
-
-**After**
+In front of a command you can write an *address*, which says for which lines it is meant. It can be a number, `$` for the last line, or a pattern, and two of them with a comma make a range:
 
-```txt
-root 0
-daemon 1
-nobody 65534
+```console
+$ sed '1d; /Ben/d' orders.txt
+2026-12-21 Mia      wheat      1  2.90
+2026-12-22 Zoe      rye        1  3.80
+2026-12-23 Mia      cake       1 24.00
+2026-12-24 Zoe      rolls     30  0.45
+$ sed -n '2,3p' orders.txt
+2026-12-21 Ben      rye        2  3.80
+2026-12-21 Mia      wheat      1  2.90
+$ sed -n '/begin hours/,/end hours/p' shop.conf
+# begin hours
+open  = 6:00
+close = 18:00
+# end hours
 ```
-
-#### Common operators and tests
-
-These operators are used in `awk` patterns and conditions to compare values, combine logic, and match text using regular expressions.
-
-| Form | Meaning               |
-|------|-----------------------|
-| `==` | equal to              |
-| `!=` | not equal to          |
-| `>`  | greater than          |
-| `<`  | less than             |
-| `>=` | greater than or equal |
-| `<=` | less than or equal    |
-| `&&` | logical AND           |
-| `||` | logical OR            |
-| `!`  | logical NOT           |
-| `~`  | matches regex         |
-| `!~` | does not match regex  |
-
-Example:
-
-```bash
-awk '$3 > 100 { print $1, $3 }' data.txt
-```
-
-Print fields 1 and 3 only when field 3 is greater than 100.
 
-**Before — `data.txt`**
+`d` deletes the line, and `p` prints it. As `sed` prints every line anyway, `p` alone would show lines twice. Therefore it usually comes with `-n`, which switches the automatic printing off. The phone number above was printed in this way, with `-n` and a `p` at the end of the `s` command, which prints only lines in which something was replaced.
 
-```txt
-apple red 80
-banana yellow 120
-grape purple 140
-melon green 95
-orange orange 101
-```
+An exclamation mark reverses an address, so `sed '/Ben/!d'` keeps only Ben. Addresses work with all commands, for example `/^close/s/18/20/` replaces only in lines that start with `close`. These are the others that are worth knowing:
 
-**After**
+| | does | example |
+| --- | --- | --- |
+| `i\`, `a\` | insert a line before, append one after | `1i\# do not edit` |
+| `c\` | change the whole line | `/^phone/c\phone = none` |
+| `y` | replace character by character, like `tr` | `y/abc/ABC/` |
+| `=` | print the line number | `$=` counts lines |
+| `q` | quit | `20q` shows 20 lines and stops reading |
 
-```txt
-banana 120
-grape 140
-orange 101
+```console
+$ sed '1i\# do not edit
+> /^$/d; /^#/d; /^close/a\break = 12:00' shop.conf
+# do not edit
+data = /usr/local/shop/data
+logs = /usr/local/shop/logs
+open  = 6:00
+close = 18:00
+break = 12:00
+phone = 555-010-1234
 ```
-
-#### `BEGIN` and `END`
-
-These are special blocks.
-
-| Block           | When it runs         | Common use                 |
-| --------------- | -------------------- | -------------------------- |
-| `BEGIN { ... }` | before reading input | setup, headers, variables  |
-| `END { ... }`   | after all input      | totals, summaries, cleanup |
 
-Example:
+`/^$/` is an empty line and `/^#/` a comment, both are gone here. The new first line survives because `i` prints it at once and it never enters the pattern space. (The text after `i`, `a` and `c` goes to the end of the line, so the next command needs a line of its own. The short form with the text on the same line is a GNU extension.) Longer scripts belong in a file, `sed -f clean.sed shop.conf`.
 
-```bash
-awk 'BEGIN { print "Start" } { print $0 } END { print "Done" }' file.txt
-```
-
-**Before — `file.txt`**
+### Sed: change the file
 
-```txt
-alpha
-beta
-gamma
-```
+`-i` (in place) writes the result back to the file, and with a suffix it keeps the old version:
 
-**After**
-
-```txt
-Start
-alpha
-beta
-gamma
-Done
+```console
+$ sed -i.bak 's/rye/spelt/' orders.txt
+$ diff orders.txt.bak orders.txt
+2c2
+< 2026-12-21 Ben      rye        2  3.80
+---
+> 2026-12-21 Ben      spelt        2  3.80
+5c5
+< 2026-12-22 Zoe      rye        1  3.80
+---
+> 2026-12-22 Zoe      spelt        1  3.80
+$ mv orders.txt.bak orders.txt
 ```
-
-#### Common functions and features
-
-These built-in functions cover the most common string manipulation, text replacement, and numeric operations in `awk`. They are frequently used for data cleaning and transformation.
 
-| Form                      | Meaning                 | Example            |
-| ------------------------- | ----------------------- | ------------------ |
-| `length(str)`             | length of a string      | `length($1)`       |
-| `substr(str, start, len)` | substring               | `substr($1,1,3)`   |
-| `tolower(str)`            | lowercase conversion    | `tolower($2)`      |
-| `toupper(str)`            | uppercase conversion    | `toupper($2)`      |
-| `split(str, arr, sep)`    | split string into array | advanced use       |
-| `gsub(r, s, str)`         | replace all matches     | text cleanup       |
-| `sub(r, s, str)`          | replace first match     | text cleanup       |
-| `int(x)`                  | integer part            | numeric processing |
-| `sqrt(x)`                 | square root             | math               |
-| `rand()`                  | random number           | math/scripts       |
+Get into the habit of running the command without `-i` first. The obvious alternative, `sed ... orders.txt > orders.txt`, destroys the file, because the shell empties it before `sed` starts (see [Pipes and Redirection](https://github.com/djeada/Linux-Notes/blob/main/notes/pipe_and_redirect.md)).
 
-#### `print` vs `printf`
+"In place" is not quite true. `sed` writes a new file and gives it the old name. For a symbolic link this has an unpleasant effect:
 
-`awk` provides two main ways to produce output: `print` for simple cases and `printf` for precise formatting.
-
-**`print`**
-
-Simple output with automatic spacing and a newline at the end:
-
-```bash
-awk '{ print $1, $2 }' file.txt
+```console
+$ ln -s shop.conf current.conf
+$ sed -i 's/6:00/5:30/' current.conf
+$ ls -l current.conf | cut -c1-10
+-rw-rw-r--
+$ grep open shop.conf current.conf
+shop.conf:open  = 6:00
+current.conf:open  = 5:30
 ```
-
-* separates fields with a space (default `OFS`)
-* automatically adds a newline
 
-Prints the 1st and 2nd fields from each line, separated by a space.
+The link has been replaced by an ordinary file, and the real `shop.conf` still says 6:00. Use `--follow-symlinks`, or edit the target. On macOS and BSD, `-i` always wants a suffix, so there you write `sed -i '' 's/...'`.
 
-**Before — `file.txt`**
+### Sed: several lines at once
 
-```txt
-Alice Sales Berlin
-Bob HR Paris
-Cara IT Rome
-```
-
-**After**
+A pattern normally cannot reach over the end of a line, because `sed` only has one line at a time. `n` prints it and takes the next line in its place, and `N` appends the next one, with `\n` in between. This swaps neighbouring lines:
 
-```txt
-Alice Sales
-Bob HR
-Cara IT
+```console
+$ seq 5 | sed -E '$!N; s/(.*)\n(.*)/\2\n\1/' | paste -sd' '
+2 1 4 3 5
 ```
 
-**`printf`**
+For text that must be remembered until later there is a second memory, the *hold space*. `h` copies the pattern space into it and `g` copies it back. The capitals `H` and `G` append instead of replacing, and `x` swaps the two. The classic example prints a file from the last line to the first:
 
-Formatted output with full control over layout:
-
-```bash
-awk '{ printf "%-10s %-10s %5.2f\n", $1, $2, $3 }' data.txt
+```console
+$ printf '%s\n' rye wheat cake | sed -n '1!G; h; $p'
+cake
+wheat
+rye
 ```
-
-* no automatic newline (must use `\n`)
-* supports formatting (width, alignment, decimals)
-* ideal for aligned columns and numeric output
-
-Formats the output into neat aligned columns:
 
-* `%-10s` = left-aligned string in a 10-character field
-* `%5.2f` = floating-point number with 2 decimals
+![Pattern space and hold space after each command: every new line gets the lines before it appended below](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/sed_awk_hold.svg)
 
-**Before — `data.txt`**
+You should be able to read this, but you need not write it. As soon as something has to be remembered, awk is easier. (And for this job there is `tac`.)
 
-```txt
-Alice Sales 42.5
-Bob HR 7
-Cara IT 128.345
-```
+### Awk: columns
 
-**After**
+Now to the second request. For awk a line is a *record*, and it consists of *fields*. A program is a list of rules of the form `pattern { action }`. For every line, awk checks each pattern, and where it is true, it runs the action:
 
-```txt
-Alice      Sales      42.50
-Bob        HR          7.00
-Cara       IT        128.34
+```console
+$ awk '$2 == "Ben" { print $3, $4 * $5 }' orders.txt
+rye 7.6
+rolls 5.4
+cake 48
 ```
-
-Note that `printf` does not add a newline automatically, so `\n` is required at the end of the format string.
 
-#### Common examples
+`$2` is the second field. Any amount of spaces and tabs counts as one separator, so the columns may be aligned as in our file.
 
-These are typical one-liners that cover the most common `awk` use cases: selecting fields, filtering rows, and doing simple calculations. Each example below shows sample input and the resulting output.
+![One line is split into five fields, the pattern compares the second one, and the action prints two values](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/sed_awk_fields.svg)
 
-**Print specific columns**
+Either part of a rule can be missing. Without a pattern the action runs for every line, and without an action the line is printed:
 
-```bash
-awk '{ print $1, $3 }' data.txt
+```console
+$ awk '$5 > 20' orders.txt
+date       customer item  number price
+2026-12-23 Mia      cake       1 24.00
+2026-12-24 Ben      cake       2 24.00
+$ awk '{ print NR, NF, $NF }' orders.txt | head -3
+1 5 price
+2 5 3.80
+3 5 2.90
 ```
-
-Prints the 1st and 3rd whitespace-separated fields from each line.
-
-**Before — `data.txt`**
 
-```txt
-Alice Sales 5400 Berlin
-Bob HR 4200 Paris
-Cara IT 6100 Rome
-```
+`NR` is the number of the current record and `NF` the number of fields in it, so `$NF` is the last field. `$0` is the whole line.
 
-**After**
+But the first command has printed the header line. Is "price" greater than 20? Fields have no type. If both sides look like numbers, awk compares numbers. Otherwise it compares text, and there letters come after digits. A header is usually skipped with `NR > 1`. Conditions can be combined with `&&`, `||` and `!`, and `~` asks whether a field matches a regular expression:
 
-```txt
-Alice 5400
-Bob 4200
-Cara 6100
+```console
+$ awk 'NR > 1 && $5 > 20' orders.txt
+2026-12-23 Mia      cake       1 24.00
+2026-12-24 Ben      cake       2 24.00
+$ awk '$3 ~ /^r/ && $2 !~ /Ben/' orders.txt
+2026-12-22 Zoe      rye        1  3.80
+2026-12-24 Zoe      rolls     30  0.45
 ```
-
-**Print lines matching a condition**
 
-```bash
-awk '$2 == "Error" { print }' logs.txt
-```
+This is the great difference to `grep`. A pattern for `grep` sees the line as a whole, and awk can say "in the third column".
 
-Prints only lines where the 2nd field is exactly `Error`.
+### Awk: sums
 
-**Before — `logs.txt`**
+Variables need no declaration. They start as zero, or as empty text. The special pattern `END` is true once, after the last line, and `BEGIN` once before the first:
 
-```txt
-2026-04-01 Info Started
-2026-04-01 Error DiskFull
-2026-04-02 Warning Retry
-2026-04-02 Error Timeout
+```console
+$ awk 'NR > 1 { sum += $4 * $5; n++ } END { if (n) print n, "orders", sum, "EUR, mean", sum / n }' orders.txt
+7 orders 105.2 EUR, mean 15.0286
 ```
 
-**After**
-
-```txt
-2026-04-01 Error DiskFull
-2026-04-02 Error Timeout
-```
+The `if (n)` protects against an empty file. A division by zero ends gawk with an error, and mawk, the awk of Debian, prints `inf` or `nan` and goes on as if nothing had happened.
 
-**Sum a column**
+For the totals of each customer we need one sum per name. Awk has *associative arrays*, whose index can be any text:
 
-```bash
-awk '{ sum += $3 } END { print "Total:", sum }' data.txt
+```console
+$ awk 'NR > 1 { spent[$2] += $4 * $5 }
+>      END    { for (name in spent) printf "%-5s %7.2f\n", name, spent[name] }' orders.txt | sort -k2 -rn
+Ben     61.00
+Mia     26.90
+Zoe     17.30
 ```
 
-Adds up all values in the 3rd field and prints the total at the end.
+This is the answer for the owner, and at the same time the most useful pattern in all of awk. Replace the action by `count[$1]++` and it counts how often each value appears. The loop `for (name in spent)` goes through the names in no particular order, so sort afterwards.
 
-**Before — `data.txt`**
+`print` puts a space between its arguments and a new line at the end. `printf` does neither, but gives control over the form: `%-5s` is text, padded to 5 characters and aligned to the left, `%7.2f` a number with 2 decimals in 7 places, and `%d` an integer.
 
-```txt
-itemA north 12
-itemB south 8
-itemC west 15
-itemD east 10
-```
-
-**After**
-
-```txt
-Total: 45
-```
+### Awk: other separators
 
-**Compute an average**
+`-F` sets the separator for the input, and the variable `OFS` the one that `print` puts between fields:
 
-```bash
-awk '{ total += $3; count++ } END { print "Average:", total/count }' data.txt
+```console
+$ awk -F: '$3 >= 1000 { print $1, $3, $7 }' /etc/passwd
+nobody 65534 /usr/sbin/nologin
+ada 1000 /bin/bash
+$ echo 'x:y:z' | awk -F: -v OFS=, '{ print $1, $3 }'
+x,z
+$ echo 'x:y:z' | awk -F: -v OFS=, '{ print }'
+x:y:z
+$ echo 'x:y:z' | awk -F: -v OFS=, '{ $2 = toupper($2); print }'
+x,Y,z
 ```
 
-Adds the 3rd field for every line, counts the rows, and prints the average.
+In the third command the colons are still there. Awk builds the line anew only when a field has been changed, so the idiom `$1 = $1` is used to force it. The same happens to nicely aligned columns: change one field, and all gaps become single spaces.
 
-**Before — `data.txt`**
+`-v` is also the safe way to hand over a shell variable. Inside single quotes the shell does not fill in anything, and awk would take `$limit` as a field:
 
-```txt
-itemA north 12
-itemB south 8
-itemC west 16
-itemD east 14
+```console
+$ limit=5
+$ awk -v min="$limit" 'NR > 1 && $4 > min { print $2, $3, $4 }' orders.txt
+Ben rolls 12
+Zoe rolls 30
 ```
 
-**After**
+With `-F,` awk reads simple CSV files, but not those with commas inside quotes:
 
-```txt
-Average: 12.5
+```console
+$ echo '1042,"rolls, dark",30' | awk -F, '{ print $2 }'
+"rolls
 ```
 
-**Filter rows by numeric value**
+The new gawk 5.3 has the option `--csv` for them. It is in AlmaLinux 10, but not in Debian 13, where you better use Python.
 
-```bash
-awk '$4 >= 50 { print }' scores.txt
-```
+### Awk as a language
 
-Prints only rows where the 4th field is greater than or equal to `50`.
+Awk is a small programming language with `if`, `while`, `for` and functions of your own. Longer programs go into a file and are run with `awk -f report.awk orders.txt`. The usual functions are there:
 
-**Before — `scores.txt`**
+| | gives |
+| --- | --- |
+| `length(s)`, `toupper(s)`, `tolower(s)` | length, capitals, small letters |
+| `substr(s, 3, 2)` | 2 characters, from the third on (counting starts at 1) |
+| `index(s, "x")` | where `x` is in `s`, or 0 |
+| `split(s, parts, "-")` | fills the array `parts` and returns how many there are |
+| `sub(/re/, "new", s)`, `gsub(...)` | replace the first match or all, in `s` itself, and return how many |
+| `int(x)`, `sqrt(x)`, `rand()` | integer part, square root, random number from 0 to 1 |
 
-```txt
-Lina Math Midterm 48
-Omar Math Midterm 77
-Nia Math Midterm 50
-Jules Math Midterm 39
+```console
+$ cat > report.awk <<'EOF'
+> function bar(x,    s) { while (x-- >= 1) s = s "#"; return s }
+> NR == 1 { next }
+> { split($1, day, "-"); sum[day[3]] += $4 * $5 }
+> END { for (d = 21; d <= 24; d++) print d, bar(sum[d] / 2), sum[d] }
+> EOF
+$ awk -f report.awk orders.txt
+21 ##### 10.5
+22 #### 9.2
+23 ############ 24
+24 ############################## 61.5
 ```
-
-**After**
 
-```txt
-Omar Math Midterm 77
-Nia Math Midterm 50
-```
+`next` goes to the next line without looking at the other rules. Text is joined by writing it side by side, `s "#"`. The additional parameter `s` of the function is the usual way to make a local variable, since all others are global.
 
-**Convert a field to uppercase**
+Awk can also combine two files. The bakery wants to change its prices, and the new ones are in a second file:
 
-```bash
-awk '{ $2 = toupper($2); print }' data.txt
+```console
+$ printf '%s\n' 'spelt 4.20' 'cake 26.00' 'rolls 0.50' > new.txt
+$ awk 'NR == FNR { price[$1] = $2; next }
+>      $3 in price { print $3, $5, "->", price[$3] }' new.txt orders.txt | sort -u
+cake 24.00 -> 26.00
+rolls 0.45 -> 0.50
 ```
 
-Converts the 2nd field to uppercase, then prints the whole line.
+`FNR` counts the lines of the current file and `NR` those of all files. They are equal only while the first file is read, so the first rule fills the array and the second one looks things up.
 
-**Before — `data.txt`**
+`awk` is not the same program everywhere. Debian and Ubuntu install the small mawk, AlmaLinux and Fedora the larger GNU awk. Everything above works in both. But mawk counts bytes where gawk counts characters:
 
-```txt
-100 apple red
-101 banana yellow
-102 grape purple
+```console
+$ echo Brötchen | mawk '{ print length($0), toupper($0) }'
+9 BRöTCHEN
+$ echo Brötchen | gawk '{ print length($0), toupper($0) }'
+8 BRÖTCHEN
 ```
 
-**After**
-
-```txt
-100 APPLE red
-101 BANANA yellow
-102 GRAPE purple
-```
+If your texts are not in English, install gawk.
 
-**Count repeated values**
+### Which tool?
 
-```bash
-awk '{ count[$1]++ } END { for (word in count) print word, count[word] }' words.txt
-```
+For a replacement or for deleting lines, take sed. As soon as columns, conditions or numbers are involved, take awk. You can combine them in a pipeline, but look whether awk can do all of it: `sed '/^$/d' | awk '{ s += $1 }'` is just `awk 'NF { s += $1 }'`.
 
-Counts how many times the 1st field appears.
+What you should not do is write a loop in the shell for this. We added up a column of whole numbers in five ways:
 
-**Before — `words.txt`**
+![Lines per second for adding up a column: mawk, gawk and Python handle millions, a loop in Bash far fewer, and a loop that starts a program for each line about a thousand](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/sed_awk_speed.svg)
 
-```txt
-apple
-banana
-apple
-orange
-banana
-apple
-```
+Awk gets through about ten million lines per second, a `while read` loop in Bash through 250 000, and the loop can only add integers. Worst is a loop that starts a program for every line, because starting a program takes about a millisecond, however little it does.
 
-**After**
+On the other side, both have their limits. JSON, HTML and nested configuration files have no lines and columns in the sense of these tools. `sed` will happily replace a word inside a string, a comment or another word. And if your awk program is longer than a screen, somebody will be grateful for Python.
 
-```txt
-orange 1
-banana 2
-apple 3
-```
+### Exercises
 
-The output order may vary because associative arrays in `awk` are not always printed in insertion order.
+**1.** Remove the third character from each line of a file, with `sed`.
 
-**Print line number with content**
+<details>
+<summary>Answer</summary>
 
-```bash
-awk '{ print NR, $0 }' file.txt
+```console
+$ echo abcdef | sed -E 's/^(..)./\1/'
+abdef
 ```
-
-Prints each line prefixed with its line number. `NR` is the current record number.
 
-**Before — `file.txt`**
+The parentheses keep the first two characters, the dot after them is the third, and only the group is put back.
 
-```txt
-first task
-second task
-third task
-```
-
-**After**
+</details>
 
-```txt
-1 first task
-2 second task
-3 third task
-```
+**2.** Swap the columns `item` and `customer` in `orders.txt`, and print them separated by tabs.
 
-**Use a custom field separator**
+<details>
+<summary>Answer</summary>
 
-```bash
-awk -F ':' '{ print $1, $3 }' /etc/passwd
+```console
+$ awk -v OFS='\t' '{ print $1, $3, $2, $4, $5 }' orders.txt | head -3
+date    item    customer        number  price
+2026-12-21      rye     Ben     2       3.80
+2026-12-21      wheat   Mia     1       2.90
 ```
 
-Uses `:` as the field separator instead of spaces, then prints the 1st and 3rd fields.
+`{ t = $2; $2 = $3; $3 = t; print }` works too and also for files with many more columns.
 
-**Before — sample colon-separated file**
+</details>
 
-```txt
-root:x:0:0:root:/root:/bin/bash
-daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
-nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
-```
+**3.** Print for each customer the most expensive single price they paid.
 
-**After**
+<details>
+<summary>Answer</summary>
 
-```txt
-root 0
-daemon 1
-nobody 65534
+```console
+$ awk 'NR > 1 && $5 > max[$2] { max[$2] = $5 } END { for (n in max) print n, max[n] }' orders.txt | sort
+Ben 24.00
+Mia 24.00
+Zoe 3.80
 ```
-
-#### Control structures
 
-`awk` includes basic programming constructs like conditionals and loops, allowing you to apply more complex logic during text processing.
+An element that does not exist yet counts as 0, so the first price is always greater. With temperatures below zero this would go wrong. Then you have to test `!($2 in max) ||` first.
 
-**`if`**
+</details>
 
-Use `if` to conditionally execute code based on field values or expressions:
+**4.** `awk '!seen[$0]++' file` is a famous one-liner. What does it do, and how does it differ from `sort -u`?
 
-```bash
-awk '{
-  if ($3 > 100) {
-    print $1, $2, "High"
-  } else {
-    print $1, $2, "Low"
-  }
-}' data.txt
-```
-
-**`for`**
+<details>
+<summary>Answer</summary>
 
-Often used with arrays to iterate over collected values:
-
-```bash
-awk '{ count[$1]++ } END { for (x in count) print x, count[x] }' file.txt
-```
+It prints each line only the first time it appears. `seen[$0]++` returns the old value, 0 for a new line, and `!0` is true. As there is no action, the line is printed. Unlike `sort -u` it keeps the original order, and it prints immediately, but it needs memory for all different lines.
 
-* loops over all keys in the `count` array
-* commonly used for counting and aggregating data
+</details>
 
-#### Arrays
+**5.** A colleague wants to comment out the block between `begin hours` and `end hours` in `shop.conf`, but not the two marker lines, which are comments already.
 
-`awk` arrays are **associative arrays**, which means keys can be strings.
+<details>
+<summary>Answer</summary>
 
-Example:
+Choose the range, and in it only the lines that do not start with `#`:
 
-```bash
-awk '{ count[$1]++ } END { for (k in count) print k, count[k] }' words.txt
+```console
+$ sed '/begin hours/,/end hours/{/^#/!s/^/# /}' shop.conf | sed -n '5,8p'
+# begin hours
+# open  = 6:00
+# close = 18:00
+# end hours
 ```
 
-This counts how many times each first-field value appears.
-
-#### User-defined functions
-
-You can define reusable functions.
-
-Example:
-
-```bash
-awk 'function square(x) { return x * x }
-     { print $1, square($2) }' data.txt
-```
+Braces group commands under one address, and `s/^/# /` replaces the start of the line, that is, it inserts something there.
 
-This prints field 1 and the square of field 2.
-
-#### Practical tips
-
-* Use **single quotes** around the awk program
-* Use **`-F`** when the input is not whitespace-separated
-* Use **`BEGIN`** for setup and **`END`** for summaries
-* Prefer `print` for simple output and `printf` for formatted output
-* Remember that numeric calculations often need counters to avoid divide-by-zero mistakes
-
-#### Quick reference
-
-| Goal                | Command pattern                                             |
-| ------------------- | ----------------------------------------------------------- |
-| print whole line    | `awk '{ print $0 }' file`                                   |
-| print first column  | `awk '{ print $1 }' file`                                   |
-| filter by condition | `awk '$3 > 10' file`                                        |
-| filter by regex     | `awk '/error/' file`                                        |
-| sum a column        | `awk '{ s += $2 } END { print s }' file`                    |
-| average a column    | `awk '{ s += $2; n++ } END { print s/n }' file`             |
-| count values        | `awk '{ c[$1]++ } END { for (k in c) print k, c[k] }' file` |
-| custom delimiter    | `awk -F ':' '{ print $1 }' file`                            |
-| formatted output    | `awk '{ printf "%s %d\n", $1, $2 }' file`                   |
-
-### Challenges
-
-1. Research and describe the core differences between `sed` and `awk`, focusing on their primary functionalities. Compare how each tool handles text streams and structured data, and discuss when it might be more appropriate to use `sed` versus `awk`.
-2. Describe the sequence of operations `sed` performs on a text stream, including how it reads input, processes it in the pattern space, and outputs results. Explain the purpose of the pattern space and how `sed` uses it to manage the text transformations on each line.
-3. By default, `awk` uses whitespace as a delimiter to separate columns. Explain how to modify this default setting to use other delimiters, such as a comma (`,`) or a colon (`:`). Provide examples demonstrating how to set these delimiters with the `-F` option in `awk`.
-4. Demonstrate how to extract data from multiple columns in `awk` with a specific example. Show how to retrieve data from the first, third, and fifth columns simultaneously, and explain how this syntax differs from extracting each column individually.
-5. Use `awk` to filter lines where a particular column does not match a specific pattern. Provide an example that demonstrates this process, such as displaying lines from a file where the second column does not contain the word "error."
-6. Explain how `awk` can perform data aggregation tasks, such as calculating the sum of values in a specific column. Provide an example of using `awk` to read a file with multiple rows of numeric data and compute the sum of all values in a given column.
-7. Show how to use `sed` to replace all occurrences of a word in a text file with another word. Demonstrate how `sed` can be used both to perform a global replacement within each line and to limit replacements to the first occurrence of the word on each line.
-8. Explain how to use `awk` to format and print data in a specific way. For instance, given a file with names and scores, demonstrate how you could use `awk` to print the names and scores in a formatted table with aligned columns.
-9. Use `sed` to delete lines containing a specific pattern from a text file. Describe the command you used and explain how `sed` processes the file to selectively remove lines based on pattern matching.
-10. Combine `sed` and `awk` in a pipeline to perform more complex text transformations. For example, use `sed` to remove blank lines from a file, and then use `awk` to calculate the average of numeric values in a specific column. Explain how combining these tools in a pipeline can solve more advanced text processing tasks.
+</details>

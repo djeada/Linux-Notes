@@ -1,0 +1,6 @@
+find cold,431413
+find warm,57819
+locate,3248
+entries,35838
+exec one,2198796
+exec many,10141

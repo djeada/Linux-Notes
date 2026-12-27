@@ -1,389 +1,423 @@
-## File Permissions
+## Permissions
 
-File permissions are crucial in any Unix-like operating systems, including Linux, which employ several mechanisms for controlling access to files and directories. These mechanisms include standard permissions, special permissions, and access control lists (ACLs).
+Ben wants to add a recipe to a file that belongs to Ada, and gets "Permission denied". The first answer on the internet says `chmod 777`. It works, and from now on everybody on the computer can change the file, including every program that somebody manages to break into. The error is gone, and nobody has found out what was wrong.
 
-### Standard Permissions
+The rules are simple enough to do better. Every file has an owner, a group, and nine bits. When a program wants to open the file, the kernel first decides *who you are* for this file: the owner, a member of the group, or somebody else. Then it looks at the three bits for this case, and only at these.
 
-The primary set of file permissions, commonly known as standard permissions, governs the fundamental access levels for files and directories. These permissions fall into three categories:
+### Three times three letters
 
-- Read (`r`)
-- Write (`w`)
-- Execute (`x`)
+Ada, Ben and Cleo share a server. Ada and Ben are in the group `bakers`, Cleo is not. Ada has a recipe:
 
-Each permission category confers specific capabilities for users, as detailed in the following table:
-
-| Permission | Effect on Files                                 | Effect on Directories                                      |
-|------------|-------------------------------------------------|------------------------------------------------------------|
-| Read (`r`) | Allows viewing and reading the contents of files.| Enables the listing of directory contents.                 |
-| Write (`w`)| Permits modification or deletion of file contents.| Allows adding, deleting, or renaming files in the directory.|
-| Execute (`x`)| Enables running the file as a program or script. | Allows searching/traversing the directory, including looking up a known filename within it.|
-
-Directory operations often need permissions in combination: listing names needs `r`, accessing an entry needs `x`, and creating, deleting, or renaming entries normally needs both `w` and `x` on the parent directory. Deleting a file removes a directory entry; it does not require write permission on the file itself. The sticky bit and other access controls can impose further restrictions.
-
-These permissions can be set for different classes of users, each with varying levels of access:
-
-- User (`u`): The owner of the file.
-- Group (`g`): Users who are part of the file's group.
-- Others (`o`): All other users.
-
-The arrangement of these permissions is typically presented as follows:
-
-```
-Owner     Group      Others
-r w x     r w x      r w x
-| | |     | | |      | | |
-| | |     | | |      | | +--- Execute
-| | |     | | |      | +----- Write
-| | |     | | |      +------- Read
-| | |     | | |
-| | |     | | +--- Execute
-| | |     | +----- Write
-| | |     +------- Read
-| | |
-| | +--------- Execute
-| +----------- Write
-+------------- Read
+```console
+$ echo "flour, water, salt" > bread.txt
+$ sudo chgrp bakers bread.txt
+$ chmod 640 bread.txt
+$ ls -l bread.txt
+-rw-r----- 1 ada bakers 19 Dec 28 09:00 bread.txt
 ```
 
-### Symbolic File Permissions
+After the first letter (`-` for a file, `d` for a directory) come three groups of three. They hold for the owner, the group and all others. `r` allows reading, `w` writing, `x` running the file as a program, and a dash means no.
 
-Symbolic permissions use a set of specific symbols to represent different types of permissions, and who they apply to. The symbols used include:
+![The decision for bread.txt: the owner gets rw-, a member of the group r--, anybody else nothing](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/permissions_classes.svg)
 
-| Symbol | Meaning                                        |
-| ------ | ---------------------------------------------- |
-| u      | user (file's owner)                            |
-| g      | group (members of the file's owning group)     |
-| o      | others (users not in the file's owning group)  |
-| a      | all (equivalent to ugo)                        |
-| r      | read                                           |
-| w      | write                                          |
-| x      | execute                                        |
-| +      | add the specified permission                   |
-| -      | remove the specified permission                |
-| =      | assign the specified permission exactly        |
+`sudo -u ben` runs a command as Ben, so we can try it:
 
-For instance, the command `chmod u+x file` adds execute (`+x`) permissions to the user (`u`) who owns the file named `file`.
-
-### Numeric File Permissions
-
-Numeric or octal permissions, on the other hand, use a three-digit numeric representation for each permission type. Each digit (ranging from 0 to 7) corresponds to a unique combination of read (r), write (w), and execute (x) permissions, as outlined in the table below:
-
-| Permission Combination | Numeric Representation |
-| ---------------------- | --------------------- |
-| ---                    | 0                     |
-| --x                    | 1                     |
-| -w-                    | 2                     |
-| -wx                    | 3                     |
-| r--                    | 4                     |
-| r-x                    | 5                     |
-| rw-                    | 6                     |
-| rwx                    | 7                     |
-
-The first digit represents permissions for the file's owner (user), the second digit represents permissions for the owning group, and the third digit represents permissions for others.
-
-Here's how it works:
-
-1. For the user, group, and others, calculate the numeric value of the permissions you want to assign. For example, read, write, and execute permissions correspond to 7 (rwx = 4+2+1 = 7).
-2. Write these values in the order: user, group, others. 
-
-For example, the octal permission mode `771` means:
-
-- The user (file's owner) has read, write, and execute permissions (7 = rwx).
-- The owning group members have read, write, and execute permissions (7 = rwx).
-- Other users have execute permissions only (1 = --x).
-
-You can assign these permissions using the `chmod` command as follows:
-
-```bash
-chmod 771 path/to/file.txt
+```console
+$ sudo -u ben cat bread.txt
+flour, water, salt
+$ sudo -u ben sh -c 'echo rye >> bread.txt'
+sh: 1: cannot create bread.txt: Permission denied
+$ sudo -u cleo cat bread.txt
+cat: bread.txt: Permission denied
 ```
 
-This command sets the permissions of the file path/to/file.txt to 771, as explained above.
+The questions are asked in this order, and the first "yes" decides. The bits are not added up. This has a strange consequence. We take everything from the owner and leave the group its `r`:
 
-### Default Permissions
-
-In Linux, when you create a new file or directory, it is assigned a set of default permissions. These permissions define what types of access are allowed for the owner of the file, members of the group that owns the file, and all other users.
-
-#### Default File and Directory Permissions
-
-Programs commonly request `rw-rw-rw-` (`0666`) when creating ordinary files. This is a starting mode, before the process's umask is applied; it is not normally the final permission mode.
-
-Programs commonly request `rwxrwxrwx` (`0777`) for new directories. With a umask of `0022`, the usual final modes are `0644` for files and `0755` for directories. A program can request a stricter mode, such as `0600`, and a parent directory's default ACL can also affect the result.
-
-#### Using Umask to Change Default Permissions
-
-The `umask` command is used to determine the default permissions for newly created files and directories. It's a three-digit number that specifies which permissions should be removed or "masked" when new files and directories are created. 
-
-For example, a `umask` value of `0022` clears write permission for group and others from the requested mode, resulting in `rw-r--r--` (`644`) for files requested as `666` and `rwxr-xr-x` (`755`) for directories requested as `777`. This is bit masking, not arithmetic subtraction: without a default ACL, `final_mode = requested_mode & ~umask`.
-
-To view the current `umask` value, simply use the `umask` command:
-
-```bash
-umask
+```console
+$ chmod 040 bread.txt
+$ cat bread.txt
+cat: bread.txt: Permission denied
+$ sudo -u ben cat bread.txt
+flour, water, salt
 ```
 
-To change the umask value, use the umask command followed by the desired octal value:
+Ada is a member of the group too, but she is the owner, so only the first three bits count for her. She can still help herself, because the owner may always change the permissions.
 
-```bash
-umask 0022
+The administrator, `root`, is not asked at all and may read and write everything. Only to run a file, at least one of the three `x` must be set even for root.
+
+### Changing permissions
+
+`chmod` understands letters and numbers. With letters you say for whom (`u` user, that is the owner, `g` group, `o` others, `a` all), what to do (`+` add, `-` take away, `=` set exactly), and which permission:
+
+```console
+$ chmod u=rw,g=r,o= bread.txt
+$ chmod g+w bread.txt
+$ ls -l bread.txt
+-rw-rw---- 1 ada bakers 19 Dec 28 09:00 bread.txt
 ```
 
-This will set the umask value to 0022, and new files and directories will be created with the corresponding default permissions. It's important to note that the umask value only affects new files and directories, not existing ones.
+With numbers you set all nine at once. `r` counts 4, `w` 2 and `x` 1, and each digit is the sum for one of the three:
 
-#### Examples of Umask Values and Their Effects
+| Digit | Letters | Typical use |
+| --- | --- | --- |
+| 7 | `rwx` | owner of a program or directory |
+| 6 | `rw-` | owner of a document |
+| 5 | `r-x` | others may run it or go in |
+| 4 | `r--` | others may read it |
+| 0 | `---` | nothing |
 
-Here are some common umask values and the resulting default permissions for files and directories:
+So `chmod 640` is `rw-r-----`, 754 is `rwxr-xr--`, and 644 is the same as `u=rw,go=r`. The letters are better for changing one thing, because `chmod g+w` leaves the rest as it is. Digits are better if you want to be sure of the result. (1, 2 and 3 exist too, but you hardly meet them on files.)
 
-| Umask | Default File Permissions | Default Directory Permissions |
-| ----- | ------------------------------ | ----------------------------- |
-| 022 | rw-r--r-- | rwxr-xr-x |
-| 027	| rw-r-----	| rwxr-x--- |
-| 077	| rw-------	| rwx------ |
+Only the owner and root may change permissions. Being allowed to write is not enough:
 
-You can also set the umask value symbolically. For instance, if we want to:
-
-- Remove execute permissions from the owner (user) of a new file while preserving other permissions (u-x).
-- Limit the group to only having read permissions (g=r).
-- Add write permissions for others without changing their other permissions (o+w).
-
-The umask command would look like this:
-
-```bash
-umask u-x,g=r,o+w
+```console
+$ sudo -u ben chmod 666 bread.txt
+chmod: changing permissions of 'bread.txt': Operation not permitted
+$ chown ben bread.txt
+chown: changing ownership of 'bread.txt': Operation not permitted
 ```
 
-Symbolic `umask` operands describe allowed permissions, the complement of the mask. The relative operations above depend on the current mask. They cannot add permissions that the creating program did not request; in particular, normal file creation still does not gain execute bits. Use `umask -S` to inspect the resulting symbolic setting.
+The second line shows that the owner cannot give a file away either. `chown` needs root: `sudo chown ben bread.txt`, or `sudo chown ben:bakers bread.txt` for the owner and the group together. The group alone is changed with `chgrp`. You may do this with your own files, if you are a member of the new group.
 
-### Special Permissions: setuid, setgid, and the Sticky Bit
+All three commands have `-R` for a whole directory tree, and there `chmod` has a trap. After `chmod -R 644 site` nobody can enter the directories any more, because they need `x`. After `chmod -R 755 site` every picture is a "program". A capital `X` sets `x` only for directories, and for files that are programs already:
 
-In addition to standard permissions, Linux offers special permissions known as setuid, setgid, and the sticky bit. These permissions provide additional control over access to files and directories and can be used to enhance both functionality and security.
-
-```
-Owner   Group   Others
-rws     rws     rwt
-|||     |||     |||
-|||     |||     ||+---- Sticky Bit
-|||     |||     |+----- Execute
-|||     |||     +------ Write
-|||     |||
-|||     ||+------ Set Group ID (setgid)
-|||     |+------- Execute
-|||     +-------- Write
-|||
-||+-------- Set User ID (setuid)
-|+--------- Execute
-+---------- Read
+```console
+$ mkdir -p site/css
+$ touch site/index.html site/css/main.css
+$ chmod -R u=rwX,go=rX site
+$ ls -l site
+total 4
+drwxr-xr-x 2 ada ada 4096 Dec 28 09:00 css
+-rw-r--r-- 1 ada ada    0 Dec 28 09:00 index.html
 ```
 
-#### Setuid
+`find site -type d -exec chmod 755 {} +` does it for directories only.
 
-The setuid (“set user ID”) bit causes a program to run with the file owner’s user permissions, rather than with the permissions of the user who launched it. In practice, this allows ordinary users to execute specific tasks with elevated privileges—most commonly, root-level privileges—without giving them full root access.
+### What the letters mean for a directory
 
-**Why it matters:**
+A directory is a list of names. If you remember this, its permissions explain themselves. `r` means reading the list, `w` changing the list, and `x` using it to get to the things in it. We created a directory with each of the eight combinations and tried six things in it:
 
-* The `passwd` command needs to modify `/etc/shadow`, which is owned by root. By marking `/usr/bin/passwd` as setuid root, any user can change their own password despite not having write access to the shadow file.
-* If a setuid binary is vulnerable (e.g., buffer overflow), an attacker might exploit it to gain root. Always audit and minimize setuid programs.
+![Table of the eight permissions and six actions: listing needs r, going in and reading files needs x, creating and deleting needs w and x](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/permissions_directory.svg)
 
-On Linux, setuid and setgid execution changes apply to executable binaries; the kernel ignores these bits on interpreter scripts. A `nosuid` mount or `no_new_privs` can also prevent the privilege change. An uppercase `S` in `ls -l` means the special bit is set but the corresponding execute bit is absent.
+Without `x` almost nothing works. With `r--` you see the names and cannot do anything with them:
 
-**How to set the setuid bit:**
-
-```bash
-chmod u+s /path/to/program
+```console
+$ mkdir box
+$ echo "secret ingredient: honey" > box/note.txt
+$ chmod 744 box
+$ sudo -u cleo ls -l box
+ls: cannot access 'box/note.txt': Permission denied
+total 0
+-????????? ? ? ? ?            ? note.txt
+$ chmod 711 box
+$ sudo -u cleo ls box
+ls: cannot open directory 'box': Permission denied
+$ sudo -u cleo cat box/note.txt
+secret ingredient: honey
 ```
 
-* This adds the “s” in the owner’s execute field.
-* Octal equivalent: `chmod 4755 /path/to/program`.
+With `--x` it is the other way round. Cleo cannot list the directory, but if she knows the name, she gets the file. In practice only three digits make sense for directories: 7, 5 and sometimes 1.
 
-**How to remove the setuid bit:**
+The last line of the table is the one that people do not expect. To delete a file you need no permission for the file. Deleting a name changes the list, so the permission of the *directory* decides:
 
-```bash
-chmod u-s /path/to/program
+```console
+$ mkdir open
+$ echo "do not touch" > open/rules.txt
+$ chmod 444 open/rules.txt
+$ chmod 777 open
+$ sudo -u cleo rm -f open/rules.txt
+$ ls open
 ```
 
-* Removes the “s”, reverting to a normal execute bit.
-* Octal equivalent: `chmod 0755 /path/to/program`.
+And because a path leads through several directories, you need `x` on every one of them. This is the most frequent reason for "Permission denied" on a file whose own permissions are fine. `namei -l` shows all steps at once:
 
-**How to verify if setuid is in place:**
-
-```bash
-ls -l /path/to/program
+```console
+$ echo "Our shop" > ~/page.html
+$ chmod 644 ~/page.html
+$ sudo -u ben cat /home/ada/page.html
+cat: /home/ada/page.html: Permission denied
+$ namei -l /home/ada/page.html
+f: /home/ada/page.html
+drwxr-xr-x root root /
+drwxr-xr-x root root home
+drwx------ ada  ada  ada
+-rw-r--r-- ada  ada  page.html
 ```
 
-* *Set:* `-rwsr-xr-x` → the owner’s `x` is replaced by `s`.
-* *Not set (counter-example):* `-rwxr-xr-x`.
+Everybody may read `page.html`, but nobody gets past `/home/ada`.
 
-**Find all setuid files:**
+### Where the permissions of a new file come from
 
-```bash
-find / -perm /4000 -type f 2>/dev/null
+A new file belongs to the person whose program creates it. That is true for copies as well, and it is why files made with `sudo` belong to root, even in your own home directory. But where do the nine bits come from? The program asks for some, and the system takes a few away. Programs usually ask for 666 for a file and 777 for a directory. What is taken away is the *umask*, a setting of every process:
+
+```console
+$ umask
+0002
+$ umask 027
+$ touch file
+$ mkdir dir
+$ ls -ld file dir
+drwxr-x--- 2 ada ada 4096 Dec 28 09:00 dir
+-rw-r----- 1 ada ada    0 Dec 28 09:00 file
 ```
 
-Lists every file on the system with the setuid bit.
+![For a file 666 is asked for and 640 remains, for a directory 777 is asked for and 750 remains](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/permissions_umask.svg)
 
-#### Setgid
+It is tempting to subtract the numbers. This often gives the right result, but not always, because bits are removed and nothing is borrowed. With a umask of 033 a file gets 644 and not 633: the `x` that the umask forbids was never asked for.
 
-The setgid (“set group ID”) bit causes an executable to run with the group permissions of the file’s group owner, or on a directory, causes newly created files within to inherit the directory’s group. This facilitates controlled collaboration among group members.
-
-**Why it matters:**
-
-* A compiled backup program with setgid and an owning group of `backup` can run with that effective group, subject to the execution restrictions above. Setting setgid on a shell script does not have this effect on Linux.
-* On `/srv/shared`, setgid makes new files inherit the directory's group. It does not grant group write permission: use a suitable umask or default ACL as well. Newly created subdirectories also inherit setgid.
-* A setgid program with flaws could let a non-group member escalate privileges to that group, potentially accessing sensitive group-owned resources.
-
-**How to set the setgid bit:**
-
-```bash
-chmod g+s /path/to/file_or_directory
+```console
+$ umask 033
+$ touch file2
+$ ls -l file2
+-rw-r--r-- 1 ada ada 0 Dec 28 09:00 file2
+$ umask 002
 ```
 
-* *Octal equivalent (file):* `chmod 2755 /path/to/file`
-* *Octal equivalent (directory):* `chmod 2775 /path/to/directory`
+| Umask | New files | New directories | Meaning |
+| --- | --- | --- | --- |
+| 002 | 664 | 775 | the group may write; default for users on Debian |
+| 022 | 644 | 755 | only the owner writes; default for root, and on RHEL |
+| 027 | 640 | 750 | others get nothing |
+| 077 | 600 | 700 | private |
 
-**How to remove the setgid bit:**
+A program can be stricter than your umask. `mktemp` asks only for 600, and `ssh-keygen` sets its own umask to 077 before it writes a private key. But no umask makes `touch` create a file that can be run, because nobody has asked for `x`.
 
-```bash
-chmod g-s /path/to/file_or_directory
+The command `umask` changes only the current shell. For all sessions put it into `~/.profile`. `umask -S` prints the same in letters, but the other way round, namely what is *allowed*.
+
+### A directory for a team
+
+Now Ada and Ben want a directory in which both can work. A group with write permission seems to be enough:
+
+```console
+$ mkdir team
+$ sudo chgrp bakers team
+$ sudo chmod 775 team
+$ sudo -u ben touch team/rye.txt
+$ ls -l team
+total 0
+-rw-rw-r-- 1 ben ben 0 Dec 28 09:00 rye.txt
 ```
 
-Octal equivalent: `chmod 0755 /path/to/file`. For a directory, GNU `chmod 0775` keeps an existing setgid bit; use `chmod g-s` or a five-digit mode such as `chmod 00775 /path/to/directory`.
+The new file belongs to the group `ben` and not to `bakers`. A new file gets the main group of the person who creates it, and on most systems every user has a main group of his own. What is needed is the *setgid* bit on the directory. Then new files take over the group of the directory:
 
-**How to verify if setgid is in place:**
-
-```bash
-ls -ld /path/to/file_or_directory
+```console
+$ sudo chmod g+s team
+$ sudo -u ben touch team/oat.txt
+$ ls -l team
+total 0
+-rw-rw-r-- 1 ben bakers 0 Dec 28 09:00 oat.txt
+-rw-rw-r-- 1 ben ben    0 Dec 28 09:00 rye.txt
+$ ls -ld team
+drwxrwsr-x 2 ada bakers 4096 Dec 28 09:00 team
 ```
 
-* *Executable with setgid:* `-rwxr-sr-x` (the group’s `x` is replaced by `s`).
-* *Directory with setgid:* `drwxrwsr-x`.
-* *Not set (counter-example):* `-rwxr-xr-x` or `drwxr-xr-x`.
+The `s` in the place of the `x` for the group shows it. New subdirectories get the bit as well. As a number it is a fourth digit in front, 2775.
 
-**Find all setgid files/directories:**
+One problem is left. Ada can write into `oat.txt` only because Ben's umask was 002. With 022 the file would have been read only for the group. You cannot rely on everybody's umask, but there is a way to override it, which we come to in a moment.
 
-```bash
-find / \( -type f -o -type d \) -perm /2000 2>/dev/null
+There is also the opposite problem. In a directory where everybody may write, everybody may delete, as we have seen. `/tmp` is such a directory, and it has a protection against this, the *sticky bit*:
+
+```console
+$ ls -ld /tmp
+drwxrwxrwt 8 root root 200 Dec 28 09:00 /tmp
+$ touch /tmp/ada.txt
+$ sudo -u ben rm -f /tmp/ada.txt
+rm: cannot remove '/tmp/ada.txt': Operation not permitted
 ```
 
-Searches for the setgid bit in both files and directories. Parentheses matter: implicit AND binds more tightly than `-o`, so an ungrouped `-perm /2000 -type f -or -type d` would also match every directory.
+The `t` at the end means that only the owner of a file (or of the directory, or root) may remove or rename it. You set it with `chmod +t` or with a 1 in front, 1777.
 
-#### Sticky Bit
+### One more person: access control lists
 
-When set on a directory, the sticky bit restricts deletion and renaming to the file's owner, the directory's owner, or a suitably privileged process. The usual directory write and search permissions still apply. This prevents unrelated users from removing each other's files in shared directories such as `/tmp`.
+Cleo helps out for a week and should be able to read the recipe. She is not the owner, and putting her into `bakers` would open everything else too. Owner, group and others are not enough here. An *access control list* (ACL) adds entries for single users and groups:
 
-**Why it matters:**
-
-* On `/tmp`, the sticky bit prevents user A from deleting user B’s temporary files, even though `/tmp` is world-writable.
-* Without the sticky bit on a shared directory like `/shared`, any user with write permission could delete or rename another user’s files, leading to accidental or malicious data loss.
-
-**How to set the sticky bit:**
-
-```bash
-chmod +t /path/to/directory
+```console
+$ chmod 640 bread.txt
+$ setfacl -m u:cleo:r bread.txt
+$ sudo -u cleo cat bread.txt
+flour, water, salt
+$ ls -l bread.txt
+-rw-r-----+ 1 ada bakers 19 Dec 28 09:00 bread.txt
+$ getfacl bread.txt
+# file: bread.txt
+# owner: ada
+# group: bakers
+user::rw-
+user:cleo:r--
+group::r--
+mask::r--
+other::---
 ```
 
-Octal equivalent: `chmod 1777 /path/to/directory` (common for `/tmp`).
+(The commands are in the package `acl`.) The `+` after the permissions says that there is a list. `-m` adds or changes an entry, `u:` is for a user and `g:` for a group, `-x u:cleo` removes one entry, and `-b` removes them all.
 
-**How to remove the sticky bit:**
+The *mask* in the list needs an explanation. It is the most that all these additional entries can give, and also the owning group. The middle three letters in `ls -l` now show the mask and not the permissions of the group, and `chmod g=` changes the mask:
 
-```bash
-chmod -t /path/to/directory
+```console
+$ chmod g= bread.txt
+$ getfacl bread.txt
+# file: bread.txt
+# owner: ada
+# group: bakers
+user::rw-
+user:cleo:r--   #effective:---
+group::r--      #effective:---
+mask::---
+other::---
+$ sudo -u cleo cat bread.txt
+cat: bread.txt: Permission denied
+$ chmod g=r bread.txt
 ```
 
-Octal equivalent, restoring typical permissions: `chmod 0777 /path/to/directory`.
+Cleo's entry is still there, but only the part that the mask allows is effective. So a harmless `chmod 600` switches off all the entries at once. The next `setfacl -m` calculates a new mask that lets everything through again.
 
-**How to verify if the sticky bit is in place:**
+A directory can also have a *default* ACL. It has no effect on the directory itself. New files and subdirectories inherit it, and in this case the umask is not used. That solves the problem of the team, even if Ben has the strictest umask:
 
-```bash
-ls -ld /path/to/directory
+```console
+$ setfacl -d -m g:bakers:rw team
+$ sudo -u ben sh -c 'umask 077; touch team/spelt.txt'
+$ getfacl team/spelt.txt
+# file: team/spelt.txt
+# owner: ben
+# group: bakers
+user::rw-
+group::rwx      #effective:rw-
+group:bakers:rw-
+mask::rw-
+other::r--
 ```
 
-* *Set:* `drwxrwxrwt` – the others’ execute bit is replaced by `t`.
-* *Not set (counter-example):* `drwxrwxrwx`.
+(For subdirectories the group needs `x` too, so in real life take `rwX`.) Look at the last line of the output. Others may read the file, because the default list was filled up from the permissions of the directory. Only what the program asks for is still a limit. A program that asks for 600 gets a private file here too, but one that relies on the umask to keep a secret does not:
 
-**Find all sticky directories:**
-
-```bash
-find / -type d -perm /1000 2>/dev/null
+```console
+$ ssh-keygen -q -t ed25519 -N '' -f team/key
+$ ls -l team/key
+-rw-r--r--+ 1 ada bakers 399 Dec 28 09:00 team/key
 ```
 
-Lists all directories that have the sticky bit set.
+This is a *private* key, and everybody can read it. Do not create secrets in a directory with a default ACL. ACLs are easy to forget, since only a small `+` reminds you of them. Use groups as long as they are enough. And check your copies: `cp` alone loses the list, `cp -a` keeps it, and `rsync` needs `-A`.
 
-#### Quick Reference Table
+### Programs that run with other rights
 
-| Permission | Symbol in `ls -l`            | Octal Mask | Common Use Case                            |
-| ---------- | ---------------------------- | ---------- | ------------------------------------------ |
-| setuid     | `-rws------`                 | 4xxx       | `passwd` (user password changes)           |
-| setgid     | `-rwxr-s---` or `drwxrws---` | 2xxx       | Shared project dirs, group-run executables |
-| sticky     | `drwxrwxrwt`                 | 1xxx       | `/tmp`, other world-writable shared dirs   |
+Ben can change his password, and the password is stored in `/etc/shadow`, which he can neither read nor write. How does this work?
 
-Use these checks and examples to ensure each special permission is applied correctly and safely. Keywords for `find` (4000 for setuid, 2000 for setgid, 1000 for sticky) will help audit your system comprehensively.
-
-### Access Control Lists (ACLs)
-
-Access Control Lists (ACLs) are an additional layer of discretionary access control provided by many Linux systems. They allow for more fine-grained control over file and directory access, extending beyond the standard user, group, and other permissions.
-
-ACL support depends on the filesystem and its mount settings, and preservation depends on the copy or backup tool. Many Linux filesystems enable POSIX ACLs by default; an explicit `acl` mount option is not universally required or supported. Check the documentation for your filesystem and inspect effective permissions with `getfacl`.
-
-```
-  Type : Entity : Permissions
-    |      |         |
-    |      |         +---- Read (r), Write (w), Execute (x)
-    |      |
-    |      +-------------- User name or Group name
-    |
-    +--------------------- User (u), Group (g), Others (o), Mask (m)
+```console
+$ ls -l /etc/shadow /usr/bin/passwd
+-rw-r----- 1 root shadow    779 Dec 28 09:00 /etc/shadow
+-rwsr-xr-x 1 root root   121656 Dec 15 16:18 /usr/bin/passwd
 ```
 
-#### Setting ACLs with `setfacl`
+The `s` in the place of the owner's `x` is the *setuid* bit. Normally a program has the rights of the person who starts it. With setuid it has the rights of the person who *owns* it, in this case root. The program `passwd` then has to make sure that Ben changes only his own password. We can see the effect with a copy of `id` that belongs to Ben:
 
-The `setfacl` command sets, modifies, or removes ACL entries on the paths you provide. To read a newline-separated list of paths from standard input, use `-` as the path operand explicitly.
-
-To modify ACLs, use the `-m` flag followed by the ACL specification. For example, the following command grants read, write and execute permissions to a specific group on a directory:
-
-```bash
-setfacl -m g:group_name:rwx /opt/test
+```console
+$ sudo install -o ben -m 4755 /usr/bin/id whoami-really
+$ ls -l whoami-really
+-rwsr-xr-x 1 ben root 51656 Dec 28 09:00 whoami-really
+$ ./whoami-really
+uid=1000(ada) gid=1000(ada) euid=1001(ben) groups=1000(ada)
 ```
 
-To remove an ACL, use the -x flag followed by the ACL specification to be removed. For example:
+Ada started it, but the *effective* user, `euid`, is Ben. On a program, setgid does the same with the group.
 
-```bash
-setfacl -x g:group_name /opt/test
+A mistake in a setuid program that belongs to root makes everybody root. That is why there are only a few of them and why it is worth knowing which ones:
+
+```console
+$ find /usr -type f -perm /6000 | sort
+/usr/bin/chage
+/usr/bin/chfn
+/usr/bin/chsh
+/usr/bin/expiry
+/usr/bin/gpasswd
+/usr/bin/mount
+/usr/bin/newgrp
+/usr/bin/passwd
+/usr/bin/ssh-agent
+/usr/bin/su
+/usr/bin/sudo
+/usr/bin/umount
+/usr/lib/dbus-1.0/dbus-daemon-launch-helper
+/usr/lib/openssh/ssh-keysign
+/usr/lib/polkit-1/polkit-agent-helper-1
+/usr/sbin/unix_chkpwd
 ```
 
-#### Viewing ACLs with getfacl
+`4000` is setuid, `2000` setgid, `1000` the sticky bit, and `-perm /6000` finds files with at least one of the first two. Compare the list now and then. A setuid program in a home directory is a bad sign. For filesystems that need no such programs, such as `/tmp` or a USB stick, the mount option `nosuid` switches the bit off.
 
-The `getfacl` command displays ACLs directly; no listing flag is needed:
+Do not try to use setuid for your own scripts. Linux ignores the bit on anything that starts with `#!`, because a script with more rights than its user is too easy to trick. Allow the one command that is needed with `sudo` instead, see [Managing Users](https://github.com/djeada/Linux-Notes/blob/main/notes/managing_users.md). The bit is also becoming rarer. `ping` once had it and now works without any special rights.
 
-```bash
-getfacl /opt/test
-```
+These are the three additional bits in one place. If the letter is a capital, `S` or `T`, then the `x` below it is missing, which is nearly always a mistake:
 
-#### ACL Specifications
+| Bit | Number | In `ls -l` | On a program | On a directory |
+| --- | --- | --- | --- | --- |
+| setuid | 4 | `rws------` | runs with the rights of the owner | no effect |
+| setgid | 2 | `---rws---` | runs with the rights of the group | new files get the group of the directory |
+| sticky | 1 | `------rwt` | no effect | only owners may delete |
 
-ACL specifications define who has what kind of access to a file or directory. Here are some common examples:
+### When it is still denied
 
-- `u:user_name:rwx` : Grants read, write, and execute permissions to a specific user.
-- `g:group_name:r-x` : Grants read and execute permissions to a specific group.
-- `o:r--` : Grants read permissions to others.
-- `m::rwx` : Sets the maximum effective permissions for named users, the owning group, and named groups. It does not grant access by itself or limit the owner or others.
-- `u::r-x,g::r-x,o::r-x` : Sets the three base entries to read and execute. Unlike `chmod a=rx`, this does not change any existing named entries or mask.
-- `u::---,g::---,o::---,m::---` : Clears the base permissions and mask, also limiting existing named entries to no effective access. The shorthand `:---` is not a valid POSIX ACL entry.
+Go through this list in order, and you will find the reason without 777:
 
-ACLs and mode bits describe the same access policy. With an extended ACL, the group bits shown by `ls -l` represent the ACL mask, rather than just the owning group's entry. For example, `setfacl -m g:project:r-x file` adds a named group entry and normally recalculates the mask; `getfacl file` shows whether the mask limits that entry. A later `chmod g=...` also changes the mask and can change named users' or groups' effective access.
+1. Who is the program really running as? A web server is `www-data` or `apache` and not you. `ps -o user= -p PID` tells you.
+2. Can this user get through all directories on the way? `namei -l /the/path`
+3. Which of the three cases applies, and what do its bits say? Is there a `+` at the end?
+4. Was the user added to the group a minute ago? A session keeps the groups that it had at login. `id` shows the ones that count.
+5. Is the filesystem mounted read only (`ro`) or without the right to run programs (`noexec`)? `findmnt -T /the/path`
+6. Is the file protected in another way? `lsattr` shows the attribute `i` (immutable), which stops even root. On RHEL and Fedora, [SELinux](https://github.com/djeada/Linux-Notes/blob/main/notes/selinux.md) has its own rules in addition to all of this.
 
-For new items in a shared directory, an access ACL affects the directory itself, while a default ACL supplies inherited entries. For example, `setfacl -d -m g:group_name:rwx /opt/test` sets an inherited group entry; permissions on each new item remain limited by the mode requested by its creating program.
+Permissions also have a limit that no `chmod` can move. They protect files against other *users*, and not against your own programs. Any program that you start can read everything that you can read.
 
-References: [ACL model and mask](https://man7.org/linux/man-pages/man5/acl.5.html), [umask](https://man7.org/linux/man-pages/man2/umask.2.html), and [set-ID execution rules](https://man7.org/linux/man-pages/man2/execve.2.html).
+### Exercises
 
-### Challenges
+**1.** What do these stand for: `chmod 700 ~/.ssh`, `chmod 2775 /srv/project`, `chmod o-rwx notes.txt`, `chmod 1777 /srv/exchange`?
 
-1. Create a temporary text file named `temp.txt` in your home directory and use `ls -l` to display its permissions. Note the permissions displayed (e.g., `-rw-rw-r--`), which indicate that both the owner and group have write access, while others have only read access. Use `chmod` to remove write permissions for the group and read permissions for others, and then verify the changes. Discuss how modifying permissions affects file accessibility.
-2. Copy a file owned by root, such as `/etc/hosts`, to your home directory, and then check its permissions using `ls -l`. Examine who now owns the file in your home directory, and discuss the implications of file ownership during copy operations, especially when copying files from privileged directories.
-3. Use the `umask` command to display the current umask value in octal form. Convert this value to symbolic form and explain how umask affects the default permissions of newly created files and directories. Create a new file and verify its permissions to see how they are influenced by the umask setting.
-4. Identify a file owned by a user who lacks read or write permissions on it, and then check if the user can still remove the file. Use appropriate commands to test and explain the results, discussing how file deletion is affected by directory permissions rather than file permissions.
-5. If you create bash scripts with `sudo` while configuring a server, how does that affect their ownership and permissions, and will regular users still be able to execute them afterward?
-6. Use `chmod` to remove write permissions for the group and read permissions for others on a file. Observe how these changes impact the file’s accessibility, and explain the process of modifying permissions for specific user classes. Discuss the scenarios where adjusting these permissions would be necessary for security or collaboration.
-7. Explain the difference between standard file permissions and Access Control Lists (ACLs) in Linux. Research and discuss what additional capabilities ACLs provide, such as setting permissions for individual users or groups beyond the owner, group, and others model.
-8. Determine if a user who is not the owner of a file can change its permissions. Then, verify if a user who belongs to the file’s group can modify permissions. Use commands to test these scenarios and explain the results, discussing the limitations on who can alter file permissions.
-9. Discuss scenarios where standard permissions are sufficient versus when ACLs are more appropriate for managing access to files and directories. Consider examples such as multi-user systems, shared directories, and files with sensitive information. Also explore the concept of the sticky bit on shared directories like `/tmp`, explaining how it restricts users from deleting files they do not own and when it is useful for multi-user collaboration.
-10. Enable ACLs on a file by setting a custom permission for a user who is neither the file’s owner nor part of its group. Use `setfacl` to grant this user read-only access to the file, and then verify the change with `getfacl`. Explain how ACLs provide more granular control over file access and can accommodate complex permission requirements.
+<details>
+<summary>Answer</summary>
+
+700: only the owner may go in, list and change; `ssh` insists on this for keys. 2775: owner and group may do everything, others may look, and new files get the group of the directory. `o-rwx`: others lose everything, while owner and group keep what they have. 1777: everybody may create files, but only their owners can delete them, like in `/tmp`.
+
+</details>
+
+**2.** A file has the permissions `-r--r--r--` and belongs to root. It is in your home directory. Can you change its content? Think about it before you try `sudo touch ~/x; sudo chmod 444 ~/x`.
+
+<details>
+<summary>Answer</summary>
+
+You cannot write into the file. But the directory is yours, so you can delete it and create a new one with the same name and any content. An editor often does exactly that; in `vim`, `:w!` replaces the file, and it belongs to you afterwards. To protect a file from somebody, make sure that this person cannot write to its directory.
+
+</details>
+
+**3.** With a umask of 037, what are the permissions of a new file and of a new directory?
+
+<details>
+<summary>Answer</summary>
+
+640 and 740. For the file, 666 loses `w` for the group and everything for others. The `x` in the umask makes no difference, because it was not asked for. The directory is 777 without `wx` for the group, `rwxr-----`. That is a poor choice, because the group can list the names but not go in.
+
+</details>
+
+**4.** You remove the setgid bit with `chmod 0775 team`, and `ls -ld team` still shows the `s`. Why, and what does work?
+
+<details>
+<summary>Answer</summary>
+
+GNU `chmod` keeps the setgid bit of a directory if a number does not say clearly that it should go, because losing it by accident is a common mistake. `chmod g-s team` removes it, and so does the number with five digits, `chmod 00775 team`.
+
+</details>
+
+**5.** `find / -perm /2000 -type f -o -type d` should list all setgid files and directories. What does it list, and how is it written correctly?
+
+<details>
+<summary>Answer</summary>
+
+It lists setgid files and *every* directory, because "and" binds more strongly than "or". Correct is `find / \( -type f -o -type d \) -perm /2000`. See [Finding Files](https://github.com/djeada/Linux-Notes/blob/main/notes/finding_files.md).
+
+</details>
+
+**6.** Ada was added to the group `bakers` a moment ago. In the same session she types `chmod 2775 team` for a directory of her own with this group. There is no error, but the `s` does not appear. What happened?
+
+<details>
+<summary>Answer</summary>
+
+Her session does not have the new group yet. The kernel does not let you set the setgid bit for a group that you are not a member of, and it drops the bit without an error. After a new login it works. The habit of looking at the result with `ls -ld` finds such things.
+
+</details>

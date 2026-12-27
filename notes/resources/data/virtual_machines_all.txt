@@ -1,0 +1,4 @@
+exit,add,0.40
+exit,syscall,124.79
+exit,cpuid,1351.97
+exit,serial,5478.48

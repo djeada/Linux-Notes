@@ -1,0 +1,12 @@
+first copy|cp|600000000|0.38
+first copy|rsync|600162828|1.09
+first copy|ssh|600162828|2.26
+nothing changed|cp|600000000|0.52
+nothing changed|rsync|3932|0.05
+nothing changed|ssh|3932|0.17
+one new photo|cp|602000000|0.59
+one new photo|rsync|2004518|0.05
+one new photo|ssh|2004518|0.19
+13 bytes changed in the catalogue|cp|602000000|0.52
+13 bytes changed in the catalogue|rsync|200052849|0.28
+13 bytes changed in the catalogue|ssh|173808|0.67

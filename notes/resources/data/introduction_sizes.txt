@@ -1,0 +1,375 @@
+adduser 428
+apparmor        3068    https://apparmor.net/
+apt     4481
+apt-listchanges 553     https://salsa.debian.org/debian/apt-listchanges/
+apt-utils       1087
+base-files      500
+base-passwd     272
+bash    7196    http://tiswww.case.edu/php/chet/bash/bashtop.html
+bash-completion 1952    https://github.com/scop/bash-completion
+bind9-host      141     https://www.isc.org/downloads/bind/
+bind9-libs      3649    https://www.isc.org/downloads/bind/
+binutils        1073    https://www.gnu.org/software/binutils/
+binutils-common 16098   https://www.gnu.org/software/binutils/
+binutils-x86-64-linux-gnu       5990    https://www.gnu.org/software/binutils/
+bsdextrautils   339     https://github.com/util-linux/util-linux
+bsdutils        401     https://github.com/util-linux/util-linux
+ca-certificates 387
+cloud-guest-utils       71      https://launchpad.net/cloud-utils
+cloud-image-utils       66      https://launchpad.net/cloud-utils
+cloud-init      3141    https://launchpad.net/cloud-init
+cloud-initramfs-growroot        21      https://launchpad.net/cloud-initramfs-tools
+cloud-utils     20      https://launchpad.net/cloud-utils
+coreutils       18457   https://gnu.org/software/coreutils
+cpio    1197    https://www.gnu.org/software/cpio/
+cpp     18
+cpp-14  11      http://gcc.gnu.org/
+cpp-14-x86-64-linux-gnu 34503   http://gcc.gnu.org/
+cpp-x86-64-linux-gnu    17
+curl    495     https://curl.se/
+dash    207     http://gondor.apana.org.au/~herbert/dash/
+dbus    156     https://dbus.freedesktop.org/
+dbus-bin        193     https://dbus.freedesktop.org/
+dbus-daemon     355     https://dbus.freedesktop.org/
+dbus-session-bus-common 83      https://dbus.freedesktop.org/
+dbus-system-bus-common  94      https://dbus.freedesktop.org/
+debconf 497
+debian-archive-keyring  302
+debianutils     225
+dhcpcd-base     495     https://github.com/NetworkConfiguration/dhcpcd
+diffutils       1768    https://www.gnu.org/software/diffutils/
+distro-info-data        19
+dmsetup 243     https://sourceware.org/lvm2/
+dosfstools      310     https://github.com/dosfstools/dosfstools
+dpkg    6587    https://wiki.debian.org/Teams/Dpkg
+dracut-install  100     https://github.com/dracut-ng/dracut-ng/wiki
+e2fsprogs       1537    http://e2fsprogs.sourceforge.net
+eject   158     https://github.com/util-linux/util-linux
+ethtool 775     https://www.kernel.org/pub/software/network/ethtool/
+fdisk   529     https://github.com/util-linux/util-linux
+file    79      https://www.darwinsys.com/file/
+findutils       2160    https://savannah.gnu.org/projects/findutils/
+gcc     36
+gcc-14  622     http://gcc.gnu.org/
+gcc-14-base     112     http://gcc.gnu.org/
+gcc-14-x86-64-linux-gnu 68460   http://gcc.gnu.org/
+gcc-x86-64-linux-gnu    23
+gdisk   940     http://sourceforge.net/projects/gptfdisk/
+genisoimage     1647
+gettext-base    740     https://www.gnu.org/software/gettext/
+git     49154   https://git-scm.com/
+git-man 2251    https://git-scm.com/
+grep    1266    https://www.gnu.org/software/grep/
+groff-base      4184    https://www.gnu.org/software/groff/
+grub-cloud-amd64        14
+grub-common     17640   https://www.gnu.org/software/grub/
+grub-efi-amd64-bin      3306    https://www.gnu.org/software/grub/
+grub-efi-amd64-signed   9500
+grub-efi-amd64-unsigned 9495    https://www.gnu.org/software/grub/
+grub-pc-bin     3171    https://www.gnu.org/software/grub/
+grub2-common    1404    https://www.gnu.org/software/grub/
+gzip    256     https://www.gnu.org/software/gzip/
+hostname        50
+init    17
+init-system-helpers     133
+initramfs-tools 52
+initramfs-tools-bin     44
+initramfs-tools-core    166
+iproute2        3774    https://wiki.linuxfoundation.org/networking/iproute2
+iptables        2406    https://www.netfilter.org/
+iputils-ping    187     https://github.com/iputils/iputils/
+klibc-utils     479     https://git.kernel.org/cgit/libs/klibc/klibc.git
+kmod    255
+less    376     http://www.greenwoodsoftware.com/less/
+libacl1 74      https://savannah.nongnu.org/projects/acl/
+libaio1t64      39      https://pagure.io/libaio
+libapparmor1    115     https://apparmor.net/
+libapt-pkg7.0   3856
+libasan8        10695   http://gcc.gnu.org/
+libatomic1      45      http://gcc.gnu.org/
+libattr1        60      https://savannah.nongnu.org/projects/attr/
+libaudit-common 25      https://people.redhat.com/sgrubb/audit/
+libaudit1       198     https://people.redhat.com/sgrubb/audit/
+libbinutils     2390    https://www.gnu.org/software/binutils/
+libblkid1       453     https://github.com/util-linux/util-linux
+libbpf1 452
+libbrotli1      865     https://github.com/google/brotli
+libbsd0 214     https://libbsd.freedesktop.org/
+libbz2-1.0      96      https://sourceware.org/bzip2/
+libc-bin        2123    https://www.gnu.org/software/libc/libc.html
+libc-dev-bin    127     https://www.gnu.org/software/libc/libc.html
+libc-l10n       4740    https://www.gnu.org/software/libc/libc.html
+libc6   13225   https://www.gnu.org/software/libc/libc.html
+libc6-dev       12541   https://www.gnu.org/software/libc/libc.html
+libcap-ng0      66      https://people.redhat.com/sgrubb/libcap-ng
+libcap2 92      https://sites.google.com/site/fullycapable/
+libcap2-bin     132     https://sites.google.com/site/fullycapable/
+libcbor0.10     94      https://github.com/PJK/libcbor
+libcc1-0        140     http://gcc.gnu.org/
+libcom-err2     64      http://e2fsprogs.sourceforge.net
+libcrypt-dev    345
+libcrypt1       234
+libctf-nobfd0   293     https://www.gnu.org/software/binutils/
+libctf0 232     https://www.gnu.org/software/binutils/
+libcurl3t64-gnutls      997     https://curl.se/
+libcurl4t64     1013    https://curl.se/
+libdb5.3t64     1854    http://www.oracle.com/technetwork/database/database-technologies/berkeleydb/overview/index.html
+libdbus-1-3     448     https://dbus.freedesktop.org/
+libdebconfclient0       38
+libdevmapper1.02.1      481     https://sourceware.org/lvm2/
+libduktape207   319     https://duktape.org
+libedit2        262     https://www.thrysoee.dk/editline/
+libefiboot1t64  137     https://github.com/rhinstaller/efivar
+libefivar1t64   226     https://github.com/rhinstaller/efivar
+libelf1t64      1228    https://sourceware.org/elfutils/
+liberror-perl   71      https://metacpan.org/release/Error
+libexpat1       427     https://libexpat.github.io/
+libext2fs2t64   557     http://e2fsprogs.sourceforge.net
+libfdisk1       588     https://github.com/util-linux/util-linux
+libffi8 72      https://sourceware.org/libffi/
+libfido2-1      250     https://developers.yubico.com/libfido2/
+libfreetype6    963     https://freetype.org
+libfstrm0       71      https://github.com/farsightsec/fstrm
+libfuse3-4      325     https://github.com/libfuse/libfuse/wiki
+libgcc-14-dev   17357   http://gcc.gnu.org/
+libgcc-s1       197     http://gcc.gnu.org/
+libgdbm-compat4t64      75      https://gnu.org/software/gdbm
+libgdbm6t64     138     https://gnu.org/software/gdbm
+libglib2.0-0t64 4449    https://gitlab.gnome.org/GNOME/glib
+libgmp10        882     https://gmplib.org/
+libgnutls30t64  3504    https://www.gnutls.org/
+libgomp1        368     http://gcc.gnu.org/
+libgpm2 45      https://nico.schottelius.org/software/gpm/
+libgprofng0     4034    https://www.gnu.org/software/binutils/
+libgssapi-krb5-2        434     https://web.mit.edu/kerberos/
+libhogweed6t64  483     https://www.lysator.liu.se/~nisse/nettle/
+libhwasan0      4850    http://gcc.gnu.org/
+libidn2-0       446     https://www.gnu.org/software/libidn/#libidn2
+libip4tc2       66      https://www.netfilter.org/
+libip6tc2       66      https://www.netfilter.org/
+libisl23        2253    https://openhub.net/p/isl
+libitm1 115     http://gcc.gnu.org/
+libjansson4     100     http://www.digip.org/jansson/
+libjemalloc2    876     https://jemalloc.net/
+libjson-c5      112     https://github.com/json-c/json-c/wiki
+libk5crypto3    266     https://web.mit.edu/kerberos/
+libkeyutils1    41      https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git
+libklibc        98      https://git.kernel.org/cgit/libs/klibc/klibc.git
+libkmod2        144
+libkrb5-3       1074    https://web.mit.edu/kerberos/
+libkrb5support0 137     https://web.mit.edu/kerberos/
+liblastlog2-2   75      https://github.com/util-linux/util-linux
+libldap2        576     https://www.openldap.org/
+liblmdb0        104     https://symas.com/mdb/
+liblsan0        3782    http://gcc.gnu.org/
+liblsof0        229     https://github.com/lsof-org/lsof
+liblz4-1        173     https://github.com/lz4/lz4
+liblzma5        435     https://tukaani.org/xz/
+libmagic-mgc    10154   https://www.darwinsys.com/file/
+libmagic1t64    244     https://www.darwinsys.com/file/
+libmaxminddb0   57      https://maxmind.github.io/libmaxminddb/
+libmd0  94      https://www.hadrons.org/software/libmd/
+libmnl0 45      https://netfilter.org/projects/libmnl/
+libmount1       565     https://github.com/util-linux/util-linux
+libmpc3 154     http://www.multiprecision.org/mpc/
+libmpfr6        1225    https://www.mpfr.org/
+libncursesw6    419     https://invisible-island.net/ncurses/
+libnetfilter-conntrack3 144     https://www.netfilter.org/projects/libnetfilter_conntrack/
+libnetplan1     381     https://netplan.io/
+libnettle8t64   560     https://www.lysator.liu.se/~nisse/nettle/
+libnewt0.52     365     https://pagure.io/newt
+libnfnetlink0   51      https://git.netfilter.org/libnfnetlink
+libnftnl11      244     https://git.netfilter.org/libnftnl
+libnghttp2-14   229     https://nghttp2.org/
+libnghttp3-9    201     https://github.com/ngtcp2/nghttp3
+libngtcp2-16    335     https://github.com/ngtcp2/ngtcp2
+libngtcp2-crypto-gnutls8        80      https://github.com/ngtcp2/ngtcp2
+libnss-myhostname       258     https://systemd.io
+libnss-resolve  282     https://systemd.io
+libnuma1        75      https://github.com/numactl/numactl
+libp11-kit0     1882    https://p11-glue.github.io/p11-glue/p11-kit.html
+libpam-modules  923     http://www.linux-pam.org/
+libpam-modules-bin      206     http://www.linux-pam.org/
+libpam-runtime  1028    http://www.linux-pam.org/
+libpam-systemd  700     https://systemd.io
+libpam0g        194     http://www.linux-pam.org/
+libpcap0.8t64   390     https://www.tcpdump.org/
+libpci3 143     https://mj.ucw.cz/sw/pciutils/
+libpcre2-8-0    774     https://github.com/PCRE2Project/pcre2
+libperl5.40     29322   https://dev.perl.org/perl5/
+libpipeline1    101     https://libpipeline.gitlab.io/libpipeline/
+libpng16-16t64  444     http://libpng.org/pub/png/libpng.html
+libpolkit-agent-1-0     71      https://github.com/polkit-org/polkit/
+libpolkit-gobject-1-0   158     https://github.com/polkit-org/polkit/
+libpopt0        245     https://github.com/rpm-software-management/popt
+libproc2-0      237     https://gitlab.com/procps-ng/procps
+libprotobuf-c1  62      https://github.com/protobuf-c/protobuf-c
+libpsl5t64      100     https://github.com/rockdaboot/libpsl
+libpython3-stdlib       28      https://www.python.org/
+libpython3.13-minimal   5452
+libpython3.13-stdlib    8898
+libquadmath0    296     http://gcc.gnu.org/
+libreadline8t64 485     https://tiswww.case.edu/php/chet/readline/rltop.html
+librtmp1        144     http://rtmpdump.mplayerhq.hu/
+libsasl2-2      156     https://www.cyrusimap.org/sasl/
+libsasl2-modules-db     70      https://www.cyrusimap.org/sasl/
+libseccomp2     201     https://github.com/seccomp/libseccomp
+libselinux1     229     https://github.com/SELinuxProject
+libsemanage-common      21      https://selinuxproject.org
+libsemanage2    313     https://selinuxproject.org
+libsepol2       835     https://selinuxproject.org
+libsframe1      110     https://www.gnu.org/software/binutils/
+libslang2       2395    http://www.jedsoft.org/slang/
+libsmartcols1   377     https://github.com/util-linux/util-linux
+libsodium23     431     https://www.libsodium.org/
+libsqlite3-0    1834    https://www.sqlite.org/
+libss2  80      http://e2fsprogs.sourceforge.net
+libssh2-1t64    441     https://libssh2.org/
+libssl3t64      8132    https://openssl-library.org
+libstdc++6      3019    http://gcc.gnu.org/
+libsystemd-shared       6825    https://systemd.io
+libsystemd0     1223    https://systemd.io
+libtasn1-6      122     https://www.gnu.org/software/libtasn1/
+libtext-charwidth-perl  42      https://metacpan.org/release/Text-CharWidth
+libtext-wrapi18n-perl   26      https://metacpan.org/release/Text-WrapI18N
+libtinfo6       569     https://invisible-island.net/ncurses/
+libtirpc-common 32      http://sourceforge.net/projects/libtirpc
+libtirpc3t64    236     http://sourceforge.net/projects/libtirpc
+libtsan2        8807    http://gcc.gnu.org/
+libubsan1       3319    http://gcc.gnu.org/
+libuchardet0    216     https://www.freedesktop.org/wiki/Software/uchardet/
+libudev1        357     https://systemd.io
+libunistring5   2092    https://www.gnu.org/software/libunistring/
+libunwind8      216     https://github.com/libunwind/libunwind
+liburcu8t64     363     https://liburcu.org/
+liburing2       117     https://github.com/axboe/liburing
+libuuid1        98      https://github.com/util-linux/util-linux
+libuv1t64       321     https://github.com/libuv/libuv
+libwrap0        110
+libwtmpdb0      50      https://github.com/thkukuk/wtmpdb/
+libxml2 1916    http://xmlsoft.org
+libxtables12    101     https://www.netfilter.org/
+libxxhash0      92      https://cyan4973.github.io/xxHash
+libyaml-0-2     147     https://github.com/yaml/libyaml
+libzstd1        847     https://github.com/facebook/zstd
+linux-base      76
+linux-image-6.12.122+deb13-cloud-amd64  35078   https://www.kernel.org/
+linux-image-cloud-amd64 13      https://www.kernel.org/
+linux-libc-dev  11239   https://www.kernel.org/
+linux-sysctl-defaults   19
+locales 15776   https://www.gnu.org/software/libc/libc.html
+login   287     https://github.com/util-linux/util-linux
+login.defs      214     https://github.com/shadow-maint/shadow
+logsave 59      http://e2fsprogs.sourceforge.net
+lsb-release     17      https://gioele.io/lsb-release-minimal
+lsof    492     https://github.com/lsof-org/lsof
+make    1766    https://www.gnu.org/software/make/
+man-db  3153    https://man-db.gitlab.io/man-db/
+manpages        1668    https://www.kernel.org/doc/man-pages/
+manpages-dev    3978    https://www.kernel.org/doc/man-pages/
+mawk    292     https://invisible-island.net/mawk/
+media-types     98
+mokutil 79
+mount   497     https://github.com/util-linux/util-linux
+nano    2839    https://www.nano-editor.org/
+ncurses-base    389     https://invisible-island.net/ncurses/
+ncurses-bin     665     https://invisible-island.net/ncurses/
+netbase 35
+netcat-openbsd  109
+netplan-generator       291     https://netplan.io/
+netplan.io      340     https://netplan.io/
+openssh-client  5011    https://www.openssh.com/
+openssh-server  3429    https://www.openssh.com/
+openssh-sftp-server     173     https://www.openssh.com/
+openssl 2527    https://openssl-library.org
+openssl-provider-legacy 433     https://openssl-library.org
+passwd  4756    https://github.com/shadow-maint/shadow
+patch   242     https://savannah.gnu.org/projects/patch/
+pci.ids 1509    https://pci-ids.ucw.cz/
+pciutils        266     https://mj.ucw.cz/sw/pciutils/
+perl    841     https://dev.perl.org/perl5/
+perl-base       7815    https://dev.perl.org/perl5/
+perl-modules-5.40       19993   https://dev.perl.org/perl5/
+polkitd 513     https://github.com/polkit-org/polkit/
+procps  2395    https://gitlab.com/procps-ng/procps
+psmisc  950     http://psmisc.sf.net/
+python-apt-common       532
+python3 83      https://www.python.org/
+python3-apt     698
+python3-attr    268     https://attrs.readthedocs.org/
+python3-bcrypt  555     https://github.com/pyca/bcrypt
+python3-blinker 45      https://github.com/pallets-eco/blinker
+python3-certifi 41      https://github.com/certifi/python-certifi
+python3-cffi-backend    238     https://cffi.readthedocs.org/
+python3-chardet 1141    https://github.com/chardet/chardet
+python3-charset-normalizer      495     https://github.com/ousret/charset_normalizer
+python3-configobj       162     http://www.voidspace.org.uk/python/configobj.html
+python3-cryptography    3866    https://cryptography.io/
+python3-dbus    415     https://www.freedesktop.org/wiki/Software/DBusBindings#Python
+python3-debconf 19
+python3-debian  608     https://salsa.debian.org/python-debian-team/python-debian
+python3-debianbts       54
+python3-distro  83      https://github.com/python-distro/distro
+python3-distro-info     42
+python3-idna    373     https://github.com/kjd/idna
+python3-jinja2  532     http://jinja.pocoo.org/
+python3-json-pointer    45      https://github.com/stefankoegl/python-json-pointer
+python3-jsonpatch       58      https://github.com/stefankoegl/python-json-patch
+python3-jsonschema      485     https://github.com/Julian/jsonschema
+python3-jsonschema-specifications       81      https://github.com/python-jsonschema/jsonschema-specifications
+python3-jwt     118     https://github.com/jpadilla/pyjwt
+python3-markupsafe      53      https://palletsprojects.com/p/markupsafe/
+python3-minimal 112     https://www.python.org/
+python3-netplan 153     https://netplan.io/
+python3-oauthlib        562     https://github.com/idan/oauthlib
+python3-referencing     139     https://github.com/python-jsonschema/referencing
+python3-reportbug       374
+python3-requests        241     https://requests.readthedocs.io/
+python3-rpds-py 772     https://github.com/crate-py/rpds
+python3-urllib3 471     https://urllib3.readthedocs.org
+python3-yaml    552     https://github.com/yaml/pyyaml
+python3.13      830
+python3.13-minimal      6768
+qemu-utils      12510   http://www.qemu.org/
+readline-common 89      https://tiswww.case.edu/php/chet/readline/rltop.html
+reportbug       191
+rpcsvc-proto    246     https://github.com/thkukuk/rpcsvc-proto
+runit-helper    21      https://salsa.debian.org/debian/dh-runit
+screen  1009    https://savannah.gnu.org/projects/screen
+sed     991     https://www.gnu.org/software/sed/
+sensible-utils  63
+sgml-base       65
+shim-helpers-amd64-signed       987
+shim-signed     1043
+shim-signed-common      56
+shim-unsigned   1993
+socat   1802    https://www.dest-unreach.org/socat/
+sqv     1855    https://sequoia-pgp.org/
+ssh-import-id   48      https://launchpad.net/ssh-import-id
+strace  3072    https://strace.io
+sudo    6709    https://www.sudo.ws/
+systemd 9944    https://systemd.io
+systemd-resolved        916     https://systemd.io
+systemd-sysv    97      https://systemd.io
+systemd-timesyncd       203     https://systemd.io
+sysvinit-utils  104     https://github.com/slicer69/sysvinit
+tar     3085    https://www.gnu.org/software/tar/
+tcpdump 1343    https://www.tcpdump.org/
+traceroute      160     https://traceroute.sourceforge.net/
+tree    129     http://oldmanprogrammer.net/source.php?dir=projects/tree
+tzdata  1360    https://www.iana.org/time-zones
+ucf     148
+udev    10236   https://systemd.io
+unattended-upgrades     317
+util-linux      4986    https://github.com/util-linux/util-linux
+uuid-runtime    218     https://github.com/util-linux/util-linux
+vim     3930    https://www.vim.org/
+vim-common      1864    https://www.vim.org/
+vim-runtime     38426   https://www.vim.org/
+vim-tiny        1831    https://www.vim.org/
+wget    3784    https://www.gnu.org/software/wget/
+whiptail        61      https://pagure.io/newt
+xml-core        114
+xz-utils        1424    https://tukaani.org/xz/
+zlib1g  172     http://zlib.net/
+zstd    2324    https://github.com/facebook/zstd

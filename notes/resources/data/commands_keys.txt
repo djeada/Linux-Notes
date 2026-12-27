@@ -1,0 +1,8 @@
+none|20|tar -czf garden-2026.tar.gz garden
+C-a|0|tar -czf garden-2026.tar.gz garden
+C-e|34|tar -czf garden-2026.tar.gz garden
+M-b|16|tar -czf garden-2026.tar.gz garden
+M-f|24|tar -czf garden-2026.tar.gz garden
+C-u|0|.tar.gz garden
+C-w|9|tar -czf .tar.gz garden
+C-k|20|tar -czf garden-2026

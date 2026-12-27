@@ -1,1594 +1,381 @@
 ## Performance Monitoring
 
-Performance monitoring is the process of observing how a system uses its resources.
+"The server is slow." With this sentence somebody has given you a job, but hardly any information. The machine has two CPUs, a gigabyte of memory, a disk and a network card, and any of them could be the reason, or none.
 
-The goal is to understand whether the system is healthy, overloaded, or waiting on a specific bottleneck.
+It is tempting to start `top` and to look for something red. A better way is to ask the same three questions about each of these four resources. How busy is it? Is work waiting for it? Are there errors? The second question is the important one. A CPU at 100 % is a good thing if one long calculation is using it and nobody else wants it. Trouble begins when work has to queue. (Brendan Gregg has described this as the [USE method](https://www.brendangregg.com/usemethod.html), for utilization, saturation and errors.)
 
-A bottleneck is the resource that limits performance.
+| | Busy? | Waiting? | Errors? |
+| --- | --- | --- | --- |
+| CPU | `us` and `sy` in `vmstat 1` | `r` in `vmstat 1` above the number of CPUs | rare |
+| Memory | `available` in `free -h` | `si` and `so` in `vmstat 1` | `journalctl -k`, "Out of memory" |
+| Disk | `%util` in `iostat -x 1` | `aqu-sz`, `r_await`, `w_await` | `journalctl -k`, "I/O error" |
+| Network | `sar -n DEV 1` | `Send-Q` in `ss -tn` | `ip -s link`, `nstat` |
 
-Common bottlenecks include:
+This note is about the first two rows and about finding the program that is responsible. For disks see [Disk I/O Analysis](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_io_analysis.md), for the network [Networking](https://github.com/djeada/Linux-Notes/blob/main/notes/networking.md). If the disk is not slow but full, the right note is [Disk Usage](https://github.com/djeada/Linux-Notes/blob/main/notes/disk_usage.md).
 
-- CPU
-- RAM
-- swap
-- disk I/O
-- disk space
-- network
-- process limits
-- misbehaving applications
+### The first minute
 
-A system may feel slow for many reasons. Performance monitoring helps avoid guessing.
+Four commands give a picture of the whole machine. This one is at rest. It is worth looking at a healthy system now and then, because later you will want to know what is normal.
 
-Instead of saying:
-
-```text
-The server is slow.
-```
-
-we want to answer:
-
-- Is the CPU saturated?
-- Is memory exhausted?
-- Is the system swapping?
-- Is disk I/O slow?
-- Is the disk full?
-- Which process is responsible?
-- When did the problem start?
-
-### Basic Performance Model
-
-A Linux system runs many processes. Those processes compete for CPU, memory, disk, and network resources.
-
-```text
-+-------------------+
-| Applications      |
-| nginx, database,  |
-| browser, scripts  |
-+---------+---------+
-          |
-          v
-+-------------------+
-| Linux Kernel      |
-| scheduler, memory |
-| filesystem, I/O   |
-+---------+---------+
-          |
-          v
-+-------------------+
-| Hardware          |
-| CPU, RAM, disk,   |
-| network card      |
-+-------------------+
-```
-
-Monitoring tools observe these layers and show how busy they are.
-
-### Important Usage Statistics
-
-The most common system usage statistics are:
-
-- CPU usage
-- RAM usage
-- swap usage
-- disk usage
-- disk I/O
-- load average
-- process states
-
-Each statistic tells a different part of the story.
-
-### CPU Usage
-
-CPU usage shows how much processing work the system is doing.
-
-High CPU usage can mean:
-
-- an application is doing heavy computation
-- too many processes are running
-- a process is stuck in a loop
-- encryption or compression is active
-- the system is under legitimate load
-
-CPU usage is not automatically bad. A busy CPU may be normal if the system is doing useful work.
-
-The important question is:
-
-```text
-Is the CPU busy because of expected work,
-or is one process consuming CPU unexpectedly?
-```
-
-### RAM Usage
-
-RAM is fast working memory.
-
-Linux uses RAM for:
-
-- running programs
-- kernel data
-- file cache
-- buffers
-- shared libraries
-- temporary files
-
-Linux often uses available RAM for cache. This is usually good.
-
-A system can show little “free” memory and still be healthy because cached memory can be reclaimed when applications need it.
-
-The better field to watch is usually:
-
-```text
-available memory
-```
-
-not just:
-
-```text
-free memory
-```
-
-### Swap Usage
-
-Swap is disk space used as overflow memory.
-
-Swap helps prevent immediate crashes when RAM is full, but it is much slower than RAM.
-
-Heavy swap usage can make a system feel extremely slow.
-
-```text
-RAM is fast.
-Swap is much slower because it uses disk.
-```
-
-Some swap usage is not always a problem. Continuous swap-in and swap-out activity is a problem.
-
-### Disk Usage vs Disk I/O
-
-Disk usage and disk I/O are different.
-
-Disk usage means how much storage space is filled.
-
-Example:
-
-```text
-The filesystem is 95% full.
-```
-
-Disk I/O means how actively the disk is reading and writing.
-
-Example:
-
-```text
-The disk is writing 300 MB/s and is 100% busy.
-```
-
-A disk can be almost full but not busy.
-
-A disk can have plenty of free space but still be overloaded with reads and writes.
-
-### Load Average
-
-Load average shows how many processes are running or waiting to run.
-
-It is shown over three time periods:
-
-- 1 minute
-- 5 minutes
-- 15 minutes
-
-Example:
-
-```text
-load average: 0.42, 0.35, 0.30
-```
-
-On a single-core system, a load of `1.00` roughly means the CPU is fully occupied.
-
-On a four-core system, a load of `4.00` may be normal under full CPU use.
-
-However, load average can also increase when processes are waiting on disk I/O, not just CPU.
-
-So high load means:
-
-```text
-There is work waiting.
-```
-
-It does not always mean:
-
-```text
-The CPU is the bottleneck.
-```
-
-### Monitoring Workflow
-
-A good performance investigation follows a structured path.
-
-1. Check load average
-2. Check CPU usage
-3. Check memory and swap
-4. Check disk I/O
-5. Check disk space
-6. Identify the responsible process
-7. Check logs for errors
-8. Decide whether the load is expected or abnormal
-
-Useful starting commands:
-
-```bash
-uptime
-top
-free -h
-vmstat 1
-iostat -xz 1
-df -h
-ps aux --sort=-%cpu | head
-ps aux --sort=-%mem | head
-```
-
-### `top`
-
-The `top` command provides a live view of system activity.
-
-Run:
-
-```bash
-top
-```
-
-It shows two main sections:
-
-- system summary
-- process list
-
-The system summary shows CPU, memory, swap, load average, task count, and uptime.
-
-The process list shows running processes, usually sorted by CPU usage.
-
-### Example `top` Output
-
-```text
-top - 15:00:02 up 1 day,  4:03,  2 users,  load average: 0.42, 0.35, 0.30
-Tasks: 180 total,   2 running, 178 sleeping,   0 stopped,   0 zombie
-%Cpu(s):  5.1 us,  2.2 sy,  0.0 ni, 92.1 id,  0.4 wa,  0.0 hi,  0.2 si,  0.0 st
-KiB Mem :  8026792 total,  123456 free,  2345678 used,  5460658 buff/cache
-KiB Swap:  2048000 total,  1755000 free,   293000 used,  1234567 avail Mem
-
-  PID USER      PR  NI    VIRT    RES    SHR S  %CPU %MEM     TIME+ COMMAND
-1234 user1     20   0  162956   2212   1124 R  25.0  0.3   0:15.03 my_process
-5678 user2     20   0  161256   2024   1028 S  12.5  0.2   1:20.03 another_process
-```
-
-### Understanding the Top Summary
-
-- 15:00:02                 current time
-- up 1 day, 4:03           system uptime
-- 2 users                  logged-in users
-- load average             average runnable/waiting work
-- Tasks                    process summary
-- %Cpu(s)                  CPU time breakdown
-- KiB Mem                  physical memory summary
-- KiB Swap                 swap summary
-
-### Understanding CPU Fields in `top`
-
-- us   user CPU time
-- sy   system/kernel CPU time
-- ni   nice-priority process CPU time
-- id   idle CPU time
-- wa   I/O wait time
-- hi   hardware interrupt time
-- si   software interrupt time
-- st   stolen time in virtual machines
-
-Example:
-
-```text
-%Cpu(s): 5.1 us, 2.2 sy, 92.1 id, 0.4 wa
-```
-
-Interpretation:
-
-- The CPU is mostly idle.
-- There is very little I/O wait.
-- The system is not CPU-bound in this sample.
-
-### Understanding Process Columns in `top`
-
-- PID       process ID
-- USER      user running the process
-- PR        kernel scheduling priority
-- NI        nice value
-- VIRT      virtual memory size
-- RES       resident memory in physical RAM
-- SHR       shared memory
-- S         process state
-- %CPU      CPU percentage used by process
-- %MEM      physical RAM percentage used
-- TIME+     total CPU time consumed
-- COMMAND   command or process name
-
-Important process states:
-
-- R   running or runnable
-- S   sleeping
-- D   uninterruptible sleep, often I/O wait
-- T   stopped
-- Z   zombie
-
-### Useful `top` Keys
-
-- Shift + M   sort by memory usage
-- Shift + P   sort by CPU usage
-- k           kill a process
-- r           renice a process
-- 1           show per-core CPU usage
-- q           quit
-
-To monitor one process:
-
-```bash
-top -p 1234
-```
-
-### `htop`
-
-`htop` is an interactive and more user-friendly alternative to `top`.
-
-It shows CPU bars, memory bars, process lists, searching, filtering, tree view, and easier process management.
-
-Install it on Debian or Ubuntu:
-
-```bash
-sudo apt install htop
-```
-
-On RHEL, Rocky Linux or AlmaLinux (`htop` comes from the EPEL repository):
-
-```bash
-sudo dnf install epel-release
-sudo dnf install htop
-```
-
-On Fedora:
-
-```bash
-sudo dnf install htop
-```
-
-Run:
-
-```bash
-htop
-```
-
-### Example `htop` View
-
-```text
-1  [||||||||||| 34.5%]   Tasks: 65, 132 thr; 2 running
-2  [||||||||||  28.7%]   Load average: 1.23 0.97 0.88
-Mem[|||||||||||||||1.45G/3.84G]
-Swp[|             0K/512M]
-
-  PID USER      PRI  NI  VIRT   RES   SHR S CPU% MEM%   TIME+  Command
-1287 root       20   0  256M  4980  3192 R 28.6  0.1  0:03.41 /usr/bin/Xorg
-2905 user1      20   0  517M  3720  2012 S 14.0  0.1  1:13.69 gnome-terminal
-```
-
-Interpretation:
-
-- CPU core 1 is using 34.5%.
-- CPU core 2 is using 28.7%.
-- Memory usage is 1.45 GB out of 3.84 GB.
-- Swap is not being used.
-- Xorg is the most CPU-heavy process in this sample.
-
-`htop` is useful when you want to interactively inspect and manage processes.
-
-### `free`
-
-The `free` command shows memory and swap usage.
-
-Run:
-
-```bash
-free -h
-```
-
-The `-h` option shows human-readable units.
-
-Example output:
-
-```text
-              total        used        free      shared  buff/cache   available
-Mem:            8G         3.2G        2.1G       101M      2.7G        4.4G
-Swap:           2G         1.2G        800M
-```
-
-### Understanding `free -h`
-
-Important memory fields:
-
-- total        total physical RAM
-- used         memory currently used
-- free         completely unused memory
-- shared       memory used mainly by tmpfs and shared mappings
-- buff/cache   memory used for buffers and filesystem cache
-- available    estimated memory available for new applications
-
-Important swap fields:
-
-- total        total swap space
-- used         swap currently used
-- free         unused swap
-
-Interpretation of the example:
-
-- The system has 8 GB RAM.
-- 3.2 GB is used by processes and system activity.
-- 2.7 GB is used for buffers/cache.
-- 4.4 GB is available for new programs.
-- 1.2 GB of swap is used.
-
-The most important field for practical memory pressure is usually:
-
-```text
-available
-```
-
-If `available` is low and swap activity is high, the system may be under memory pressure.
-
-### RSS and VSZ
-
-Linux process memory can be confusing because there are multiple memory measurements.
-
-Two important fields are:
-
-- RSS
-- VSZ
-
-### RSS
-
-RSS means Resident Set Size.
-
-It is the amount of physical RAM currently used by the process.
-
-RSS is usually more useful than VSZ when asking:
-
-```text
-How much real RAM is this process using right now?
-```
-
-However, RSS includes shared memory pages, so adding RSS values for many processes can overcount total RAM.
-
-### VSZ
-
-VSZ means Virtual Set Size, or virtual memory size.
-
-It includes memory that may be:
-
-- actually in RAM
-- mapped but unused
-- shared libraries
-- memory-mapped files
-- swapped out
-- reserved address space
-
-VSZ can look large even when actual RAM use is modest.
-
-A common mistake is to treat VSZ as real RAM usage. For physical RAM pressure, check RSS and `%MEM`.
-
-### Example RSS and VSZ Calculation
-
-Suppose a process currently uses:
-
-- 450K binary code in RAM
-- 800K shared libraries in RAM
-- 120K stack and heap in RAM
-
-RSS is:
-
-```text
-450K + 800K + 120K = 1370K
-```
-
-Suppose the process has virtually allocated:
-
-- 600K binary code
-- 2200K shared libraries
-- 150K stack and heap
-
-VSZ is:
-
-```text
-600K + 2200K + 150K = 2950K
-```
-
-The process has a larger virtual memory footprint than physical resident memory.
-
-### Finding Top Memory Processes
-
-To show processes sorted by real physical memory percentage:
-
-```bash
-ps aux --sort=-%mem | head -n 10
-```
-
-Example output:
-
-```text
-USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
-mysql     5678 12.0 18.5 2540000 1500000 ?     Sl   10:00   3:20 mysqld
-java      1234 25.0 15.0 4096000 1210000 ?     Sl   09:50   8:10 java
-postgres  1213  5.0  8.0 1500000  650000 ?     Sl   09:55   2:30 postgres
-```
-
-Interpretation:
-
-- mysqld is using the most physical RAM.
-- RSS shows actual resident memory.
-- VSZ is larger because it includes virtual address space.
-
-To sort by VSZ instead:
-
-```bash
-ps -e -o pid,vsz,rss,comm --sort=-vsz | head -n 10
-```
-
-Important note:
-
-- Sorting by VSZ shows largest virtual memory allocations.
-- Sorting by RSS or %MEM is usually better for real RAM pressure.
-
-### Checking Memory for a Specific Process
-
-Example for `nginx`:
-
-```bash
-ps -o %mem,rss,vsz,cmd -C nginx
-```
-
-Example output:
-
-```text
-%MEM   RSS     VSZ     CMD
- 2.3   12000   250000  nginx: master process /usr/sbin/nginx
- 1.2    6000   150000  nginx: worker process
- 1.2    6000   150000  nginx: worker process
-```
-
-Interpretation:
-
-- The master process uses 12 MB of resident RAM.
-- Each worker uses about 6 MB of resident RAM.
-- VSZ is larger than RSS because it includes virtual mappings.
-
-### `vmstat`
-
-`vmstat` shows process, memory, swap, disk I/O, system, and CPU statistics.
-
-Run a single snapshot:
-
-```bash
-vmstat
-```
-
-Run updates every second:
-
-```bash
-vmstat 1
-```
-
-Run three samples five seconds apart:
-
-```bash
-vmstat 5 3
-```
-
-### Example `vmstat` Output
-
-```text
-procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
- r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
- 1  0      0 2723288 844288 5670316    0    0    14    42   49   39  7  5 88  0  0
- 2  0      0 2729716 844296 5670332    0    0     0   387 8888 12065  3  6 90  0  0
- 1  0      0 2735688 844304 5670364    0    0     0   436 9379 13069  4  6 90  0  0
-```
-
-Important fields:
-
-- r     runnable processes
-- b     blocked processes
-- swpd  swap used
-- free  free memory
-- buff  buffer memory
-- cache cache memory
-- si    swap in
-- so    swap out
-- bi    blocks read from disk
-- bo    blocks written to disk
-- in    interrupts per second
-- cs    context switches per second
-- us    user CPU
-- sy    system CPU
-- id    idle CPU
-- wa    I/O wait
-- st    stolen CPU time in virtual machines
-
-Interpretation of this example:
-
-- The system is mostly idle.
-- There is no swap activity.
-- There are no blocked processes.
-- Disk I/O is light.
-- I/O wait is 0.
-
-### `uptime`
-
-`uptime` is a quick way to check how long the system has been running and what the load average is.
-
-Run:
-
-```bash
-uptime
-```
-
-Example output:
-
-```text
-15:00:02 up 1 day, 4:03, 2 users, load average: 0.42, 0.35, 0.30
-```
-
-Interpretation:
-
-- The system has been running for 1 day and 4 hours.
-- There are 2 logged-in users.
-- Load average is low.
-
-### `iostat`
-
-`iostat` reports CPU and disk I/O statistics.
-
-Install it through `sysstat` if needed:
-
-```bash
-sudo apt install sysstat
-```
-
-Run:
-
-```bash
-iostat -xz 1
-```
-
-Important disk fields:
-
-- r/s       reads per second
-- w/s       writes per second
-- rkB/s     kilobytes read per second
-- wkB/s     kilobytes written per second
-- await     average wait time for I/O requests
-- aqu-sz    average queue size
-- %util     how busy the device is
-
-Example output:
-
-```text
-Device            r/s     w/s     rkB/s     wkB/s   await  aqu-sz  %util
-sda              1.00    2.00     50.00    100.00    2.20    0.01   0.15
-```
-
-Interpretation:
-
-- The disk is barely busy.
-- Read and write rates are low.
-- Wait time is low.
-- There is no disk I/O bottleneck in this sample.
-
-### `iotop`
-
-`iotop` shows disk I/O by process.
-
-Install:
-
-```bash
-sudo apt install iotop
-```
-
-Run:
-
-```bash
-sudo iotop -o
-```
-
-The `-o` option shows only processes currently doing I/O.
-
-Example output:
-
-```text
-Total DISK READ: 100.00 K/s | Total DISK WRITE: 50.00 K/s
-PID  PRIO  USER     DISK READ  DISK WRITE  SWAPIN     IO>    COMMAND
-7890 be/4  user      50.00 K/s   25.00 K/s  0.00 %  10.00 %  process_a
-5678 be/4  user      50.00 K/s   25.00 K/s  0.00 %   5.00 %  process_b
-```
-
-Interpretation:
-
-- process_a and process_b are doing disk I/O.
-- process_a has higher I/O wait impact.
-
-`iotop` is useful when you know the disk is busy and want to know which process is responsible.
-
-### `df` and `du`
-
-`df` shows filesystem space usage.
-
-Run:
-
-```bash
-df -h
-```
-
-Example:
-
-```text
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/sda3       100G   92G  8.0G  92% /
-```
-
-Interpretation:
-
-- The root filesystem is 92% full.
-- This may become a problem soon.
-
-`du` shows directory usage.
-
-Example:
-
-```bash
-sudo du -h --max-depth=1 /var | sort -h
-```
-
-Example output:
-
-```text
-100M    /var/tmp
-2.0G    /var/log
-12G     /var/lib
-15G     /var
-```
-
-Interpretation:
-
-- /var/lib is using most of the space under /var.
-- Investigate that directory next.
-
-### Scenario 1: Simulate a CPU Bottleneck
-
-Create high CPU usage and verify it with `top`, `htop`, and `vmstat`.
-
-#### Simulate the Bottleneck
-
-Install `stress-ng` if needed:
-
-```bash
-sudo apt install stress-ng
-```
-
-Run a CPU stress test:
-
-```bash
-stress-ng --cpu 4 --timeout 60s
-```
-
-This starts four CPU workers for 60 seconds.
-
-#### Check with `top`
-
-```bash
-top
-```
-
-Example output:
-
-```text
-%Cpu(s): 96.0 us,  3.0 sy,  0.0 ni,  1.0 id,  0.0 wa
-
-PID USER      PR  NI    VIRT    RES    SHR S  %CPU %MEM COMMAND
-4322 user      20   0   50000   8000   2000 R 100.0  0.1 stress-ng-cpu
-4323 user      20   0   50000   8000   2000 R 100.0  0.1 stress-ng-cpu
-4324 user      20   0   50000   8000   2000 R  99.7  0.1 stress-ng-cpu
-4325 user      20   0   50000   8000   2000 R  99.7  0.1 stress-ng-cpu
-```
-
-Interpretation:
-- CPU user time is very high.
-- Idle time is almost zero.
-- Each of the four stress-ng worker processes uses about one full core.
-- I/O wait is zero, so this is not a disk bottleneck.
-
-#### Check with `vmstat`
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-r  b   swpd   free   buff  cache   si   so    bi    bo   in    cs us sy id wa st
-5  0      0 800000  20000 500000    0    0     0     1 3000  6000 95  4  1  0  0
-```
-
-Interpretation:
-
-- r is high because processes are waiting for CPU time.
-- us is high.
-- wa is zero.
-- This confirms CPU saturation.
-
-#### Possible Fixes
-
-- stop or optimize the CPU-heavy process
-- reduce worker count
-- schedule the job for off-peak hours
-- add CPU capacity
-- use nice to lower priority
-
-Example:
-
-```bash
-nice -n 10 command
-```
-
-### Scenario 2: Simulate Memory Pressure
-
-Create memory pressure and observe it with `free`, `top`, and `vmstat`.
-
-#### Simulate the Bottleneck
-
-Run:
-
-```bash
-stress-ng --vm 2 --vm-bytes 70% --timeout 60s
-```
-
-This starts memory workers that allocate memory.
-
-#### Check with `free`
-
-```bash
-free -h
-```
-
-Example output:
-
-```text
-              total        used        free      shared  buff/cache   available
-Mem:            8.0G        6.9G        250M       120M        850M        600M
-Swap:           2.0G        100M        1.9G
-```
-
-Interpretation:
-- Used memory is high.
-- Available memory is low.
-- Swap has started to be used.
-- The system is under memory pressure.
-
-#### Check with `vmstat`
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
-2  1 200000 100000  12000 200000  100  300  800  1500 2500 7000 30 15 45 10  0
-```
-
-Interpretation:
-
-- si and so are nonzero, so swap activity is happening.
-- wa is elevated because swap uses disk.
-- The root issue is memory pressure.
-
-#### Possible Fixes
-
-- stop memory-heavy processes
-- reduce application memory limits
-- add RAM
-- fix memory leaks
-- tune caches or worker counts
-- avoid running too many memory-heavy jobs together
-
-### Scenario 3: Simulate Swap Thrashing
-
-Show how heavy swap activity can slow a system.
-
-#### Simulate Carefully
-
-Use a stronger memory test only on a lab system:
-
-```bash
-stress-ng --vm 4 --vm-bytes 90% --timeout 60s
-```
-
-#### Check with `vmstat`
-
-```bash
-vmstat 1
-```
-
-Example output:
-
-```text
-r  b   swpd    free   buff  cache    si    so     bi     bo   in    cs us sy id wa st
-3  6 1500000  50000  8000  90000  5000  7000  12000  18000 5000 15000 15 20 20 45  0
-```
-
-Interpretation:
-- swpd is high.
-- si and so are very high.
-- b is high, meaning blocked processes.
-- wa is high, meaning the CPU waits on disk.
-- This is swap thrashing.
-
-The system may feel frozen because it is constantly moving memory pages between RAM and disk.
-
-#### Possible Fixes
-
-- reduce memory load immediately
-- stop the offending process
-- add RAM
-- reduce application concurrency
-- investigate memory leaks
-- review swap configuration
-
-### Scenario 4: Simulate Disk I/O Bottleneck
-
-Create heavy disk writes and verify them with `iostat`, `iotop`, and `vmstat`.
-
-#### Simulate the Bottleneck
-
-Install tools:
-
-```bash
-sudo apt install fio sysstat iotop
-```
-
-Run a safe file-based write test:
-
-```bash
-mkdir -p ~/perf-lab
-
-fio --name=write-test \
-    --directory="$HOME/perf-lab" \
-    --size=1G \
-    --rw=write \
-    --bs=1M \
-    --direct=1 \
-    --runtime=60 \
-    --time_based
-```
-
-#### Check with `iostat`
-
-```bash
-iostat -xz 1
-```
-
-Example output:
-
-```text
-Device            r/s     w/s     rkB/s     wkB/s   await  aqu-sz  %util
-sda              0.00  350.00      0.00  350000.0   32.50   10.20  99.60
-```
-
-Interpretation:
-- w/s and wkB/s are high.
-- await is elevated.
-- aqu-sz shows queueing.
-- %util is close to 100%.
-- The disk is saturated by writes.
-
-#### Check with `iotop`
-
-```bash
-sudo iotop -o
-```
-
-Example output:
-
-```text
-Total DISK WRITE: 340.00 M/s
-TID  PRIO USER DISK READ DISK WRITE IO> COMMAND
-5221 be/4 user 0.00 B/s  338.00 M/s 92% fio --name=write-test
-```
-
-Interpretation:
-
-- fio is the process generating disk pressure.
-- The bottleneck is disk write I/O.
-
-#### Possible Fixes
-
-- move heavy writes to off-peak hours
-- use ionice for background jobs
-- move workload to faster storage
-- separate logs, databases, and backups onto different disks
-- reduce unnecessary writes
-
-Example:
-
-```bash
-ionice -c3 backup-command
-```
-
-### Scenario 5: Simulate High Disk Space Usage
-
-Create a nearly full filesystem in a safe test directory and diagnose it.
-
-#### Simulate the Problem
-
-Create a large test file:
-
-```bash
-mkdir -p ~/perf-lab
-fallocate -l 1G ~/perf-lab/bigfile.img
-```
-
-Check disk usage:
-
-```bash
-du -sh ~/perf-lab
-```
-
-Example output:
-
-```text
-1.1G    /home/user/perf-lab
-```
-
-Check filesystem space:
-
-```bash
-df -h ~
-```
-
-Example output:
-
-```text
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/sda3       20G   18G  2.0G  90% /
-```
-
-Interpretation:
-- The filesystem is 90% full.
-- The test directory contributes about 1.1 GB.
-- If this were production, the system could soon fail writes or logs.
-
-#### Find Large Directories
-
-```bash
-du -h --max-depth=1 ~ | sort -h
-```
-
-Example output:
-
-```text
-100M    /home/user/Documents
-500M    /home/user/Downloads
-1.1G    /home/user/perf-lab
-2.0G    /home/user
-```
-
-Interpretation:
-
-```text
-perf-lab is one of the largest directories under the home directory.
-```
-
-#### Clean Up
-
-```bash
-rm -rf ~/perf-lab
-```
-
-### Scenario 6: Simulate High Load Average from CPU
-
-Understand load average when CPU is the bottleneck.
-
-#### Simulate
-
-```bash
-stress-ng --cpu 4 --timeout 120s
-```
-
-#### Check Load
-
-```bash
-uptime
-```
-
-Example output:
-
-```text
-15:30:00 up 2 days,  1 user,  load average: 4.20, 2.10, 1.00
-```
-
-Check CPU count:
-
-```bash
-nproc
-```
-
-Example output:
-
-```text
-4
-```
-
-Interpretation:
-- The 1-minute load is about 4.20.
-- The system has 4 CPUs.
-- This indicates the CPU is near full utilization.
-
-Confirm with `top`:
-
-```text
-High us, low id, low wa = CPU-bound load.
-```
-
-### Scenario 7: Simulate High Load Average from Disk Wait
-
-Show that high load can come from I/O wait, not just CPU work.
-
-#### Simulate
-
-Run a disk-heavy workload:
-
-```bash
-fio --name=randwrite-test \
-    --directory="$HOME/perf-lab" \
-    --size=1G \
-    --rw=randwrite \
-    --bs=4k \
-    --numjobs=4 \
-    --iodepth=32 \
-    --direct=1 \
-    --runtime=60 \
-    --time_based
-```
-
-#### Check
-
-```bash
-uptime
-vmstat 1
-iostat -xz 1
-```
-
-Example `vmstat` output:
-
-```text
-r  b   swpd   free   buff  cache   si   so    bi    bo   in    cs us sy id wa st
-1  8      0 500000  20000 700000    0    0     0 75000 3000 9000  5  8 15 72  0
-```
-
-Example `iostat` output:
-
-```text
-Device            r/s     w/s    rkB/s    wkB/s   await  aqu-sz  %util
-sda              0.00  5200.00   0.00  20800.0   48.30   25.60  99.90
-```
-
-Interpretation:
-- b is high, meaning blocked processes.
-- wa is high, meaning CPU is waiting for I/O.
-- Disk %util is near 100%.
-- This high load is caused by disk I/O wait, not CPU computation.
-
-### Scenario 8: Identify a Memory-Heavy Process
-
-Find which process is consuming RAM.
-
-#### Simulate
-
-Start a memory workload:
-
-```bash
-stress-ng --vm 1 --vm-bytes 1G --timeout 120s
-```
-
-#### Check with `ps`
-
-```bash
-ps aux --sort=-%mem | head -n 10
-```
-
-Example output:
-
-```text
-USER       PID %CPU %MEM    VSZ     RSS COMMAND
-user      7001 80.0 12.5 1200000 1024000 stress-ng-vm
-mysql     5678 10.0  8.0 2500000  650000 mysqld
-```
-
-Interpretation:
-- stress-ng-vm is using the most physical RAM.
-- RSS is about 1 GB.
-- This process is responsible for memory pressure.
-
-#### Check Specific Process
-
-```bash
-ps -o pid,%mem,rss,vsz,cmd -p 7001
-```
-
-Example:
-
-```text
-PID  %MEM     RSS     VSZ CMD
-7001 12.5 1024000 1200000 stress-ng-vm
+```console
+$ nproc
+2
+$ uptime
+ 09:00:10 up 0 min,  1 user,  load average: 0.00, 0.00, 0.00
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           967Mi       185Mi       812Mi       468Ki        78Mi       782Mi
+Swap:          1.0Gi          0B       1.0Gi
+$ vmstat 1 3
+procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu
+ 1  0      0 832424   9880  70784    0    0  8446   422 1166   10  3  7 85  5  0  0
+ 0  0      0 832424   9880  70912    0    0     0    12   71   44  0  0 100  0  0  0
+ 0  0      0 832424   9880  70912    0    0     0     0   33   22  0  0 100  0  0  0
 ```
-
-### Scenario 9: Simulate a Zombie Process
-
-Understand zombie processes and how to identify them.
 
-A zombie process has finished running but still has an entry in the process table because its parent has not collected its exit status.
+`nproc` says how many CPUs there are, and every other number about CPUs has to be compared with it. `uptime` has the load average, which we take apart below.
 
-#### Simulate with a Small Script
+`vmstat 1` prints a line per second until you stop it. (Ignore the first one. It shows averages since the start of the machine. `iostat` does the same.) The columns to know:
 
-Create a file:
+- `r` tasks that run or want to run, `b` tasks that wait for a disk and cannot be interrupted
+- `si`, `so` memory read back from the swap and written to it, in KiB per second
+- `bi`, `bo` KiB per second read from disks and written to them
+- `us`, `sy`, `id`, `wa`, `st` how the CPUs spent their time, in percent
 
-```bash
-cat > /tmp/make-zombie.py <<'EOF'
-import os
-import time
-
-pid = os.fork()
-if pid == 0:
-    os._exit(0)
-else:
-    time.sleep(60)
-EOF
-```
-
-Run it:
-
-```bash
-python3 /tmp/make-zombie.py
-```
+`us` is the time in programs and `sy` in the kernel on their behalf. `id` is idle. `wa` is idle too, but at least one task on this CPU was waiting for a disk. So `wa` is not CPU time that is used up, and it can hide behind other work. A high `wa` tells you to look at the disk, and a low one does not prove that the disk is fine. `st`, stolen, matters in virtual machines: your machine wanted to run and the host gave the CPU to somebody else. No command inside the machine can repair this. (New versions have a last column, `gu`, for the time that went to virtual machines running on this one.)
 
-In another terminal:
+### What the load average means
 
-```bash
-ps -eo pid,ppid,state,cmd | grep ' Z '
-```
+`uptime` shows three numbers, for example `load average: 4.20, 2.10, 1.00`. They count the tasks that run, that want to run, or that are stuck in the state `D`, which mostly means waiting for a disk, averaged over the last 1, 5 and 15 minutes. Compare them with the number of CPUs. On four CPUs, a load of 4 means that there is just enough work for all of them, and a load of 8 that each running task has another one waiting behind it. The three numbers together show a direction. In the example the load is rising.
 
-Example output:
+It is not an average in the usual sense. Every 5 seconds the kernel counts the active tasks, $n$, and moves the old value a little towards it:
 
-```text
-8123  8122 Z [python3] <defunct>
-```
+$$L_\text{new} = L_\text{old} e^{-5/60} + n \bigl(1 - e^{-5/60}\bigr)$$
 
-Interpretation:
-- State Z means zombie.
-- The child process exited.
-- The parent process has not collected it yet.
-- A few short-lived zombies are usually harmless.
-- Many zombies may indicate a broken parent process.
+(for the 1 minute value; the others have 300 and 900 in place of 60). If $n$ tasks start on a quiet machine and keep going, this adds up to
 
-#### Fix
+$$L(t) = n \bigl(1 - e^{-t/60}\bigr)$$
 
-Usually fix or restart the parent process.
+After one minute, the "1 minute average" of four tasks is not 4 but $4 (1-1/e) = 2.5$, and after five minutes it is 3.97. When the tasks end, it needs as long to come down. So the load is always late, and right after an incident it is a memory of it.
 
-In this simulation, wait 60 seconds or stop the parent script.
+Linux counts tasks in `D`, too, and this surprises people who come from other systems. We froze a filesystem for two and a half minutes, with four programs that wanted to write to it:
 
-### Scenario 10: Script an Alert for Disk Usage Above 80%
+![The load average rises to 4 as the formula says, while the CPU usage stays near zero](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/performance_load.svg)
 
-Create a simple script that warns when a filesystem is too full and lists the largest directories.
+The load rose towards 4 as calculated, and the CPUs did nothing. A high load says "much work is under way or stuck". Which of the two it is, `vmstat` tells you: with a full CPU `r` is high, with a stuck disk `b`.
 
-#### Script
+### The CPU
 
-```bash
-cat > ~/check-disk-usage.sh <<'EOF'
-#!/bin/bash
-
-THRESHOLD=80
-TARGET="/"
-
-USAGE=$(df -P "$TARGET" | awk 'NR==2 {gsub("%","",$5); print $5}')
-
-if [ "$USAGE" -ge "$THRESHOLD" ]; then
-    echo "WARNING: $TARGET is ${USAGE}% full"
-    echo
-    echo "Top directories under /:"
-    sudo du -xhd1 / 2>/dev/null | sort -h | tail -n 5
-else
-    echo "OK: $TARGET is ${USAGE}% full"
-fi
-EOF
-
-chmod +x ~/check-disk-usage.sh
-```
+Let us give the machine something to do and look again:
 
-Run:
+```console
+$ timeout 8 python3 -c 'while True: pass' &
+$ sleep 1; vmstat 1 3
+procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu
+ 2  0      0 821792   9940  75260    0    0  6690   317  914    8  6  5 85  4  0  0
+ 1  0      0 821792   9940  75260    0    0     0     0  293   36 50  0 50  0  0  0
+ 1  0      0 821792   9940  75260    0    0     0     0  273   22 50  0 50  0  0  0
+$ mpstat -P ALL 1 1 | grep -v Average
+Linux 6.12.122+deb13-cloud-amd64 (lab)  12/28/26        _x86_64_        (2 CPU)
 
-```bash
-~/check-disk-usage.sh
+09:00:15     CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+09:00:16     all   50.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00   50.00
+09:00:16       0    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00  100.00
+09:00:16       1  100.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 ```
 
-Example output:
+The whole system is 50 % busy, which sounds comfortable. But `mpstat -P ALL` (from the package `sysstat`) shows one CPU at 100 % and one idle. The program has one thread and cannot use more than one CPU. On a server with 32 CPUs, the same program would show up as 3 % usage, while its users wait for it. So look at single CPUs (in `top`, press `1`), and at single threads (`H` in `top`, or `top -H -p PID`).
 
-```text
-WARNING: / is 87% full
+How busy may a CPU be, before the users notice? Longer than you might think, and then suddenly much. We wrote a small server that handles requests one after the other. Each takes 1 ms of work on average, and they arrive at random times. The points show how long a request took from its arrival to the answer:
 
-Top directories under /:
-1.2G    /opt
-2.5G    /home
-4.0G    /var
-8.0G    /usr
-18G     /
-```
-
-Interpretation:
-- The root filesystem is above the threshold.
-- The largest top-level directories are listed.
-- Investigate /var, /usr, or /home depending on what is unexpectedly large.
+![The time to answer a request grows slowly at first and explodes near 100 percent usage](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/performance_queue.svg)
 
-### Scenario 11: Gather Hourly Performance Logs
+Why does it look like this? If the CPU is busy for a share $\rho$ of the time, a new request finds others in front of it. In the long run there are $L$ requests in the system, each new one has to wait for all of these and for its own work, so the time is $T = (L + 1) S$ with $S = 1$ ms. And $L$ is the number of requests that arrive during $T$, which is $T\rho/S$. Put one into the other and you have
 
-Collect simple performance statistics over time.
+$$T = \frac{S}{1-\rho}$$
 
-#### Create a Script
-
-```bash
-cat > ~/perf-snapshot.sh <<'EOF'
-#!/bin/bash
-
-LOG="$HOME/perf-history.log"
-
-{
-    echo "===== $(date) ====="
-    echo "--- uptime ---"
-    uptime
-    echo "--- memory ---"
-    free -h
-    echo "--- disk space ---"
-    df -h /
-    echo "--- top CPU processes ---"
-    ps aux --sort=-%cpu | head -n 6
-    echo "--- top memory processes ---"
-    ps aux --sort=-%mem | head -n 6
-    echo
-} >> "$LOG"
-EOF
-
-chmod +x ~/perf-snapshot.sh
-```
+At 50 % usage a request takes twice its work, at 80 % five times, and at 90 % ten times. (The formula assumes that both the arrivals and the amounts of work are random. With equal work the waiting is half as long, but the shape is the same.) This is why servers that answer people are planned for 60 or 70 %, while a machine for calculations may run at 100 %.
 
-Run manually:
+Which program is it? `top` sorts by CPU usage. In a script, or for a log file, use its batch mode:
 
-```bash
-~/perf-snapshot.sh
+```console
+$ top -b -n 1 | head -9
+top - 09:00:16 up 0 min,  1 user,  load average: 0.16, 0.03, 0.01
+Tasks: 112 total,   2 running, 110 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 47.6 us,  4.8 sy,  0.0 ni, 47.6 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :    967.7 total,    802.5 free,    193.2 used,     83.4 buff/cache
+MiB Swap:   1024.0 total,   1024.0 free,      0.0 used.    774.4 avail Mem
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+    760 ada       20   0   14432   8128   5344 R 100.0   0.8   0:04.19 python3
+      1 root      20   0   23672  14812  10748 S   0.0   1.5   0:00.49 systemd
+```
+
+`%CPU` counts one CPU as 100 %, so a program with four busy threads shows 400 %. `ps aux --sort=-%cpu` looks like the same list, but its `%CPU` is something else, the CPU time divided by the whole life of the process. Here is a program that slept for eight seconds and has been busy for two:
+
+```console
+$ sh -c 'sleep 8; exec python3 -c "while True: pass"' &
+$ sleep 10; ps -o pid,etimes,time,pcpu,comm -p $!
+    PID ELAPSED     TIME %CPU COMMAND
+    766      10 00:00:02 20.0 python3
+$ top -b -n 1 -p $! | tail -1
+    766 ada       20   0   14432   8204   5424 R 100.0   0.8   0:02.20 python3
+$ kill $!
+```
+
+`ps` divides 2 seconds of work by 10 seconds of life and shows 20 %. `top` measures from one refresh to the next and shows that the program is using a whole CPU now. For "who is busy at the moment", trust `top`. (The first screen of `top -b` covers only a fraction of a second. For steadier numbers let it run for two rounds, `top -b -d 5 -n 2`, and read the second.)
+
+And what is the program doing? If it is yours, or a program with symbols, `perf` tells you the function. It looks many times per second where the CPUs are and counts:
+
+```console
+$ cat > hot.c <<'EOF'
+> #include <stdio.h>
+> double divide(double x) { for (int i = 0; i < 400; i++) x = 1 / (x + 1); return x; }
+> double halve(double x) { for (int i = 0; i < 400; i++) x = 0.5 * x + 1; return x; }
+> int main(void) {
+>   double sum = 0;
+>   for (int i = 0; i < 300000; i++) sum += divide(i) + halve(i);
+>   printf("%f\n", sum);
+> }
+> EOF
+$ gcc -O1 -g -fno-inline hot.c -o hot
+$ sudo perf record -q -o hot.data ./hot
+785410.196625
+$ sudo perf report -i hot.data --stdio 2> /dev/null | grep -v '^#' | grep hot | head -2
+    76.17%  hot      hot                   [.] divide
+    23.74%  hot      hot                   [.] halve
 ```
 
-Add to cron:
-
-```bash
-crontab -e
-```
+About three quarters of the time go to `divide`. If you make `divide` twice as fast, the program saves more than a third of its time. The same work on `halve` would save an eighth. Without such a measurement people often improve the wrong function. `sudo perf top` does the same live for the whole system.
 
-Add:
+### Memory
 
-```text
-0 * * * * /home/user/perf-snapshot.sh
+The first look at `free` on a healthy server frightens many people:
+
+```console
+$ head -c 300M /dev/urandom > big
+$ sync; echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:             967         165         850           0          42         802
+Swap:           1023           0        1023
+$ cat big > /dev/null
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:             967         201         556           0         337         766
+Swap:           1023           0        1023
 ```
-
-Interpretation:
-- The script records a basic hourly snapshot.
-- After several days, compare timestamps to identify peak usage times.
-
-### Performance Troubleshooting Decision Guide
-
-Use this guide to interpret common patterns.
 
-#### Pattern: High CPU, Low I/O Wait
+We have only read a file, and 300 MB of `free` memory are gone. They went to `buff/cache`. Linux keeps what it has read from the disk, in case somebody needs it again, since memory that is empty is of no use to anybody. If a program wants the memory, the cache is thrown away at once. This is why there is the column `available`, an estimate of what programs can still get. It has changed little. Look at `available` and forget `free`.
 
-Example:
+How much memory does a process use? There are two answers in `ps`, VSZ and RSS. This program prints both, after each of its steps:
 
-```text
-top: us = 95%, id = 1%, wa = 0%
+```console
+$ cat > grow.py <<'EOF'
+> import mmap, os
+> 
+> def show(step):
+>     lines = dict(line.split(":") for line in open("/proc/self/status"))
+>     size, rss = (int(lines[name].split()[0]) // 1024 for name in ("VmSize", "VmRSS"))
+>     print(f"{step:22} VSZ {size:4} MB   RSS {rss:4} MB")
+> 
+> show("at the start")
+> memory = mmap.mmap(-1, 300 << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+> show("300 MB reserved")
+> for i in range(0, 100 << 20, 4096):
+>     memory[i] = 1
+> show("100 MB of it written")
+> data = mmap.mmap(os.open("big", os.O_RDONLY), 0, prot=mmap.PROT_READ)
+> show("the file mapped")
+> for i in range(0, len(data), 4096):
+>     data[i]
+> show("the file read")
+> EOF
+$ python3 grow.py
+at the start           VSZ   14 MB   RSS    8 MB
+300 MB reserved        VSZ  314 MB   RSS    9 MB
+100 MB of it written   VSZ  314 MB   RSS  109 MB
+the file mapped        VSZ  614 MB   RSS  109 MB
+the file read          VSZ  614 MB   RSS  409 MB
 ```
 
-Likely cause:
+VSZ is the size of the address space, everything the process could touch. Reserving memory costs nothing, so this number is often gigabytes and says little. RSS, the *resident set size*, is what is really in the memory. But the last line shows that RSS has a trap as well. The 300 MB of the file are pages of the cache, which would have been there anyway, and if ten processes read the same file or use the same library, each of them counts the pages in full. The sum of all RSS can be larger than the memory of the machine. A fair number is PSS, which divides shared pages by the number of users. It is in `/proc/PID/smaps_rollup`.
 
-```text
-CPU-bound workload
-```
+`ps aux --sort=-rss | head` shows who uses the most.
 
-Check:
+### When the memory is not enough
+
+If programs want more than there is, the kernel first gives up the cache. Then it moves pages that have not been used for a while to the swap, a reserved area on the disk. Swap that is *full* of such things is fine. Swap that is *busy* is not, and the difference is in the columns `si` and `so`. A program that may use 200 MB of memory touched random pages of a larger and larger area. The blue points are measured:
+
+![Time to touch a random page, some nanoseconds up to 200 MB, then a steep rise to some thousands](https://github.com/djeada/Linux-Notes/raw/refs/heads/main/notes/resources/plots/performance_swap.svg)
+
+As long as everything fits, touching a page takes about 15 ns. With 210 MB, only 5 % too much, it is 1250 ns, and with 400 MB nearly 11,000. There is no gentle transition. The reason is a short calculation. If the program uses $M$ megabytes and 200 of them can be in memory, a random page is missing with the probability $1 - 200/M$, and then it has to come from the disk. On this machine that takes about 23 µs. The average is
+
+$$T = 15\ \text{ns} + \left(1 - \frac{200}{M}\right) \cdot 23{,}000\ \text{ns}$$
+
+which is the orange line. For $M = 210$, one access in 21 goes to the disk, and these few make up nearly the whole time. (Real programs do not touch their memory at random. They use some pages often and most of them rarely, and this is why a little swapping of the rare ones does no harm. The disk of our virtual machine is also a quick one. With a hard disk, put 10 ms in place of the 23 µs.)
+
+A machine in this state is called *thrashing*. Nearly all its time goes into carrying pages back and forth, the disk is busy, the load is high, and it may take a minute until you are logged in. The disk looks like the culprit, but what is missing is memory.
+
+If there is no swap, or no more of it, the kernel has only one way out. It ends a process, usually the largest one. This is the work of the *OOM killer* (out of memory). We can watch it without risk by giving a service a limit and no swap:
 
-```bash
-ps aux --sort=-%cpu | head
+```console
+$ sudo systemd-run --wait -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200 << 20)'
+Running as unit: run-p802-i1102.service; invocation ID: caa4ca6570784b6cbdf606f62f7ea15e
+Finished with result: oom-kill
+Main processes terminated with: code=killed, status=9/KILL
+Service runtime: 69ms
+CPU time consumed: 42ms
+Memory peak: 50M (swap: 0B)
+$ sudo journalctl -k -o cat | grep -E 'Killed process'
+Memory cgroup out of memory: Killed process 803 (python3) total-vm:219236kB, anon-rss:50880kB, file-rss:5660kB, shmem-rss:0kB, UID:0 pgtables:164kB oom_score_adj:0
 ```
 
-#### Pattern: High I/O Wait
+If a service disappears for no visible reason, with the exit status 137 or `status=9/KILL`, search the kernel log for this line. It names the victim, which need not be the guilty one.
 
-Example:
+### top, htop and pidstat
 
-```text
-top: wa = 70%
-vmstat: b is high
-iostat: %util is 99%
-```
+Most of the work is done with one of the first two, so it is worth learning a few keys of `top`: `M` sorts by memory and `P` by CPU, `1` shows each CPU, `H` threads, `c` the whole command line, `u` asks for a user, `k` sends a signal, `r` changes the nice value, `q` quits. With `W` you save your settings.
 
-Likely cause:
+`htop` (a package of its own, on Red Hat systems from EPEL) is easier for the eye and shows its keys at the bottom. `F3` searches, `F4` hides everything that does not match, `F5` shows the tree, `F6` chooses the column to sort by, `F9` sends a signal. In its bars, green is normal programs, red the kernel, and blue those with a lower priority.
 
-```text
-disk I/O bottleneck
-```
+`pidstat 1`, from the package `sysstat`, prints a line per process and second, which is better than a screen if you want to keep the numbers. `-d` shows the reading and writing on disks (as `iotop` does live), `-r` the memory, `-t` threads, and `-w` how often a process had to give up the CPU.
 
-Check:
+### What happened last night
 
-```bash
-iostat -xz 1
-sudo iotop -o
-```
+All these tools show the present. If the server was slow at three in the morning, you need somebody who took notes. `sysstat` can do it. A timer wakes up every ten minutes, collects the counters and keeps them for a week or a month. On Debian you switch it on once:
 
-#### Pattern: Low Available Memory and Swap Activity
+```console
+$ sudo sed -i 's/^ENABLED="false"/ENABLED="true"/' /etc/default/sysstat
+$ sudo systemctl enable --now -q sysstat sysstat-collect.timer
+$ for i in 1 2 3; do sudo systemctl start sysstat-collect; sleep 2; done
+$ sar -q
+Linux 6.12.122+deb13-cloud-amd64 (lab)  12/28/26        _x86_64_        (2 CPU)
 
-Example:
+09:00:29     LINUX RESTART      (2 CPU)
 
-```text
-free: available memory is low
-vmstat: si and so are high
+09:00:29      runq-sz  plist-sz   ldavg-1   ldavg-5  ldavg-15   blocked
+09:00:31            1       111      0.22      0.05      0.02         0
+09:00:33            0       111      0.28      0.06      0.02         0
+Average:            0       111      0.25      0.06      0.02         0
 ```
 
-Likely cause:
+Afterwards `sar` prints the day so far. `sar -q` is the load, `sar -r` the memory, `sar -d` the disks, `sar -n DEV` the network, and `-f /var/log/sysstat/sa27` takes the file of the 27th (`/var/log/sa` on Red Hat). For more than a few servers, use a monitoring system that collects the numbers in one place, for example Prometheus with its node exporter. It also can call you, and it keeps the numbers of a server that has just died.
 
-```text
-memory pressure or memory leak
-```
+### Putting it together
 
-Check:
+A colleague reports that the nightly import, a service on our machine, needs hours instead of minutes. We start it and go through the questions.
 
-```bash
-ps aux --sort=-%mem | head
+```console
+$ sudo systemctl start import; sleep 8
+$ sudo journalctl -u import -o cat -n 2
+500 MB of records checked in 0.75 s
+500 MB of records checked in 0.75 s
+$ vmstat 1 3
+procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu
+ 0  0 515084 215896   7592 361572 85270 90620 96169 98085 3374   31 14  6 75  4  0  0
+ 0  0 515084 215896   7592 361608 512404 499516 512404 499672 17240 33449  4 19 62 16  0  0
+ 0  0 515084 215896   7600 361608 512480 514552 512480 514576 17334 33571  3 17 64 16  0  0
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:             967         525         210           0         360         442
+Swap:           1023         503         520
 ```
 
-#### Pattern: High Load but CPU Idle
+The CPUs are not full, and hardly anything is running. But look at `si` and `so`: half a gigabyte per second goes to the swap, and as much comes back. So this is about memory. And yet `free` says that a good part of it is available. Both cannot be true, unless somebody is not allowed to use what is there. Who is swapping? `pidstat -r` shows for each process the *major faults*, the accesses to a page that had to be fetched from the disk:
 
-Example:
-
-```text
-uptime: load average high
-top: CPU mostly idle
-vmstat: b high, wa high
+```console
+$ pidstat -r 2 1 | grep -E 'majflt|import|python' | grep -v Average
+09:00:45      UID       PID  minflt/s  majflt/s     VSZ     RSS   %MEM  Command
+09:00:47        0       929 102219.40  14701.00  526520  306048  30.89  python3
+$ systemctl show import -p MemoryCurrent -p MemoryMax
+MemoryCurrent=314544128
+MemoryMax=314572800
 ```
 
-Likely cause:
+The service is limited to 300 MB, and it is at the limit. Its data need 500 MB. We raise the limit, for now only until the next reboot:
 
-```text
-processes blocked on I/O
+```console
+$ sudo systemctl set-property --runtime import MemoryMax=700M
+$ sleep 8; sudo journalctl -u import -o cat -n 2
+500 MB of records checked in 0.02 s
+500 MB of records checked in 0.02 s
+$ vmstat 1 3
+procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu
+ 1  0 498700  71160   5116 315244 106555 106884 115029 112690 3977   37 12  6 77  4  0  0
+ 0  0 498700  71148   5124 315256    0    0     0    24  108   76  3  0 97  0  0  0
+ 0  0 498700  71148   5124 315256    0    0     0     0   89   48  3  0 97  0  0  0
+$ grep -E '^Swap' /proc/meminfo
+SwapCached:       496096 kB
+SwapTotal:       1048572 kB
+SwapFree:         549872 kB
+$ sudo systemctl stop import
 ```
 
-Check:
+The same check now takes 0.02 seconds instead of 0.75, and `si` and `so` are zero. `swpd` is still high, but the program has all its pages back in memory. `SwapCached` tells what the rest is: copies that the kernel has left in the swap, so that it need not write them again. This is the swap that is full and not busy. (The first line of `vmstat` is again the average since the start.)
 
-```bash
-vmstat 1
-iostat -xz 1
-ps -eo pid,stat,cmd | awk '$2 ~ /D/ {print}'
-```
+If we had stopped at the first observation, "the disk is very busy", we might have bought a faster disk. It would even have helped a little, and the reason would have stayed. To keep the new limit after a reboot, leave out `--runtime`.
 
-#### Pattern: Disk Almost Full
+Containers have such limits nearly always, and inside of them `free` shows the memory of the host, and `nproc` in most versions its CPUs. The limit for the CPU works in a similar way. A service with `CPUQuota=50%` gets its 50 ms in every 100 ms and is then put to sleep until the next period. It seems slow, while the machine is idle. `nr_throttled` in the file `cpu.stat` of its control group counts how often this has happened.
 
-Example:
+A last word about the order. Look first, change one thing, and look again with the same command. If the numbers have not changed, undo what you did. Otherwise you will have five "improvements" in the end and not know which of them did anything.
 
-```text
-df -h: Use% above 90%
-```
+### Exercises
 
-Likely cause:
+**1.** A server with 4 CPUs shows `load average: 8.10, 7.90, 7.50`, and `vmstat 1` has 8 in `r`, 0 in `b`, 95 in `us` and 0 in `id`. Another one with the same load has 1 in `r`, 7 in `b`, and 80 in `id`. What do you do in each case?
 
-```text
-logs, cache, backups, database files, or user data consuming space
-```
+<details>
+<summary>Answer</summary>
 
-Check:
+The first has too much work for its CPUs, twice as much as it can do at a time. `top` shows for whom, and then you make this program faster, move it to the night, or buy CPUs. The second is waiting for a disk, and CPUs would not help. `ps -eo state,wchan:24,comm | grep ^D` shows who waits, and `iostat -x 1` for which disk.
 
-```bash
-sudo du -xhd1 / | sort -h
-```
+</details>
 
-### Useful Command Summary
+**2.** One minute after 6 busy tasks were started on a quiet machine, `uptime` shows a load of 3.8. Is that correct? When will it show 5.5?
 
-General:
+<details>
+<summary>Answer</summary>
 
-```bash
-uptime
-top
-htop
-vmstat 1
-free -h
-```
+$6 (1-e^{-1}) = 3.79$, so yes. For 5.5 we need $e^{-t/60} = 1 - 5.5/6 = 0.083$, so $t = 60 \ln 12$, about 149 seconds.
 
-CPU:
+</details>
 
-```bash
-ps aux --sort=-%cpu | head
-top -p PID
-```
+**3.** An answer of a server takes 20 ms on average at 80 % CPU usage. What will happen on a day with 15 % more visitors?
 
-Memory:
+<details>
+<summary>Answer</summary>
 
-```bash
-free -h
-ps aux --sort=-%mem | head
-ps -o pid,%mem,rss,vsz,cmd -p PID
-```
+From $T = S/(1-\rho)$ the work itself is $20 \cdot 0.2 = 4$ ms. With 15 % more requests the usage is $0.8 \cdot 1.15 = 0.92$, and the time becomes $4/0.08 = 50$ ms. With 25 % more the server reaches 100 %, and the queue grows without end. The formula is a rough model, but the lesson is safe: at 80 % there is much less room than it looks.
 
-Disk space:
+</details>
 
-```bash
-df -h
-du -h --max-depth=1 DIRECTORY | sort -h
-```
+**4.** A monitoring system sends an alarm because only 3 % of the memory of a database server is `free`. Is this a good alarm? Suggest a better one.
 
-Disk I/O:
+<details>
+<summary>Answer</summary>
 
-```bash
-iostat -xz 1
-sudo iotop -o
-vmstat 1
-```
+No. A server that has been running for some days has almost no free memory, because the rest is cache. Better is an alarm if `available` falls below some 10 %, and another one if `si` and `so` stay above zero for minutes. Where the kernel has it, `/proc/pressure/memory` is better still, because it measures the time that is lost through lack of memory.
 
-Process states:
+</details>
 
-```bash
-ps -eo pid,ppid,state,cmd
-ps -eo pid,stat,cmd | awk '$2 ~ /D/ {print}'
-```
+**5.** Write a loop that saves a picture of the system every 10 seconds, but only while the load is above the number of CPUs. When would you use this instead of `sar`?
 
-Stress testing in labs:
+<details>
+<summary>Answer</summary>
 
 ```bash
-stress-ng --cpu 4 --timeout 60s
-stress-ng --vm 2 --vm-bytes 70% --timeout 60s
-fio --name=write-test --directory="$HOME/perf-lab" --size=1G --rw=write --bs=1M --direct=1 --runtime=60 --time_based
+while sleep 10; do
+    read -r load _ < /proc/loadavg
+    if (( ${load%.*} >= $(nproc) )); then
+        { date; top -b -n 2 -d 1 -w 200 | tail -n +8 | head -40; ps -eLo state,pid,wchan:24,comm | grep '^[RD]'; } >> /var/tmp/busy.log
+    fi
+done
 ```
-
-### Safe Lab Rules
 
-Before simulating bottlenecks:
-
-- Do not run heavy tests on production systems.
-- Use a virtual machine or lab machine.
-- Watch temperatures during CPU stress tests.
-- Check disk space before fio tests.
-- Avoid filling important filesystems.
-- Stop tests if the system becomes unstable.
-- Clean up test files afterward.
-
-Clean up test data:
-
-```bash
-rm -rf ~/perf-lab
-```
+`sar` stores totals for the whole system. It tells you that the disk was busy at 03:10, but not why. If a problem comes and goes, you want the list of processes from exactly that moment. Run it with `systemd-run`, so that it survives your logout, and do not forget it there.
 
-### Practical Challenges
-
-1. Run `top` during normal system use. Identify the top CPU-consuming process and explain whether its usage is expected.
-2. Run `htop` and sort by memory usage. Compare the top memory process with the output of `ps aux --sort=-%mem`.
-3. Use `free -h` to record total, used, free, buff/cache, available, and swap usage. Explain why `available` is more useful than `free`.
-4. Run `vmstat 1` during normal use and during a CPU stress test. Compare `r`, `us`, `sy`, `id`, and `wa`.
-5. Simulate memory pressure with `stress-ng` and observe `free -h` and `vmstat 1`.
-6. Simulate disk I/O pressure with `fio` and observe `iostat -xz 1` and `iotop`.
-7. Use `df -h` and `du` to identify the largest directories on a test filesystem.
-8. Create a disk usage alert script that warns when `/` is above 80% usage.
-9. Create a cron job that records uptime, memory, disk space, and top processes every hour.
-10. Write a short performance report for one simulated bottleneck. Include the command used to simulate it, tool output, interpretation, and recommended fix.
+</details>

@@ -1,0 +1,5 @@
+  /dev/vdb,0,150,photos,0
+  /dev/vdb,150,50,mail,0
+  /dev/vdb,200,55,photos,150
+  /dev/vdc,0,95,photos,205
+  /dev/vdc,95,160,,0
